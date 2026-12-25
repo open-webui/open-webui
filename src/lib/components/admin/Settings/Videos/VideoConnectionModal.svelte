@@ -20,6 +20,7 @@
 	import AccessButton from '$lib/components/common/AccessButton.svelte';
 	import AccessControlModal from '$lib/components/workspace/common/AccessControlModal.svelte';
 	import ComfyUIWorkflow from '$lib/components/admin/Settings/Images/ComfyUIWorkflow.svelte';
+	import { withListFocus } from '$lib/utils/listFocus';
 
 	type ConnectionType = 'openai' | 'comfyui';
 	type WorkflowNode = { type: string; key: string; node_ids: string };
@@ -31,6 +32,9 @@
 	export let edit = false;
 
 	export let connection: any = null;
+
+	let modelListElement: HTMLDivElement;
+	let addModelButton: HTMLButtonElement;
 
 	// Input keys of the usual nodes in a Wan, LTX-Video or HunyuanVideo workflow; video and audio are the
 	// Load Video and Load Audio nodes a reference-to-video workflow takes.
@@ -472,7 +476,7 @@
 							</div>
 						</div>
 
-						<div class="flex flex-col w-full mt-2">
+						<div bind:this={modelListElement} class="flex flex-col w-full mt-2">
 							<div class="mb-1 flex justify-between">
 								<div class="mb-0.5 text-xs text-base-500">
 									{$i18n.t('Model IDs')}
@@ -492,9 +496,16 @@
 														MODELID: modelId
 													})}
 													type="button"
-													on:click={() => {
-														modelIds = modelIds.filter((_, idx) => idx !== modelIdx);
-													}}
+													data-focus-row={modelIdx}
+													on:click={() =>
+														withListFocus(
+															modelListElement,
+															`${modelIdx}`,
+															() => {
+																modelIds = modelIds.filter((_, idx) => idx !== modelIdx);
+															},
+															addModelButton
+														)}
 												>
 													<Minus strokeWidth="2" className="size-3.5" />
 												</button>
@@ -544,6 +555,7 @@
 
 							<div>
 								<button
+									bind:this={addModelButton}
 									type="button"
 									aria-label={$i18n.t('Add')}
 									class={($settings?.highContrastMode ?? false)

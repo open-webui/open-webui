@@ -9,6 +9,7 @@
 	} from '$lib/utils/voice-avatar';
 	import VoiceAvatar from '$lib/components/chat/MessageInput/CallOverlay/VoiceAvatar.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
+	import { withListFocus } from '$lib/utils/listFocus';
 
 	export let value: VoiceAvatarConfig | null = null;
 	export let file: File | null = null;
@@ -20,6 +21,7 @@
 	let avatarPreview: VoiceAvatar;
 	let previewContainer: HTMLDivElement;
 	let animationInput: HTMLInputElement;
+	let gestureListElement: HTMLElement;
 	let animationTarget: AvatarState | number = 'idle';
 	$: gestures = value?.gestures ?? [];
 	$: namesValid =
@@ -276,13 +278,18 @@
 					</p>{/if}
 			{/each}
 		</section>
-		<section class="my-4 text-xs" aria-label={$i18n.t('Named gestures')}>
+		<section
+			bind:this={gestureListElement}
+			class="my-4 text-xs"
+			aria-label={$i18n.t('Named gestures')}
+		>
 			<div class="flex items-center justify-between">
 				<div class="font-medium">{$i18n.t('Named gestures')}</div>
 				<button
 					type="button"
 					class="text-base-500"
 					disabled={gestures.length >= 16}
+					data-focus-fallback
 					on:click={addGesture}>{$i18n.t('Add gesture')}</button
 				>
 			</div>
@@ -323,10 +330,12 @@
 							class="shrink-0 m-1 text-base-500 transition hover:text-base-700 dark:hover:text-base-300"
 							title={$i18n.t('Remove gesture')}
 							aria-label={`${$i18n.t('Remove gesture')} ${i + 1}`}
-							on:click={() => {
-								if (value)
-									value = { ...value, gestures: gestures.filter((_, index) => index !== i) };
-							}}><XMark className="size-4" /></button
+							data-focus-row={i}
+							on:click={() =>
+								withListFocus(gestureListElement, `${i}`, () => {
+									if (value)
+										value = { ...value, gestures: gestures.filter((_, index) => index !== i) };
+								})}><XMark className="size-4" /></button
 						>
 					</div>
 					<input

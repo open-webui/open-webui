@@ -35,6 +35,7 @@
 	import Stop from '$lib/components/icons/Stop.svelte';
 	import Play from '$lib/components/icons/Play.svelte';
 	import MachineFilesModal from './MachineFilesModal.svelte';
+	import { withListFocus } from '$lib/utils/listFocus';
 
 	/** Edits one machine, or creates one when `machineId` is null. */
 	export let show = true;
@@ -96,6 +97,7 @@
 	let storage = '';
 	let network = '';
 	let env: { key: string; value: string }[] = [];
+	let envListElement: HTMLDivElement;
 	let startDir = '';
 	let setupScript = '';
 	let showAdvanced = false;
@@ -631,7 +633,7 @@
 								</datalist>
 							</UserSettingField>
 
-							<div class="sm:col-span-2">
+							<div bind:this={envListElement} class="sm:col-span-2">
 								<div class="flex items-center justify-between">
 									<span class="text-xs text-base-600 dark:text-base-400"
 										>{$i18n.t('Environment variables')}</span
@@ -639,6 +641,7 @@
 									<button
 										type="button"
 										aria-label={$i18n.t('Add variable')}
+										data-focus-fallback
 										class="text-base-500 hover:text-base-900 dark:hover:text-base-0"
 										on:click={() => (env = [...env, { key: '', value: '' }])}
 										><Plus className="size-3.5" /></button
@@ -662,8 +665,11 @@
 											type="button"
 											aria-label={$i18n.t('Remove variable')}
 											class="shrink-0 text-base-400 hover:text-base-900 dark:hover:text-base-0"
-											on:click={() => (env = env.filter((_, i) => i !== index))}
-											><XMark className="size-3.5" /></button
+											data-focus-row={index}
+											on:click={() =>
+												withListFocus(envListElement, `${index}`, () => {
+													env = env.filter((_, i) => i !== index);
+												})}><XMark className="size-3.5" /></button
 										>
 									</div>
 								{/each}

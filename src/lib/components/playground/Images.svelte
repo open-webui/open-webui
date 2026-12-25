@@ -10,6 +10,7 @@
 	import { imageGenerations, imageEdits } from '$lib/apis/images';
 
 	import Spinner from '$lib/components/common/Spinner.svelte';
+	import { withListFocus } from '$lib/utils/listFocus';
 
 	const i18n = getContext('i18n');
 
@@ -62,6 +63,8 @@
 			});
 		}
 	};
+
+	let imageListElement: HTMLDivElement;
 
 	const removeImage = (index: number) => {
 		sourceImages = sourceImages.filter((_, i) => i !== index);
@@ -180,6 +183,7 @@
 			<!-- Input Area -->
 			<div class="pb-3">
 				<div
+					bind:this={imageListElement}
 					class="border border-base-100/30 dark:border-base-850/30 w-full px-3 py-2.5 rounded-xl"
 				>
 					<!-- Source Images -->
@@ -195,7 +199,9 @@
 											class=" bg-base-0 text-base-1000 border border-base-0 rounded-full hover-reveal transition"
 											type="button"
 											aria-label={$i18n.t('Remove image')}
-											on:click={() => removeImage(index)}
+											data-focus-row={index}
+											on:click={() =>
+												withListFocus(imageListElement, `${index}`, () => removeImage(index))}
 										>
 											<svg
 												xmlns="http://www.w3.org/2000/svg"
@@ -253,6 +259,7 @@
 							<button
 								type="button"
 								class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-100 px-2.5 text-xs font-normal text-base-800 transition hover:bg-base-100/70 disabled:opacity-60 dark:bg-base-850 dark:text-base-0 dark:hover:bg-base-850/60"
+								data-focus-fallback
 								on:click={() => fileInputElement?.click()}
 								on:dragover|preventDefault
 								on:drop={handleDrop}

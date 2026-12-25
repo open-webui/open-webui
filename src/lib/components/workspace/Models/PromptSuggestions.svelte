@@ -6,6 +6,7 @@
 	import XMark from '$lib/components/icons/XMark.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import ChevronRight from '$lib/components/icons/ChevronRight.svelte';
+	import { withListFocus } from '$lib/utils/listFocus';
 	const i18n = getContext<any>('i18n');
 
 	export let promptSuggestions = [];
@@ -49,9 +50,11 @@
 	$: if (promptSuggestions) {
 		setPromptSuggestions();
 	}
+
+	let listElement: HTMLDivElement;
 </script>
 
-<div class="space-y-0">
+<div bind:this={listElement} class="space-y-0">
 	<input
 		bind:this={importInput}
 		type="file"
@@ -131,8 +134,11 @@
 						{disabled}
 						aria-label={$i18n.t('Remove prompt suggestion')}
 						class="flex size-5 shrink-0 items-center justify-center text-base-400 hover:text-base-700 dark:text-base-500 dark:hover:text-base-300"
+						data-focus-row={promptIdx}
 						on:click={() =>
-							updateSuggestions(promptSuggestions.filter((_, index) => index !== promptIdx))}
+							withListFocus(listElement, `${promptIdx}`, () =>
+								updateSuggestions(promptSuggestions.filter((_, index) => index !== promptIdx))
+							)}
 					>
 						<XMark className="size-3" />
 					</button>
@@ -190,6 +196,7 @@
 			type="button"
 			{disabled}
 			aria-label={$i18n.t('Add prompt suggestion')}
+			data-focus-fallback
 			class="flex items-center gap-1.5 px-2 py-1 text-xs text-base-500 hover:text-base-700 disabled:opacity-40 dark:text-base-400 dark:hover:text-base-300"
 			on:click={async () => {
 				if (promptSuggestions.length === 0 || promptSuggestions.at(-1).content.trim() !== '') {

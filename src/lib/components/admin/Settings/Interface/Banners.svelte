@@ -7,10 +7,12 @@
 	import Sortable from 'sortablejs';
 	import { getContext } from 'svelte';
 	import SettingsSelect from '$lib/components/common/SettingsSelect.svelte';
+	import { withListFocus } from '$lib/utils/listFocus';
 	const i18n = getContext('i18n');
 
 	export let banners = [];
 	export let locale = '';
+	export let addButton: HTMLButtonElement | undefined = undefined;
 
 	const positionChangeHandler = (bannerListElement: HTMLElement) => {
 		const bannerIdOrder = Array.from(bannerListElement.children).map((child) =>
@@ -24,6 +26,8 @@
 		});
 	};
 
+	let listElement: HTMLDivElement;
+
 	const init = (node: HTMLElement) => {
 		const sortable = new Sortable(node, {
 			animation: 150,
@@ -34,7 +38,7 @@
 	};
 </script>
 
-<div class="flex flex-col gap-1.5" use:init>
+<div bind:this={listElement} class="flex flex-col gap-1.5" use:init>
 	{#each banners as banner, bannerIdx (banner.id)}
 		<div
 			class="flex items-start gap-1 rounded-lg border border-base-100/40 bg-transparent px-2 py-1 transition focus-within:border-blue-400 dark:border-base-850/50 dark:focus-within:border-blue-500"
@@ -86,10 +90,17 @@
 					class="flex size-6 shrink-0 items-center justify-center text-base-400 opacity-70 transition hover:text-base-700 hover:opacity-100 dark:text-base-600 dark:hover:text-base-300"
 					type="button"
 					aria-label={$i18n.t('Delete')}
-					on:click={() => {
-						banners.splice(bannerIdx, 1);
-						banners = banners;
-					}}
+					data-focus-row={banner.id}
+					on:click={() =>
+						withListFocus(
+							listElement,
+							banner,
+							() => {
+								banners.splice(bannerIdx, 1);
+								banners = banners;
+							},
+							addButton
+						)}
 				>
 					<XMark className="size-3.5" />
 				</button>

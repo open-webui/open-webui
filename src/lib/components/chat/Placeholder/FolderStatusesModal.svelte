@@ -20,6 +20,7 @@
 	import Plus from '$lib/components/icons/Plus.svelte';
 	import Check from '$lib/components/icons/Check.svelte';
 	import StatusIcon from './FolderStatusIcon.svelte';
+	import { withListFocus } from '$lib/utils/listFocus';
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 	// Dynamic keys for i18next-parser.
@@ -283,8 +284,11 @@
 								type="button"
 								class="rounded-lg p-1 text-base-400 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100 hover:text-base-700 dark:hover:text-base-200"
 								aria-label={$i18n.t('Delete status')}
-								on:click={() => (draft = draft.filter((entry) => entry.id !== item.id))}
-								><XMark className="size-3.5" /></button
+								data-focus-row={item.id}
+								on:click={() =>
+									withListFocus(list, item, () => {
+										draft = draft.filter((entry) => entry.id !== item.id);
+									})}><XMark className="size-3.5" /></button
 							>
 						{/if}
 					</div>
@@ -293,6 +297,7 @@
 				<button
 					type="button"
 					class="flex h-8 w-full items-center gap-2 rounded-lg px-1 text-sm text-base-500 transition hover:text-base-800 dark:text-base-400 dark:hover:text-base-200"
+					data-focus-fallback
 					on:click={add}
 				>
 					<span class="w-3 shrink-0"></span>

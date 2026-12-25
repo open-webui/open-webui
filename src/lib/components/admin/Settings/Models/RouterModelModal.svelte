@@ -22,6 +22,7 @@
 	import LanguageModeSelect from '$lib/components/common/LanguageModeSelect.svelte';
 	import LocalizedField from '$lib/components/common/LocalizedField.svelte';
 	import ModelSettingsSection from '$lib/components/workspace/Models/ModelSettingsSection.svelte';
+	import { withListFocus } from '$lib/utils/listFocus';
 
 	export let show = false;
 	export let edit = false;
@@ -90,6 +91,10 @@
 	let imageInputElement;
 	let loading = false;
 	let showDeleteConfirmDialog = false;
+
+	let patternListElement;
+	let conditionListElement;
+	let defaultListElement;
 
 	const moveItem = (items, idx, offset) => {
 		const next = [...items];
@@ -451,7 +456,7 @@
 								description={$i18n.t('settings.admin.models.routerModels.patterns.description')}
 								summary={countSummary(patternRoutes)}
 							>
-								<div class="flex flex-col w-full gap-1">
+								<div bind:this={patternListElement} class="flex flex-col w-full gap-1">
 									{#each patternRoutes as route, idx}
 										<div class="flex w-full items-center gap-2">
 											<div class="w-2/5 shrink-0">
@@ -501,8 +506,11 @@
 													type="button"
 													class="shrink-0 text-base-400 transition hover:text-base-700 disabled:opacity-30 dark:hover:text-base-200"
 													aria-label={$i18n.t('Remove')}
+													data-focus-row={idx}
 													on:click={() =>
-														(patternRoutes = patternRoutes.filter((_, i) => i !== idx))}
+														withListFocus(patternListElement, `${idx}`, () => {
+															patternRoutes = patternRoutes.filter((_, i) => i !== idx);
+														})}
 												>
 													<Minus strokeWidth="2" className="size-3.5" />
 												</button>
@@ -512,6 +520,7 @@
 									<button
 										type="button"
 										class="flex w-fit items-center gap-1 py-1 text-xs text-base-500 transition hover:text-base-700 dark:hover:text-base-300"
+										data-focus-fallback
 										on:click={() =>
 											(patternRoutes = [...patternRoutes, { model_id: '', pattern: '' }])}
 									>
@@ -526,7 +535,7 @@
 								description={$i18n.t('settings.admin.models.routerModels.conditions.description')}
 								summary={countSummary(conditionRoutes)}
 							>
-								<div class="flex flex-col w-full gap-1">
+								<div bind:this={conditionListElement} class="flex flex-col w-full gap-1">
 									{#each conditionRoutes as route, idx}
 										<div class="flex w-full items-center gap-2">
 											<div class="w-2/5 shrink-0">
@@ -560,8 +569,11 @@
 													type="button"
 													class="shrink-0 text-base-400 transition hover:text-base-700 disabled:opacity-30 dark:hover:text-base-200"
 													aria-label={$i18n.t('Remove')}
+													data-focus-row={idx}
 													on:click={() =>
-														(conditionRoutes = conditionRoutes.filter((_, i) => i !== idx))}
+														withListFocus(conditionListElement, `${idx}`, () => {
+															conditionRoutes = conditionRoutes.filter((_, i) => i !== idx);
+														})}
 												>
 													<Minus strokeWidth="2" className="size-3.5" />
 												</button>
@@ -571,6 +583,7 @@
 									<button
 										type="button"
 										class="flex w-fit items-center gap-1 py-1 text-xs text-base-500 transition hover:text-base-700 dark:hover:text-base-300"
+										data-focus-fallback
 										on:click={() =>
 											(conditionRoutes = [...conditionRoutes, { model_id: '', condition: '' }])}
 									>
@@ -586,7 +599,7 @@
 								summary={defaultSummary}
 								bind:open={defaultOpen}
 							>
-								<div class="flex flex-col w-full gap-1">
+								<div bind:this={defaultListElement} class="flex flex-col w-full gap-1">
 									{#if defaultRoutes.length > 1}
 										<div class="flex items-center justify-between gap-2 text-xs text-base-500">
 											<span>{$i18n.t('Strategy')}</span>
@@ -645,8 +658,11 @@
 													type="button"
 													class="shrink-0 text-base-400 transition hover:text-base-700 disabled:opacity-30 dark:hover:text-base-200"
 													aria-label={$i18n.t('Remove')}
+													data-focus-row={idx}
 													on:click={() =>
-														(defaultRoutes = defaultRoutes.filter((_, i) => i !== idx))}
+														withListFocus(defaultListElement, `${idx}`, () => {
+															defaultRoutes = defaultRoutes.filter((_, i) => i !== idx);
+														})}
 												>
 													<Minus strokeWidth="2" className="size-3.5" />
 												</button>
@@ -656,6 +672,7 @@
 									<button
 										type="button"
 										class="flex w-fit items-center gap-1 py-1 text-xs text-base-500 transition hover:text-base-700 dark:hover:text-base-300"
+										data-focus-fallback
 										on:click={() => (defaultRoutes = [...defaultRoutes, { model_id: '' }])}
 									>
 										<Plus className="size-3" strokeWidth="2" />

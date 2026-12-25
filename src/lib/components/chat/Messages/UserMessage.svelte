@@ -7,7 +7,8 @@
 	import { toast } from 'svelte-sonner';
 	import { tick, getContext, onMount } from 'svelte';
 
-	import { settings } from '$lib/stores';
+	import { mobile, settings } from '$lib/stores';
+	import { focusIfLost } from '$lib/utils/listFocus';
 	import { user as _user } from '$lib/stores';
 	import {
 		copyToClipboard as _copyToClipboard,
@@ -262,10 +263,12 @@
 													? ''
 													: 'hover-reveal transition'}"
 												type="button"
-												on:click={() => {
+												on:click={async () => {
 													editedFiles.splice(fileIdx, 1);
 
 													editedFiles = editedFiles;
+													await tick();
+													if (!$mobile) focusIfLost(messageEditTextAreaElement);
 												}}
 											>
 												<svg
@@ -294,6 +297,8 @@
 											editedFiles.splice(fileIdx, 1);
 
 											editedFiles = editedFiles;
+											await tick();
+											if (!$mobile) focusIfLost(messageEditTextAreaElement);
 										}}
 										on:click={() => {
 											console.log(file);

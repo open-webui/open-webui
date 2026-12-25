@@ -130,6 +130,7 @@
 		<Tooltip content={$i18n.t('Configure')} className="self-start">
 			<button
 				aria-label={$i18n.t('Configure')}
+				data-focus-row={url}
 				class="self-center p-1 bg-transparent hover:bg-base-100 dark:hover:bg-base-850 rounded-lg transition"
 				on:click={() => {
 					showConfigModal = true;

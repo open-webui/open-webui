@@ -16,6 +16,7 @@
 	import Plus from '$lib/components/icons/Plus.svelte';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import WebhookItem from './WebhookItem.svelte';
+	import { withListFocus } from '$lib/utils/listFocus';
 
 	const i18n = getContext('i18n');
 
@@ -27,7 +28,7 @@
 	let isSaving = false;
 
 	let showDeleteConfirmDialog = false;
-	let selectedWebhookId = null;
+	let selectedWebhookId: string | null = null;
 
 	// Track pending changes from child components
 	let pendingChanges: { [webhookId: string]: { name: string; profile_image_url: string } } = {};
@@ -73,6 +74,9 @@
 		isSaving = false;
 	};
 
+	let listElement: HTMLFormElement;
+	let newWebhookButton: HTMLButtonElement;
+
 	const deleteHandler = async () => {
 		if (!selectedWebhookId) return;
 
@@ -96,7 +100,12 @@
 	}
 </script>
 
-<ConfirmDialog bind:show={showDeleteConfirmDialog} on:confirm={deleteHandler} />
+<ConfirmDialog
+	bind:show={showDeleteConfirmDialog}
+	on:confirm={() =>
+		selectedWebhookId &&
+		withListFocus(listElement, selectedWebhookId, deleteHandler, newWebhookButton)}
+/>
 
 {#if channel}
 	<Modal ariaLabel={$i18n.t('Webhooks')} size="sm" bind:show>
@@ -109,6 +118,7 @@
 					</div>
 
 					<button
+						bind:this={newWebhookButton}
 						type="button"
 						class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-100 px-2.5 text-xs font-normal text-base-800 transition hover:bg-base-100/70 disabled:opacity-60 dark:bg-base-850 dark:text-base-0 dark:hover:bg-base-850/60"
 						on:click={createHandler}
@@ -130,6 +140,7 @@
 
 			<div class="flex flex-col w-full px-4 pb-4 dark:text-base-200">
 				<form
+					bind:this={listElement}
 					class="flex flex-col w-full"
 					on:submit={(e) => {
 						e.preventDefault();

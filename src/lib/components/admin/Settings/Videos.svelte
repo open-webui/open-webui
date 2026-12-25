@@ -15,6 +15,7 @@
 	import AdminSettingSection from './AdminSettingSection.svelte';
 	import VideoConnection from './Videos/VideoConnection.svelte';
 	import VideoConnectionModal from './Videos/VideoConnectionModal.svelte';
+	import { withListFocus } from '$lib/utils/listFocus';
 
 	// The Videos section of the Images & Videos settings. The page's Save button saves it through
 	// `saveHandler`, so the page binds `config` and `savedConfig` to show what changed.
@@ -29,6 +30,8 @@
 	export let config: VideosConfig | null = null;
 	export let savedConfig: VideosConfig | null = null;
 	let showAddConnectionModal = false;
+	let connectionListElement: HTMLDivElement;
+	let addConnectionButton: HTMLButtonElement;
 
 	let connectionModels: VideoModel[] = [];
 
@@ -123,6 +126,7 @@
 
 						<Tooltip content={$i18n.t('settings.admin.videos.addConnection.label')}>
 							<button
+								bind:this={addConnectionButton}
 								aria-label={$i18n.t('settings.admin.videos.addConnection.label')}
 								class="flex size-6 items-center justify-center rounded-lg text-base-400 transition-colors hover:bg-base-1000/5 hover:text-base-700 dark:text-base-600 dark:hover:bg-base-0/5 dark:hover:text-base-300"
 								on:click={() => {
@@ -135,7 +139,7 @@
 						</Tooltip>
 					</div>
 
-					<div class="flex flex-col gap-1.5">
+					<div bind:this={connectionListElement} class="flex flex-col gap-1.5">
 						{#each config.VIDEO_CONNECTIONS as connection, idx (connection.id)}
 							<VideoConnection
 								{connection}
@@ -144,9 +148,16 @@
 										(config?.VIDEO_CONNECTIONS ?? []).map((c, i) => (i === idx ? updated : c))
 									);
 								}}
-								onDelete={() => {
-									saveConnections((config?.VIDEO_CONNECTIONS ?? []).filter((_, i) => i !== idx));
-								}}
+								onDelete={() =>
+									withListFocus(
+										connectionListElement,
+										connection,
+										() =>
+											saveConnections(
+												(config?.VIDEO_CONNECTIONS ?? []).filter((_, i) => i !== idx)
+											),
+										addConnectionButton
+									)}
 							/>
 						{/each}
 					</div>

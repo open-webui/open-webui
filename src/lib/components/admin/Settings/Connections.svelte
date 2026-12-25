@@ -56,6 +56,7 @@
 	import Cog6 from '$lib/components/icons/Cog6.svelte';
 	import ManageOllamaModal from './Connections/ManageOllamaModal.svelte';
 	import { catalogLogoImage } from '$lib/utils';
+	import { withListFocus } from '$lib/utils/listFocus';
 
 	const i18n: any = getContext('i18n');
 
@@ -78,6 +79,8 @@
 	let pipelineUrls: Record<string, boolean> = {};
 	let showAddOpenAIConnectionModal = false;
 	let showAddOllamaConnectionModal = false;
+	let connectionListElement: HTMLDivElement;
+	let addConnectionButton: HTMLButtonElement;
 	// The add menu offers Open Responses-Compatible as its own choice, preselecting the Responses API.
 	let addResponsesConnection = false;
 	let showProviderCatalogModal = false;
@@ -590,6 +593,7 @@
 						/>
 						<Dropdown closeOnSelect align="end">
 							<button
+								bind:this={addConnectionButton}
 								class="relative flex size-6.5 shrink-0 items-center justify-center rounded-full border border-base-100 bg-base-50/60 text-base-500 transition-colors hover:bg-base-100 hover:text-base-900 aria-expanded:bg-base-100 aria-expanded:text-base-900 dark:border-base-850 dark:bg-base-850/50 dark:text-base-400 dark:hover:bg-base-850 dark:hover:text-base-0 dark:aria-expanded:bg-base-850 dark:aria-expanded:text-base-0"
 								type="button"
 								aria-label={$i18n.t('settings.admin.connections.addConnection.label')}
@@ -653,7 +657,7 @@
 					</div>
 				</div>
 
-				<div class="flex flex-col gap-2">
+				<div bind:this={connectionListElement} class="flex flex-col gap-2">
 					{#each visibleConnections as entry (`${entry.type}-${entry.idx}`)}
 						<div
 							class:opacity-50={entry.type === 'openai' ? !ENABLE_OPENAI_API : !ENABLE_OLLAMA_API}
@@ -667,20 +671,28 @@
 									onSubmit={() => {
 										updateOpenAIHandler();
 									}}
-									onDelete={() => {
-										OPENAI_API_BASE_URLS = OPENAI_API_BASE_URLS.filter(
-											(url, urlIdx) => entry.idx !== urlIdx
-										);
-										OPENAI_API_KEYS = OPENAI_API_KEYS.filter((key, keyIdx) => entry.idx !== keyIdx);
+									onDelete={() =>
+										withListFocus(
+											connectionListElement,
+											entry.url,
+											() => {
+												OPENAI_API_BASE_URLS = OPENAI_API_BASE_URLS.filter(
+													(url, urlIdx) => entry.idx !== urlIdx
+												);
+												OPENAI_API_KEYS = OPENAI_API_KEYS.filter(
+													(key, keyIdx) => entry.idx !== keyIdx
+												);
 
-										let newConfig: any = {};
-										OPENAI_API_BASE_URLS.forEach((url, newIdx) => {
-											newConfig[newIdx] =
-												OPENAI_API_CONFIGS[newIdx < entry.idx ? newIdx : newIdx + 1];
-										});
-										OPENAI_API_CONFIGS = newConfig;
-										updateOpenAIHandler();
-									}}
+												let newConfig: any = {};
+												OPENAI_API_BASE_URLS.forEach((url, newIdx) => {
+													newConfig[newIdx] =
+														OPENAI_API_CONFIGS[newIdx < entry.idx ? newIdx : newIdx + 1];
+												});
+												OPENAI_API_CONFIGS = newConfig;
+												updateOpenAIHandler();
+											},
+											addConnectionButton
+										)}
 								/>
 							{:else}
 								<OllamaConnection
@@ -690,19 +702,25 @@
 									onSubmit={() => {
 										updateOllamaHandler();
 									}}
-									onDelete={() => {
-										OLLAMA_BASE_URLS = OLLAMA_BASE_URLS.filter(
-											(url, urlIdx) => entry.idx !== urlIdx
-										);
+									onDelete={() =>
+										withListFocus(
+											connectionListElement,
+											entry.url,
+											() => {
+												OLLAMA_BASE_URLS = OLLAMA_BASE_URLS.filter(
+													(url, urlIdx) => entry.idx !== urlIdx
+												);
 
-										let newConfig: any = {};
-										OLLAMA_BASE_URLS.forEach((url, newIdx) => {
-											newConfig[newIdx] =
-												OLLAMA_API_CONFIGS[newIdx < entry.idx ? newIdx : newIdx + 1];
-										});
-										OLLAMA_API_CONFIGS = newConfig;
-										updateOllamaHandler();
-									}}
+												let newConfig: any = {};
+												OLLAMA_BASE_URLS.forEach((url, newIdx) => {
+													newConfig[newIdx] =
+														OLLAMA_API_CONFIGS[newIdx < entry.idx ? newIdx : newIdx + 1];
+												});
+												OLLAMA_API_CONFIGS = newConfig;
+												updateOllamaHandler();
+											},
+											addConnectionButton
+										)}
 								/>
 							{/if}
 						</div>

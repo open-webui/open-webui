@@ -23,6 +23,7 @@
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import ProfilePreview from '$lib/components/channel/Messages/Message/ProfilePreview.svelte';
 	import Switch from '$lib/components/common/Switch.svelte';
+	import { withListFocus } from '$lib/utils/listFocus';
 
 	type AccessGrant = {
 		id?: string;
@@ -343,6 +344,9 @@
 				)
 		);
 
+	let listElement: HTMLDivElement;
+	let addAccessButton: HTMLButtonElement;
+
 	const removePrincipal = (
 		principalType: 'user' | 'group' | 'team' | 'anyone',
 		principalId: string
@@ -640,6 +644,7 @@
 			</div>
 			<div class="flex gap-1">
 				<button
+					bind:this={addAccessButton}
 					class="px-2 py-1 bg-transparent hover:bg-base-100 dark:hover:bg-base-800 rounded-lg transition text-xs font-normal flex items-center gap-1"
 					type="button"
 					on:click={() => {
@@ -653,7 +658,7 @@
 		</div>
 
 		<!-- List -->
-		<div class="flex flex-col gap-1">
+		<div bind:this={listElement} class="flex flex-col gap-1">
 			<!-- Teams, then groups -->
 			{#each [...accessTeams.map( (team) => ({ ...team, principalType: 'team' as const }) ), ...accessGroups.map( (group) => ({ ...group, principalType: 'group' as const }) )] as group (`${group.principalType}:${group.id}`)}
 				<div class="flex items-center gap-2 justify-between text-sm w-full transition pb-1">
@@ -713,9 +718,14 @@
 							aria-label={$i18n.t('Remove {{name}}', { name: group.name })}
 							class="rounded-full py-1 transition hover:text-base-900 dark:hover:text-base-100 text-base-500 dark:text-base-400 px-0"
 							type="button"
-							on:click={() => {
-								removePrincipal(group.principalType, group.id);
-							}}
+							data-focus-row={`${group.principalType}:${group.id}`}
+							on:click={() =>
+								withListFocus(
+									listElement,
+									`${group.principalType}:${group.id}`,
+									() => removePrincipal(group.principalType, group.id),
+									addAccessButton
+								)}
 						>
 							<XMark className="size-4" />
 						</button>
@@ -766,9 +776,14 @@
 								aria-label={$i18n.t('Remove {{name}}', { name: user.name ?? user.id })}
 								class="rounded-full py-1 transition hover:text-base-900 dark:hover:text-base-100 text-base-500 dark:text-base-400 px-0"
 								type="button"
-								on:click={() => {
-									removePrincipal('user', user.id);
-								}}
+								data-focus-row={`user:${user.id}`}
+								on:click={() =>
+									withListFocus(
+										listElement,
+										`user:${user.id}`,
+										() => removePrincipal('user', user.id),
+										addAccessButton
+									)}
 							>
 								<XMark className="size-4" />
 							</button>

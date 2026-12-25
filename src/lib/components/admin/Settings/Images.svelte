@@ -20,6 +20,7 @@
 	import ImageConnection from './Images/ImageConnection.svelte';
 	import ImageConnectionModal from './Images/ImageConnectionModal.svelte';
 	import Videos from './Videos.svelte';
+	import { withListFocus } from '$lib/utils/listFocus';
 
 	const dispatch = createEventDispatcher();
 	const i18n: any = getContext('i18n');
@@ -37,6 +38,8 @@
 	let config: ImagesConfig | null = null;
 	let savedConfig: ImagesConfig | null = null;
 	let showAddConnectionModal = false;
+	let connectionListElement: HTMLDivElement;
+	let addConnectionButton: HTMLButtonElement;
 
 	// The Videos section keeps its own config; this page's Save button saves both.
 	let videos: Videos;
@@ -174,6 +177,7 @@
 
 								<Tooltip content={$i18n.t('settings.admin.images.addConnection.label')}>
 									<button
+										bind:this={addConnectionButton}
 										aria-label={$i18n.t('settings.admin.images.addConnection.label')}
 										class="flex size-6 items-center justify-center rounded-lg text-base-400 transition-colors hover:bg-base-1000/5 hover:text-base-700 dark:text-base-600 dark:hover:bg-base-0/5 dark:hover:text-base-300"
 										on:click={() => {
@@ -186,7 +190,7 @@
 								</Tooltip>
 							</div>
 
-							<div class="flex flex-col gap-1.5">
+							<div bind:this={connectionListElement} class="flex flex-col gap-1.5">
 								{#each config.IMAGE_CONNECTIONS as connection, idx (connection.id)}
 									<ImageConnection
 										{connection}
@@ -195,11 +199,16 @@
 												(config?.IMAGE_CONNECTIONS ?? []).map((c, i) => (i === idx ? updated : c))
 											);
 										}}
-										onDelete={() => {
-											saveConnections(
-												(config?.IMAGE_CONNECTIONS ?? []).filter((_, i) => i !== idx)
-											);
-										}}
+										onDelete={() =>
+											withListFocus(
+												connectionListElement,
+												connection,
+												() =>
+													saveConnections(
+														(config?.IMAGE_CONNECTIONS ?? []).filter((_, i) => i !== idx)
+													),
+												addConnectionButton
+											)}
 									/>
 								{/each}
 							</div>

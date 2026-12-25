@@ -6,7 +6,7 @@
 
 	const i18n = getContext('i18n') as any;
 
-	import { config, user as _user } from '$lib/stores';
+	import { config, mobile, user as _user } from '$lib/stores';
 	import { getUserInfoById, searchUsers } from '$lib/apis/users';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
 
@@ -24,6 +24,7 @@
 	import TeamIcon from '$lib/components/teams/TeamIcon.svelte';
 	import type { App } from '$lib/apis/apps';
 	import Grid from '$lib/components/icons/Grid.svelte';
+	import { withListFocus } from '$lib/utils/listFocus';
 
 	export let includeGroups = true;
 	export let includeTeams = false;
@@ -99,6 +100,7 @@
 	let total: number | null = null;
 
 	let query = '';
+	let listElement: HTMLDivElement;
 	let searchDebounceTimer: ReturnType<typeof setTimeout>;
 	let searchController: AbortController;
 	let orderBy = 'name'; // default sort key
@@ -183,7 +185,7 @@
 	});
 </script>
 
-<div class="">
+<div bind:this={listElement} class="">
 	{#if users === null || total === null}
 		<div class="my-10">
 			<Spinner className="size-5" />
@@ -200,7 +202,8 @@
 						<button
 							type="button"
 							class="inline-flex items-center gap-1 px-2 py-1 bg-base-100/50 dark:bg-base-850 rounded-lg text-xs"
-							on:click={() => toggleTeam(team)}
+							data-focus-row={`team:${team.id}`}
+							on:click={() => withListFocus(listElement, `team:${team.id}`, () => toggleTeam(team))}
 						>
 							<TeamIcon {team} className="size-3.5" />
 							{team.name}
@@ -223,10 +226,12 @@
 							<button
 								type="button"
 								class="inline-flex items-center space-x-1 px-2 py-1 bg-base-100/50 dark:bg-base-850 rounded-lg text-xs"
-								on:click={() => {
-									groupIds = groupIds.filter((gid) => gid !== id);
-									delete selectedGroup[id];
-								}}
+								data-focus-row={`group:${id}`}
+								on:click={() =>
+									withListFocus(listElement, `group:${id}`, () => {
+										groupIds = groupIds.filter((gid) => gid !== id);
+										delete selectedGroup[id];
+									})}
 							>
 								<div>
 									{selectedGroup[id].name}
@@ -255,10 +260,12 @@
 							<button
 								type="button"
 								class="inline-flex items-center space-x-1 px-2 py-1 bg-base-100/50 dark:bg-base-850 rounded-lg text-xs"
-								on:click={() => {
-									userIds = userIds.filter((uid) => uid !== id);
-									delete selectedUsers[id];
-								}}
+								data-focus-row={`user:${id}`}
+								on:click={() =>
+									withListFocus(listElement, `user:${id}`, () => {
+										userIds = userIds.filter((uid) => uid !== id);
+										delete selectedUsers[id];
+									})}
 							>
 								<div>
 									{selectedUsers[id].name}
@@ -282,7 +289,11 @@
 						<button
 							type="button"
 							class="inline-flex items-center space-x-1 px-2 py-1 bg-base-100/50 dark:bg-base-850 rounded-lg text-xs"
-							on:click={() => (appIds = appIds.filter((id) => id !== app.id))}
+							data-focus-row={`app:${app.id}`}
+							on:click={() =>
+								withListFocus(listElement, `app:${app.id}`, () => {
+									appIds = appIds.filter((id) => id !== app.id);
+								})}
 						>
 							<span>{app.name}</span><XMark className="size-3" />
 						</button>
@@ -317,6 +328,7 @@
 			</div>
 			<input
 				class="min-w-0 flex-1 border-0 bg-transparent p-0 text-xs text-base-900 shadow-none outline-none placeholder:text-base-400 focus:ring-0 dark:text-base-100"
+				data-focus-fallback={$mobile ? undefined : ''}
 				bind:value={query}
 				on:input={handleSearchInput}
 				placeholder={$i18n.t('Search')}

@@ -25,8 +25,9 @@
 	import Plus from '$lib/components/icons/Plus.svelte';
 	import Cog6 from '$lib/components/icons/Cog6.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
-	import { settings } from '$lib/stores';
+	import { mobile, settings } from '$lib/stores';
 	import SettingsSelect from '$lib/components/common/SettingsSelect.svelte';
+	import { withListFocus } from '$lib/utils/listFocus';
 
 	const i18n = getContext<Writable<i18nType>>('i18n');
 
@@ -64,6 +65,9 @@
 	$: filteredEvents = events.filter((event) => !eventFilter || event.includes(eventFilter));
 	$: allEvents = form.events.includes('*');
 	$: selectedExactEvents = form.events.filter((event) => event !== '*' && !event.endsWith('.*'));
+
+	let targetListElement: HTMLDivElement;
+	let eventListElement: HTMLDivElement;
 
 	const sortWebhooks = (items: EventWebhook[]) =>
 		[...items].sort((a, b) => {
@@ -493,7 +497,7 @@
 					</div>
 
 					{#if targetMode === 'selected'}
-						<div class="mt-2">
+						<div bind:this={targetListElement} class="mt-2">
 							{#if targetUserIds.length > 0 || targetGroupIds.length > 0}
 								<div class="flex flex-wrap gap-1 mb-2">
 									{#each targetGroupIds as id}
@@ -505,7 +509,11 @@
 											<button
 												type="button"
 												aria-label={$i18n.t('Remove')}
-												on:click={() => removeTargetGroup(id)}
+												data-focus-row={`group:${id}`}
+												on:click={() =>
+													withListFocus(targetListElement, `group:${id}`, () =>
+														removeTargetGroup(id)
+													)}
 											>
 												<XMark className="size-3" strokeWidth="2" />
 											</button>
@@ -521,7 +529,11 @@
 											<button
 												type="button"
 												aria-label={$i18n.t('Remove')}
-												on:click={() => removeTargetUser(id)}
+												data-focus-row={`user:${id}`}
+												on:click={() =>
+													withListFocus(targetListElement, `user:${id}`, () =>
+														removeTargetUser(id)
+													)}
 											>
 												<XMark className="size-3" strokeWidth="2" />
 											</button>
@@ -536,6 +548,7 @@
 								</div>
 								<input
 									data-settings-search
+									data-focus-fallback={$mobile ? undefined : ''}
 									class={`w-full text-xs ${inputClass}`}
 									type="text"
 									placeholder={$i18n.t('Search users or groups')}
@@ -581,7 +594,7 @@
 					{/if}
 				</div>
 
-				<div class="mt-3">
+				<div bind:this={eventListElement} class="mt-3">
 					<div class="flex justify-between items-center">
 						<label for="event-webhook-all-events" class={`text-xs text-base-500`}
 							>{$i18n.t('settings.admin.general.events.events.label')}</label
@@ -589,6 +602,7 @@
 						<label class="flex items-center gap-1.5 text-xs text-base-700 dark:text-base-300">
 							<input
 								id="event-webhook-all-events"
+								data-focus-fallback
 								type="checkbox"
 								checked={allEvents}
 								on:change={(event) => setAllEvents(event.currentTarget.checked)}
@@ -609,7 +623,9 @@
 											<button
 												type="button"
 												aria-label={$i18n.t('Remove')}
-												on:click={() => removeFilter(event)}
+												data-focus-row={event}
+												on:click={() =>
+													withListFocus(eventListElement, event, () => removeFilter(event))}
 											>
 												<XMark className="size-3" strokeWidth="2" />
 											</button>

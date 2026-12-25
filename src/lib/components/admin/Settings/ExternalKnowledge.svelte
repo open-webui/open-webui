@@ -29,6 +29,8 @@
 		updateKnowledgeAccessGrants
 	} from '$lib/apis/knowledge';
 	import SettingsSelect from '$lib/components/common/SettingsSelect.svelte';
+	import { mobile } from '$lib/stores';
+	import { withListFocus } from '$lib/utils/listFocus';
 
 	const i18n = getContext<Writable<i18nType>>('i18n');
 
@@ -388,6 +390,8 @@
 		}
 		storeIdInput = '';
 	};
+
+	let storeListElement: HTMLDivElement;
 
 	const removeStoreId = (id: string) => {
 		storeIds = storeIds.filter((item) => item !== id);
@@ -821,7 +825,7 @@
 						{/if}
 
 						<div class="flex gap-2">
-							<div class="flex flex-col w-full">
+							<div bind:this={storeListElement} class="flex flex-col w-full">
 								<div class="flex justify-between mb-0.5">
 									<label class="text-xs text-base-500" for="external-source-collection"
 										>{connectionMode
@@ -845,7 +849,8 @@
 														class="text-base-400 hover:text-base-900 dark:hover:text-base-0 transition"
 														type="button"
 														aria-label={$i18n.t('Remove')}
-														on:click={() => removeStoreId(id)}
+														data-focus-row={id}
+														on:click={() => withListFocus(storeListElement, id, removeStoreId)}
 													>
 														<XMark className="size-3" />
 													</button>
@@ -855,6 +860,7 @@
 									{/if}
 									<input
 										id="external-source-collection"
+										data-focus-fallback={$mobile ? undefined : ''}
 										class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
 										bind:value={storeIdInput}
 										required={!connectionMode && !storeIds.length}
