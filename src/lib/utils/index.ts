@@ -2355,27 +2355,17 @@ const isLocalResourceUrl = (url: string): boolean => {
 	}
 };
 
-// Escapes and image-set() read as a plain url() to a browser, so match the parsed CSS, not the text.
-const CSS_URL_SYNTAX = /url\(|image-set\(|@import|\\/i;
+// Everything a style can load besides #id and data:, names written with escapes included.
+const EXTERNAL_CSS_PATTERN =
+	/url\((?! *(?:["']?#|"data:[^"\\#]*"|'data:[^'\\#]*'|data:[^"'()\\#\s]*\)))|image-set\(|@import|@[\w-]*\\|\\[\w-]+(?:\s+[\w-]*)?\(/i;
 
 const cssRules = (css: string): string[] => {
-	const parsed = new DOMParser().parseFromString(`<style>${css}</style>`, 'text/html');
-	return [...(parsed.querySelector('style')?.sheet?.cssRules ?? [])].map((rule) => rule.cssText);
+	const sheet = new CSSStyleSheet();
+	sheet.replaceSync(css);
+	return [...sheet.cssRules].map((rule) => rule.cssText);
 };
 
-const referencesExternalCss = (css: string): boolean => {
-	if (!CSS_URL_SYNTAX.test(css)) {
-		return false;
-	}
-
-	// A value arrives as a stylesheet, a declaration list or a bare presentation value.
-	return [css, `a{${css}}`, `a{background-image:${css}}`].some((stylesheet) => {
-		const urls = cssRules(stylesheet)
-			.join('')
-			.matchAll(/url\(["']?([^"')]*)/g);
-		return [...urls].some(([, url]) => !isLocalResourceUrl(url));
-	});
-};
+const referencesExternalCss = (css: string): boolean => EXTERNAL_CSS_PATTERN.test(css);
 
 const dropExternalResourceRefs = (node: Node, data: UponSanitizeAttributeHookEvent) => {
 	const tagName = node.nodeName.toLowerCase();
@@ -2386,7 +2376,8 @@ const dropExternalResourceRefs = (node: Node, data: UponSanitizeAttributeHookEve
 	if (isImageRef && !isLocalResourceUrl(data.attrValue)) {
 		data.keepAttr = false;
 	}
-	if (!isImageRef && referencesExternalCss(data.attrValue)) {
+	const isStyle = data.attrName === 'style' || data.attrName in document.body.style;
+	if (isStyle && referencesExternalCss(data.attrValue)) {
 		data.keepAttr = false;
 	}
 };
@@ -2410,13 +2401,11 @@ const dropExternalStyleRules = (node: Node) => {
 	}
 
 	const css = node.textContent ?? '';
-	if (!referencesExternalCss(css)) {
-		return;
-	}
-
-	node.textContent = cssRules(css)
-		.filter((rule) => !referencesExternalCss(rule))
-		.join('');
+	node.textContent = referencesExternalCss(css)
+		? cssRules(css)
+				.filter((rule) => !referencesExternalCss(rule))
+				.join('')
+		: css;
 };
 
 // Mermaid runs with securityLevel:'loose', which emits unsanitized SVG (raw javascript: hrefs,
@@ -2522,14 +2511,25 @@ export const renderMermaidDiagram = async (
 			...[...(diagram.db.getVertices?.() ?? []).values()].map((vertex: any) => vertex.img),
 			...[...(diagram.db.getActors?.() ?? []).values()].map((actor: any) => actor.properties?.icon)
 		];
-		const classStyles = [...(diagram.db.getClasses?.() ?? []).values()].flatMap((classDef: any) => [
-			...(classDef.styles ?? []),
-			...(classDef.textStyles ?? [])
-		]);
+		const styles = [
+			...(diagram.db.getClasses?.() ?? []).values(),
+			...(diagram.db.getStates?.() ?? []).values(),
+			...(diagram.db.getBlocksFlat?.() ?? []),
+			...(diagram.db.getC4ShapeArray?.() ?? []),
+			...(diagram.db.getBoundaries?.() ?? [])
+		].flatMap((entry: any) =>
+			configStrings([
+				entry.styles,
+				entry.textStyles,
+				entry.bgColor,
+				entry.fontColor,
+				entry.borderColor
+			])
+		);
 
 		if (
 			imageUrls.some((url) => url && !isLocalResourceUrl(url)) ||
-			classStyles.some(referencesExternalCss) ||
+			styles.some(referencesExternalCss) ||
 			configStrings(config).some(referencesExternalCss)
 		) {
 			throw new Error('External resource loading is disabled for rendered diagrams');
