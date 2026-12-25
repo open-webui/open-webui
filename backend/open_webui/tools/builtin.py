@@ -19,6 +19,7 @@ from urllib.parse import quote, unquote
 from fastapi import HTTPException, Request
 from sqlalchemy import and_
 
+from open_webui.constants import ERROR_MESSAGES
 from open_webui.models.automations import AutomationSchedule
 from open_webui.utils.machines import is_machine_ref, machine_id_of, strip_machine_prefix
 from open_webui.env import (
@@ -287,7 +288,7 @@ async def search_web(
         )
     except Exception as e:
         log.exception(f'search_web error: {e}')
-        return JSONCodec.dumps({'error': str(e)})
+        return JSONCodec.dumps({'error': ERROR_MESSAGES.WEB_SEARCH_ERROR})
 
 
 async def fetch_url(
