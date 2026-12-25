@@ -32,6 +32,7 @@
 		createMessagesList,
 		formatMessageTimestamp,
 		formatMessageTimestampFull,
+		getVisibleChildIds,
 		removeDetails,
 		removeAllDetails,
 		isInternalMessage,
@@ -538,14 +539,16 @@
 
 		const messages = createMessagesList(history, message.id);
 
+		const siblingIds =
+			message.parentId !== null ? getVisibleChildIds(history, message.parentId) : [];
 		let feedbackItem = {
 			type: 'rating',
 			data: {
 				...(updatedMessage?.annotation ? updatedMessage.annotation : {}),
 				model_id: message?.selectedModelId ?? message.model,
-				...(history.messages[message.parentId].childrenIds.length > 1
+				...(siblingIds.length > 1
 					? {
-							sibling_model_ids: history.messages[message.parentId].childrenIds
+							sibling_model_ids: siblingIds
 								.filter((id) => id !== message.id)
 								.map((id) => history.messages[id]?.selectedModelId ?? history.messages[id].model)
 						}

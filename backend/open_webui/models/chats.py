@@ -591,6 +591,19 @@ class ChatTable:
         return changed
 
     @staticmethod
+    def _is_pending_message(message: dict) -> bool:
+        if message.get('role') != 'user' or message.get('childrenIds'):
+            return False
+        meta = message.get('meta')
+        meta = meta if isinstance(meta, dict) else {}
+        if meta.get('internal') is True:
+            return meta.get('type') in ('subagent', 'process', 'message', 'timer') and meta.get('status') in (
+                None,
+                'pending',
+            )
+        return meta.get('status') == 'pending'
+
+    @staticmethod
     def _last_descendant_id(messages: dict, message_id: str) -> str:
         seen_ids = set()
         while message_id in messages and message_id not in seen_ids:
@@ -609,11 +622,8 @@ class ChatTable:
                     and child.get('id') == child_id
                     and child.get('role')
                     and child.get('parentId') == message_id
-                    # A queued message waits in the queue, not on the branch shown.
-                    and not (
-                        (child.get('meta') or {}).get('status') == 'pending'
-                        and (child.get('meta') or {}).get('internal') is not True
-                    )
+                    # Pending and unanswered internal messages are not on the branch shown.
+                    and not ChatTable._is_pending_message(child)
                 ),
                 None,
             )
@@ -676,6 +686,7 @@ class ChatTable:
             and current_message.get('id')
             and current_message.get('role')
             and not current_is_bad_leaf
+            and not self._is_pending_message(current_message)
         ):
             last_descendant_id = self._last_descendant_id(messages, current_id)
             if last_descendant_id != current_id:
@@ -687,16 +698,32 @@ class ChatTable:
         latest_leaf_id = None
         latest_timestamp = -1
         for message_id, message in messages.items():
-            if not isinstance(message, dict) or not message.get('role'):
+            if not isinstance(message, dict) or not message.get('role') or self._is_pending_message(message):
                 continue
 
             children_ids = message.get('childrenIds') if isinstance(message.get('childrenIds'), list) else []
+            has_visible_child = any(
+                isinstance(child_id, str)
+                and child_id != message_id
+                and isinstance(child := messages.get(child_id), dict)
+                and child.get('id') == child_id
+                and child.get('role')
+                and child.get('parentId') == message_id
+                and not self._is_pending_message(child)
+                for child_id in children_ids
+            )
             timestamp = message.get('timestamp') or 0
-            if len(children_ids) == 0 and timestamp > latest_timestamp:
+            if not has_visible_child and timestamp > latest_timestamp:
                 latest_leaf_id = message_id
                 latest_timestamp = timestamp
 
-        if not latest_leaf_id or latest_leaf_id == current_id:
+        if not latest_leaf_id:
+            if current_id is not None:
+                history['currentId'] = None
+                return True
+            return changed
+
+        if latest_leaf_id == current_id:
             return changed
 
         history['currentId'] = latest_leaf_id
@@ -1179,16 +1206,27 @@ class ChatTable:
             messages.pop(deleted_id, None)
 
         current_id = parent_id
-        child_ids = (
-            [child_id for child_id, child in messages.items() if child.get('parentId') is None]
-            if current_id is None
-            else messages.get(current_id, {}).get('childrenIds', [])
-        )
         visited_ids = set()
-        while child_ids and child_ids[-1] not in visited_ids:
-            current_id = child_ids[-1]
+        while (
+            current_id in messages
+            and isinstance(messages[current_id], dict)
+            and ChatTable._is_pending_message(messages[current_id])
+        ):
+            if current_id in visited_ids:
+                current_id = None
+                break
             visited_ids.add(current_id)
-            child_ids = messages.get(current_id, {}).get('childrenIds', [])
+            current_id = messages[current_id].get('parentId')
+        if current_id is None or current_id not in messages:
+            root_ids = [
+                child_id
+                for child_id, child in messages.items()
+                if isinstance(child, dict)
+                and child.get('parentId') is None
+                and not ChatTable._is_pending_message(child)
+            ]
+            current_id = root_ids[-1] if root_ids else None
+        current_id = ChatTable._last_descendant_id(messages, current_id) if current_id is not None else None
         history['currentId'] = current_id if current_id in messages else None
         return deleted_ids
 
@@ -1350,7 +1388,6 @@ class ChatTable:
                     {
                         'id': mid,
                         'parentId': user_message_id,
-                        'childrenIds': [],
                         'role': 'assistant',
                         'content': '',
                         'done': False,
