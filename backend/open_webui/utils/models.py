@@ -358,6 +358,7 @@ async def get_all_models(request, refresh: bool = False, user: UserModel = None)
         all_function_ids.update(model.get('filter_ids', []))
     all_function_ids.update(global_action_ids)
     all_function_ids.update(global_filter_ids)
+    all_function_ids &= enabled_action_ids | enabled_filter_ids
 
     functions_by_id = {f.id: f for f in await Functions.get_functions_by_ids(list(all_function_ids))}
 

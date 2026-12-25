@@ -77,7 +77,9 @@ def parse_json_value(value: str) -> Any:
     if re.match(r'^[\[{]', value):
         try:
             parsed = JSONCodec.loads(value)
-        except (JSONCodec.JSONDecodeError, RecursionError):
+            # Values that cannot be sent as JSON stay text.
+            JSONCodec.dumps(parsed, ensure_ascii=False, allow_nan=False).encode()
+        except (ValueError, RecursionError):
             return value
         return value if is_nested_too_deep(parsed) else parsed
 
