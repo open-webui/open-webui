@@ -242,7 +242,7 @@ export const toFlowNode = (id: string, node: CanvasNode, previous?: Node, laysOu
 					: undefined,
 		// The flow measures a node with a size only once: without its measurement, resizing starts from zero.
 		...(sized && node.width && node.height
-			? { width: node.width, height: node.height, measured: previous?.measured }
+			? { width: Number(node.width), height: Number(node.height), measured: previous?.measured }
 			: {}),
 		// A point's x and y are its center.
 		...(type === 'point' ? { origin: [0.5, 0.5] as [number, number] } : {}),
@@ -295,6 +295,7 @@ export const toFlowEdge = (
 const routeHolds = (edge: CanvasEdge, from: CanvasNode, to: CanvasNode) =>
 	!!edge.route &&
 	edge.route.points.length > 1 &&
+	[...edge.route.points, edge.route.label ?? []].flat().every(Number.isFinite) &&
 	routeKey(from).join() === edge.route.from.join() &&
 	routeKey(to).join() === edge.route.to.join();
 

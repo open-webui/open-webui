@@ -12,7 +12,7 @@
 	import AccessControlModal from '$lib/components/workspace/common/AccessControlModal.svelte';
 
 	import { config, user } from '$lib/stores';
-	import { copyToClipboard } from '$lib/utils';
+	import { copyToClipboard, safeColor } from '$lib/utils';
 	import {
 		createCalendar,
 		updateCalendar,
@@ -241,7 +241,7 @@
 						)
 							? 'border-base-800 dark:border-base-0 scale-110'
 							: 'border-transparent hover:scale-110'}"
-						style="background-color: {color};"
+						style="background-color: {safeColor(color) || '#3b82f6'};"
 						title={$i18n.t('Custom color')}
 					>
 						<input

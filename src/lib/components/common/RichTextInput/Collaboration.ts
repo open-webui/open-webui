@@ -17,6 +17,7 @@ import { keymap } from 'prosemirror-keymap';
 import { Plugin } from 'prosemirror-state';
 import { tick } from 'svelte';
 import tippy, { type Instance } from 'tippy.js';
+import { safeColor } from '$lib/utils';
 
 const USER_COLORS = [
 	'#FF6B6B',
@@ -617,7 +618,8 @@ class SimpleAwareness {
 			const str = new TextDecoder().decode(update);
 			const obj = JSON.parse(str);
 			// Should be a plain object: { clientID: state, ... }
-			for (const [k, v] of Object.entries(obj)) {
+			for (const [k, v] of Object.entries<any>(obj)) {
+				if (v?.user) v.user.color = safeColor(v.user.color);
 				this._states.set(+k, v);
 			}
 			for (const cb of this._updateHandlers) {

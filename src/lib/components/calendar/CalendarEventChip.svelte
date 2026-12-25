@@ -3,6 +3,7 @@
 	const i18n = getContext<any>('i18n');
 	import { createEventDispatcher } from 'svelte';
 	import type { CalendarEventModel } from '$lib/apis/calendar';
+	import { safeColor } from '$lib/utils';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 
 	export let event: CalendarEventModel;
@@ -25,7 +26,7 @@
 	>
 		<span
 			class="shrink-0 size-[0.4375rem] rounded-full mt-[0.3125rem]"
-			style="background-color: {event.color || calendarColor || '#3b82f6'};"
+			style="background-color: {safeColor(event.color) || safeColor(calendarColor) || '#3b82f6'};"
 		></span>
 		<span class="truncate">
 			{#if !event.all_day}<span class="text-base-500 dark:text-base-400"

@@ -294,7 +294,7 @@
 
 	<!-- Cells -->
 	{#each cells as cell, i}
-		<div class="nb-cell nb-cell-{cell.cell_type}">
+		<div class="nb-cell" class:nb-cell-markdown={cell.cell_type === 'markdown'}>
 			{#if cell.cell_type === 'markdown'}
 				{#if editingCell[i]}
 					<!-- svelte-ignore a11y-autofocus -->

@@ -398,10 +398,14 @@
 	let selectedModels = [''];
 	let selectedModelIdx = 0;
 	$: selectedModelIdx = Math.max(0, selectedModels.length - 1);
+	$: folderBackgroundImage = (
+		$selectedFolder as { meta?: { background_image_url?: string } } | null
+	)?.meta?.background_image_url;
 	$: backgroundImage = embedded
 		? null
-		: ($selectedFolder as { meta?: { background_image_url?: string } } | null)?.meta
-				?.background_image_url ||
+		: (typeof folderBackgroundImage === 'string' &&
+				folderBackgroundImage.startsWith('data:') &&
+				folderBackgroundImage) ||
 			atSelectedModel?.info?.meta?.background_image_url ||
 			($models ?? []).find((model) => model.id === selectedModels[selectedModelIdx])?.info?.meta
 				?.background_image_url ||
@@ -6998,7 +7002,7 @@
 		{#if backgroundImage}
 			<div
 				class="pointer-events-none absolute top-0 start-0 w-full h-full bg-cover bg-center bg-no-repeat"
-				style="background-image: url({backgroundImage})"
+				style="background-image: url({JSON.stringify(backgroundImage)})"
 			/>
 			<div
 				class="pointer-events-none absolute top-0 start-0 w-full h-full bg-linear-to-t from-base-0/95 to-base-0/80 dark:from-base-900/90 dark:to-base-900/65 z-0"

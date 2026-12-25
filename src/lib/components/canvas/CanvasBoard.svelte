@@ -157,7 +157,6 @@
 	const reveals = writable<string[]>([]);
 
 	const me = { id: $user?.id ?? '', name: $user?.name ?? '' };
-	const myColor = colorOf(me.id);
 
 	// The others' pointers.
 	let cursors: Record<string, { x: number; y: number }> = {};
@@ -497,8 +496,7 @@
 		if (key === lastSelection) return;
 		lastSelection = key;
 		transact(() => {
-			if (ids.length)
-				session!.selection.set(me.id, { ids, at: Date.now(), name: me.name, color: myColor });
+			if (ids.length) session!.selection.set(me.id, { ids, at: Date.now(), name: me.name });
 			else session!.selection.delete(me.id);
 		}, 'presence');
 	};
@@ -510,7 +508,7 @@
 			// A selection stays behind when its owner's connection drops.
 			if (!people.some((person) => person.id === userId)) continue;
 			for (const id of entry?.ids ?? [])
-				(byElement[id] ??= []).push({ name: entry.name, color: entry.color });
+				(byElement[id] ??= []).push({ name: entry.name, color: colorOf(userId) });
 		}
 		others.set(byElement);
 	};
