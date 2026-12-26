@@ -904,20 +904,11 @@ async def get_builtin_tools(
         builtin_functions.append(ask_user)
 
     metadata = extra_params.get('__metadata__') or {}
-    chat_files = metadata.get('files') or extra_params.get('__files__') or []
-    has_chat_files = any(
-        isinstance(item, dict)
-        and item.get('type', 'file') == 'file'
-        and (item.get('id') or item.get('url'))
-        and not str(item.get('id') or item.get('url')).startswith(('http://', 'https://', 'data:'))
-        for item in chat_files
-    )
 
     if (
         is_builtin_tool_enabled('files')
         and get_model_capability('file_upload')
         and not is_file_context_enabled(model, metadata)
-        and has_chat_files
         and await has_user_chat_permission('file_upload')
     ):
         builtin_functions.extend([list_chat_files, query_chat_files, grep_chat_files, view_file, display_file])
