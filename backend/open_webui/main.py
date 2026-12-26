@@ -1341,7 +1341,11 @@ async def chat_completion(
         # New replies are saved with their run and start in the same write as the turn.
         for assistant_message in message_ids:
             assistant_message['meta'] = {
-                **({'run_id': str(uuid4())} if metadata.get('session_id') else {}),
+                **(
+                    {'run_id': getattr(request.state, 'delegation_id', None) or str(uuid4())}
+                    if metadata.get('session_id')
+                    else {}
+                ),
                 'response_started_at': time.time(),
             }
             # Agent models disappear with their machine.

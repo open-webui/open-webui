@@ -963,6 +963,7 @@ async def delegate(
             child_request = await _build_request(request, user.id, internal=True)
             child_request.state.max_tool_call_iterations = max_iterations
             child_request.state.chat_context = chat_context
+            child_request.state.delegation_id = delegation_id
             form_data = {
                 'model': model_id,
                 'params': chat_context.get('params') or {},
