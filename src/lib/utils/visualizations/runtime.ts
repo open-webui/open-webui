@@ -298,6 +298,10 @@ export function visualizationRuntime(safeCut: (source: string) => number) {
 					)) {
 						appendScript(scripts[Number(placeholder.dataset.owuiScript)], placeholder);
 					}
+					// The iframe document already loaded before finalize arrived; dispatch
+					// both events once so scripts waiting on them still run.
+					document.dispatchEvent(new Event('DOMContentLoaded'));
+					win.dispatchEvent(new Event('load'));
 				}
 				initialized = true;
 				initializing = false;
