@@ -2,7 +2,7 @@ import { createClassComponent } from 'svelte/legacy';
 
 import tippy, { type Instance } from 'tippy.js';
 
-export function getSuggestionRenderer(Component: any, ComponentProps = {}) {
+export function getSuggestionRenderer(Component: any, ComponentProps: any = {}) {
 	return function suggestionRenderer() {
 		let component = null;
 		let container: HTMLDivElement | null = null;
@@ -29,7 +29,10 @@ export function getSuggestionRenderer(Component: any, ComponentProps = {}) {
 						},
 						...ComponentProps
 					},
-					context: new Map<string, any>([['i18n', ComponentProps?.i18n]])
+					context: new Map<string, any>([
+						['i18n', ComponentProps?.i18n],
+						...(ComponentProps?.chat ? [['chat', ComponentProps.chat] as [string, any]] : [])
+					])
 				});
 
 				// Create a tiny reference element so outside taps are truly "outside"

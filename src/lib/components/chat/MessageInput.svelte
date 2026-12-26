@@ -142,13 +142,14 @@
 	import { machineIdOf } from '$lib/utils/machines';
 	import { announce } from '$lib/utils/announce';
 
+	const chatContext = getChatContext();
 	const {
 		models,
 		temporary,
 		getCurrentDirectory,
 		besideItem = readable(null),
 		dismissBesideItem
-	} = getChatContext();
+	} = chatContext;
 
 	const i18n: any = getContext('i18n');
 	export let selectedMachineId: Pick<Writable<string | null>, 'subscribe' | 'set'>;
@@ -1942,6 +1943,7 @@
 				render: getSuggestionRenderer(CommandSuggestionList, {
 					modelId: () => selectedModels[0] ?? null,
 					i18n,
+					chat: chatContext,
 					selectedMachineId,
 					machineSkills,
 					onSelect: (e) => {

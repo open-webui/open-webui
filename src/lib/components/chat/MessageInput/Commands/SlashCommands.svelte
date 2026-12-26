@@ -7,7 +7,8 @@
 	import { getPrompts } from '$lib/apis/prompts';
 	import { getSkillItems } from '$lib/apis/skills';
 	import { listMachineSkills, resolveMachineTarget, type MachineSkill } from '$lib/apis/machines';
-	import { user, settings, machines, visibleControls } from '$lib/stores';
+	import { user, settings, machines, selectedFolder, visibleControls } from '$lib/stores';
+	import { folderSessionId } from '$lib/utils/chatId';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import ChatBubbleDotted from '$lib/components/icons/ChatBubbleDotted.svelte';
 	import ChatBubbleDottedChecked from '$lib/components/icons/ChatBubbleDottedChecked.svelte';
@@ -124,7 +125,9 @@
 
 	const getMachineItems = async (query = ''): Promise<MachineSkill[]> => {
 		const target = resolveMachineTarget($selectedMachineId, $machines ?? [], getAccessToken(), {
-			chatId: $chatId || null,
+			chatId:
+				$chatId ||
+				($selectedFolder?.id && $user?.id ? folderSessionId($selectedFolder.id, $user.id) : null),
 			modelId: modelId
 		});
 		const items = await listMachineSkills(target).catch(() => []);

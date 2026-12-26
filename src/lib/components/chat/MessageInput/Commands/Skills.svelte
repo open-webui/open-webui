@@ -6,7 +6,8 @@
 	import type { Readable, Writable } from 'svelte/store';
 	import { getSkillItems } from '$lib/apis/skills';
 	import { listMachineSkills, resolveMachineTarget, type MachineSkill } from '$lib/apis/machines';
-	import { settings, machines } from '$lib/stores';
+	import { settings, machines, selectedFolder, user } from '$lib/stores';
+	import { folderSessionId } from '$lib/utils/chatId';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Cube from '$lib/components/icons/Cube.svelte';
 	import { getChatContext } from '$lib/components/chat/context';
@@ -46,7 +47,9 @@
 
 	const getMachineItems = async (query = ''): Promise<MachineSkill[]> => {
 		const target = resolveMachineTarget($selectedMachineId, $machines ?? [], getAccessToken(), {
-			chatId: $chatId || null,
+			chatId:
+				$chatId ||
+				($selectedFolder?.id && $user?.id ? folderSessionId($selectedFolder.id, $user.id) : null),
 			modelId: modelId
 		});
 		const items = await listMachineSkills(target).catch(() => []);
