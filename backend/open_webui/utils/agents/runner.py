@@ -14,9 +14,12 @@ from open_webui.events import EVENTS, publish_event
 from open_webui.routers.mcp import turns
 from open_webui.utils.machines import machine_id_of
 from open_webui.models.chats import Chats
+from open_webui.models.folders import Folders
+from open_webui.utils.access_control.folders import has_folder_access
 from open_webui.utils.chat_id import is_saved_chat_id
 from open_webui.utils.middleware import convert_url_images_to_base64, publish_chat_finished_event
 from open_webui.utils.misc import get_message_list
+from open_webui.utils.payload import resolve_system_prompt
 from open_webui.utils.machines import get_machine_file, get_machine_json, upload_files_to_machine
 from open_webui.utils.machines.tunnel import get_tunnel
 from open_webui.utils.subagents import get_queued_messages, insert_queued_turn
@@ -116,6 +119,18 @@ async def steer_queued_messages(request, user, output, ended):
                 subject_id=message['id'],
                 data={'chat_id': metadata['chat_id'], 'role': message['role'], 'model': message.get('model')},
             )
+
+
+async def get_folder_system_prompt(chat, user, metadata) -> str:
+    folder_id = chat.folder_id or metadata.get('folder_id')
+    if not folder_id or not user:
+        return ''
+    folder = await Folders.get_folder_by_id(folder_id)
+    if folder and user.role != 'admin' and not await has_folder_access(user.id, folder, 'read', db=None):
+        folder = None
+    if folder and folder.data and folder.data.get('system_prompt'):
+        return await resolve_system_prompt(folder.data['system_prompt'], metadata, user)
+    return ''
 
 
 async def run(request, form_data, user, metadata, model):
@@ -234,7 +249,16 @@ async def run(request, form_data, user, metadata, model):
                 remaining -= len(data)
                 images.append(f'data:{image_type};base64,{base64.b64encode(data).decode()}')
     images = list(dict.fromkeys(images))
-    instructions = '\n\n'.join(text(m.get('content')) for m in messages if m.get('role') == 'system')
+    existing_system_parts = [
+        content for m in messages if m.get('role') == 'system' and (content := text(m.get('content')))
+    ]
+    folder_prompt = await get_folder_system_prompt(chat, user, metadata)
+    system_parts = (
+        [folder_prompt, *existing_system_parts]
+        if folder_prompt and folder_prompt not in existing_system_parts
+        else existing_system_parts
+    )
+    instructions = '\n\n'.join(system_parts)
     options = {
         'request_id': metadata['message_id'],
         'cwd': cwd,
