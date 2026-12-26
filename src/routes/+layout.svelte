@@ -650,18 +650,20 @@
 						}
 					}
 
-					toast.custom(NotificationToast, {
-						componentProps: {
-							onClick: () => {
-								goto(`/c/${event.chat_id}`);
+					if ($settings?.notificationToast ?? true) {
+						toast.custom(NotificationToast, {
+							componentProps: {
+								onClick: () => {
+									goto(`/c/${event.chat_id}`);
+								},
+								content: contentPreview,
+								title: displayTitle,
+								playSound: !($settings?.notificationSoundAlways ?? false)
 							},
-							content: contentPreview,
-							title: displayTitle,
-							playSound: !($settings?.notificationSoundAlways ?? false)
-						},
-						duration: 15000,
-						unstyled: true
-					});
+							duration: 15000,
+							unstyled: true
+						});
+					}
 				}
 			} else if (type === 'chat:title') {
 				setChatTitle(event.chat_id, data);

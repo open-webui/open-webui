@@ -38,6 +38,7 @@
 
 	let notificationEnabled = false;
 	let notificationSound = true;
+	let notificationToast = true;
 	let notificationSoundType: NotificationSoundStyle = 'chime';
 	const previewSound = async () => {
 		if (!notificationSound) return;
@@ -214,6 +215,7 @@
 			($settings.notificationEnabled ?? false) &&
 			(!!window.tether || ('Notification' in window && Notification.permission === 'granted'));
 		notificationSound = $settings?.notificationSound ?? true;
+		notificationToast = $settings?.notificationToast ?? true;
 		const savedSound = $settings?.notificationSoundType ?? 'chime';
 		notificationSoundType = notificationSoundStyles.includes(savedSound) ? savedSound : 'chime';
 	});
@@ -256,6 +258,18 @@
 				/>
 			</UserSettingRow>
 
+			<div class="py-0.5 flex w-full justify-between items-center">
+				<div class="text-xs font-medium">
+					{$i18n.t("In-App Notification Toast")}
+				</div>
+				<Switch
+					bind:state={notificationToast}
+					ariaLabel={$i18n.t("In-App Notification Toast")}
+					on:change={() => {
+						saveSettings({ notificationToast });
+					}}
+				/>
+			</div>
 			{#if notificationSound}
 				<UserSettingRow
 					label={$i18n.t('settings.personal.notifications.soundStyle.label')}
