@@ -229,6 +229,7 @@ from open_webui.socket.main import (
 )
 from open_webui.runs import (
     cleanup_run,
+    clear_response_stream,
     create_run,
     get_response_streams_by_chat_id,
     has_active_runs,
@@ -1336,10 +1337,13 @@ async def chat_completion(
         if is_new_chat:
             metadata['chat_id'] = str(uuid4())
 
+        delegation_id = (
+            (existing_chat.meta or {}).get('delegation_id') if metadata['internal'] and existing_chat else None
+        )
         # New replies are saved with their run and start in the same write as the turn.
         for assistant_message in message_ids:
             assistant_message['meta'] = {
-                **({'run_id': str(uuid4())} if metadata.get('session_id') else {}),
+                **({'run_id': delegation_id or str(uuid4())} if metadata.get('session_id') else {}),
                 'response_started_at': time.time(),
             }
             # Agent models disappear with their machine.
@@ -1874,7 +1878,9 @@ async def chat_completion(
             try:
                 chat_id = metadata.get('chat_id')
                 run_id = metadata.get('run_id')
-                if chat_id and run_id:
+                if chat_id and run_id and getattr(request.state, 'internal', False) is True:
+                    await clear_response_stream(request.app.state.redis, run_id)
+                elif chat_id and run_id:
                     await cleanup_run(request.app.state.redis, run_id, chat_id)
                     if not await has_active_runs(request.app.state.redis, chat_id):
                         event_emitter = await get_event_emitter(metadata, update_db=False)
