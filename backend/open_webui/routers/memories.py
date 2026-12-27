@@ -424,6 +424,8 @@ async def query_memory(
     relevance_threshold = await Config.get('rag.relevance_threshold', 0.0)
     matches = {}
     for result in results:
+        if isinstance(result, HTTPException):
+            raise result
         if isinstance(result, Exception):
             log.error(f'Memory search failed: {result}')
             continue

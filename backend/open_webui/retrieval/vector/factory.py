@@ -97,12 +97,12 @@ class Vector:
                 raise ValueError(f'Unsupported vector type: {vector_type}')
 
 
-VECTOR_DB_CLIENT = None if USE_SLIM else Vector.get_vector(VECTOR_DB)
+VECTOR_DB_CLIENT: VectorDBBase | None = None
 _vector_client_lock = Lock()
 
 
 def get_vector_db_client() -> VectorDBBase:
-    """Initialize slim's remote client on first use so chat can start without it."""
+    """Initialize the vector DB client on first use so the app can start without it."""
     global VECTOR_DB_CLIENT
     if VECTOR_DB_CLIENT is not None:
         return VECTOR_DB_CLIENT
