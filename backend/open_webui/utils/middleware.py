@@ -937,7 +937,9 @@ async def tool_result_with_citations(name, params, result, tool, model, source_i
     return content
 
 
-BASE64_IMAGE_DATA_URI_RE = re.compile(r'data:image/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/]+={0,2}', re.IGNORECASE)
+BASE64_IMAGE_DATA_URI_RE = re.compile(
+    r'data:image/[a-zA-Z0-9_.+-]+(?:;[^,;\r\n]+)*;base64,[A-Za-z0-9+/]+={0,2}', re.IGNORECASE
+)
 
 
 def extract_base64_images(value: Any, files: list) -> Any:
