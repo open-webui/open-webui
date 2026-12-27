@@ -381,32 +381,19 @@ class QueryMemoryForm(BaseModel):
     folder_id: str | None = None
 
 
-@router.post('/query')
-async def query_memory(
+async def search_memory_vectors(
     request: Request,
-    form_data: QueryMemoryForm,
-    user=Depends(get_verified_user),
-):
-    # Let DB helpers own short-lived sessions so remote calls and streams do not hold pool connections.
-    await check_memories_permission(user)
-
-    folder = None
-    if form_data.folder_id:
-        folder = await get_memory_folder(user, {'folder_id': form_data.folder_id})
-        if not folder:
-            raise HTTPException(status_code=404, detail=ERROR_MESSAGES.NOT_FOUND)
-
-    memories = await Memories.get_chat_memories(
-        user.id, folder.id if folder else None, folder_only=is_folder_only(folder)
-    )
-    if not memories:
-        raise HTTPException(status_code=404, detail='No memories found for user')
+    content: str,
+    memories: list[MemoryModel],
+    user: UserModel,
+    k: int | None = 1,
+) -> SearchResult:
     visible_ids = {memory.id for memory in memories}
     # Folder memories are in the collections of whoever added them.
     sources = {(memory.user_id, memory.folder_id) for memory in memories}
 
     vector = await request.app.state.EMBEDDING_FUNCTION(
-        form_data.content, prefix=await Config.get('rag.embedding_query_prefix'), user=user
+        content, prefix=await Config.get('rag.embedding_query_prefix'), user=user
     )
 
     results = await asyncio.gather(
@@ -415,7 +402,7 @@ async def query_memory(
                 collection_name=f'user-memory-{memory_user_id}',
                 vectors=[vector],
                 filter={'folder_id': folder_id} if folder_id else None,
-                limit=form_data.k,
+                limit=k,
             )
             for memory_user_id, folder_id in sources
         ),
@@ -446,6 +433,30 @@ async def query_memory(
         metadatas=[[metadata for _, (_, metadata, _) in ranked]],
         distances=[[score for _, (_, _, score) in ranked]],
     )
+
+
+@router.post('/query')
+async def query_memory(
+    request: Request,
+    form_data: QueryMemoryForm,
+    user=Depends(get_verified_user),
+):
+    # Let DB helpers own short-lived sessions so remote calls and streams do not hold pool connections.
+    await check_memories_permission(user)
+
+    folder = None
+    if form_data.folder_id:
+        folder = await get_memory_folder(user, {'folder_id': form_data.folder_id})
+        if not folder:
+            raise HTTPException(status_code=404, detail=ERROR_MESSAGES.NOT_FOUND)
+
+    memories = await Memories.get_chat_memories(
+        user.id, folder.id if folder else None, folder_only=is_folder_only(folder)
+    )
+    if not memories:
+        raise HTTPException(status_code=404, detail='No memories found for user')
+
+    return await search_memory_vectors(request, form_data.content, memories, user, k=form_data.k)
 
 
 @router.post('/search', response_model=list[MemoryModel])

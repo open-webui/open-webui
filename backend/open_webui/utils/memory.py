@@ -386,18 +386,10 @@ async def recall_memories(
         await Memories.get_chat_memories(user.id, folder.id if folder else None, folder_only=is_folder_only(folder))
         or []
     )
+    if not memories:
+        return ''
+
     memories_by_id = {memory.id: memory for memory in memories}
-    results = None
-    try:
-        from open_webui.routers.memories import QueryMemoryForm, query_memory
-
-        # Other folders' memories are dropped below, so ask for more than are kept.
-        results = await query_memory(
-            request, QueryMemoryForm(content=query, k=16, folder_id=folder.id if folder else None), user
-        )
-    except Exception as e:
-        log.debug(e)
-
     sections = {'user': [], 'folder': [], 'neighborhood': [], 'context': []}
     seen_ids = set()
     for key, rows in (
@@ -419,6 +411,19 @@ async def recall_memories(
                 continue
             seen_ids.add(memory.id)
             sections['neighborhood'].append(memory_label(memory))
+
+    context_candidates = [
+        memory for memory in memories if memory.id not in seen_ids and f'- {memory_label(memory)}\n' not in sent
+    ]
+    results = None
+    if context_candidates:
+        try:
+            from open_webui.routers.memories import search_memory_vectors
+
+            # Other folders' memories are dropped below, so ask for more than are kept.
+            results = await search_memory_vectors(request, query, context_candidates, user, k=16)
+        except Exception as e:
+            log.debug(e)
 
     for memory_id in results.ids[0] if results else []:
         memory = memories_by_id.get(memory_id)
