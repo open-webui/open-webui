@@ -337,7 +337,10 @@ class Hub:
         return f'{REDIS_KEY_PREFIX}:tether:worker:{worker}'
 
     def key(self, user, connection_id):
-        return f'{REDIS_KEY_PREFIX}:tether:presence:{user}:{connection_id}'
+        return f'{REDIS_KEY_PREFIX}:tether:presence:{{{user}}}:{connection_id}'
+
+    def presences_key(self, user: str) -> str:
+        return f'{REDIS_KEY_PREFIX}:tether:presences:{{{user}}}'
 
     async def start(self):
         async with self.lock:
@@ -443,14 +446,30 @@ class Hub:
     async def presences(self, user_id):
         await self.start()
         if self.redis:
-            records = []
-            async for key in self.redis.scan_iter(match=self.key(user_id, '*'), count=100):
-                raw = await self.redis.get(key)
+            presences_key = self.presences_key(user_id)
+            connection_ids = list(await self.redis.smembers(presences_key))
+            if not connection_ids:
+                return []
+            keys = [self.key(user_id, connection_id.decode()) for connection_id in connection_ids]
+            records, stale_keys, stale_ids = [], [], []
+            for connection_id, key, raw in zip(connection_ids, keys, await self.redis.mget(keys)):
                 if raw:
                     records.append(json.loads(raw))
+                else:
+                    stale_keys.append(key)
+                    stale_ids.append(connection_id)
+            if stale_keys:
+                with suppress(Exception):
+                    await self.redis.eval(
+                        "for i = 2, #KEYS do if redis.call('exists', KEYS[i]) == 0 then "
+                        "redis.call('srem', KEYS[1], ARGV[i - 1]) end end",
+                        1 + len(stale_keys),
+                        presences_key,
+                        *stale_keys,
+                        *stale_ids,
+                    )
         else:
             records = [connection.presence for connection in self.connections.values()]
-        # SCAN may return a key more than once while connections are changing.
         return list({record['connection_id']: record for record in records if record['user'] == user_id}.values())
 
     async def open(self, user_id, connection_id, service):
