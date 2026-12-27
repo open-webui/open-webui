@@ -1182,7 +1182,6 @@ async def image_edits(
                     'Change only that area, and return the first image with the change and without the tint.'
                 )
 
-            model = f'{model}:generateContent'
             data = {'contents': [{'parts': [{'text': prompt}]}]}
 
             if isinstance(form_data.image, str):
@@ -1209,7 +1208,7 @@ async def image_edits(
 
             session = await get_session()
             async with session.post(
-                url=f'{connection["url"]}/models/{model}',
+                url=f'{connection["url"]}/models/{model}:generateContent',
                 json=data,
                 headers=headers,
                 ssl=AIOHTTP_CLIENT_SESSION_SSL,
@@ -1226,7 +1225,7 @@ async def image_edits(
                             request,
                             image_data,
                             content_type,
-                            {**data, **metadata},
+                            {'model': model, 'prompt': form_data.prompt, **metadata},
                             user,
                         )
                         images.append(image_file)
