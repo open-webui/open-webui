@@ -21,6 +21,7 @@ from fastapi import BackgroundTasks, Depends, HTTPException, Request, Response, 
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from open_webui.constants import ERROR_MESSAGES
 from open_webui.env import (
+    DATABASE_USER_ACTIVE_STATUS_UPDATE_INTERVAL,
     ENABLE_BEARER_SESSIONS,
     ENABLE_OTEL,
     ENABLE_PASSWORD_VALIDATION,
@@ -334,6 +335,7 @@ async def verify_proof(claims: dict, *, browser: bool = False) -> dict:
 
 
 async def _get_user_for_claims(decoded: dict, *, via_cookie: bool) -> UserModel | None:
+    from open_webui.internal.db import get_async_db
     from open_webui.utils.mfa import get_mfa_config, is_mfa_required
 
     user_id = decoded.get('id')
@@ -343,39 +345,40 @@ async def _get_user_for_claims(decoded: dict, *, via_cookie: bool) -> UserModel 
     if not user_id or (human and (not isinstance(session_id, str) or not session_id)):
         return None
     try:
-        auth, user, session = await Auths.get_auth_user_session(user_id, session_id)
+        async with get_async_db() as db:
+            auth, user, session = await Auths.get_auth_user_session(user_id, session_id, db=db)
+            if auth is None or user is None or user.archived_at:
+                return None
+
+            if decoded.get('session_stamp') != auth.session_stamp:
+                return None
+            if session_id:
+                if not session or session.user_id != user_id or session_deadline(session) <= int(time.time()):
+                    return None
+                # Only a validated authorization code can reference a pending session.
+                if token_type == 'session_code':
+                    if session.refresh_token_id is not None or not session.data.get('authorization'):
+                        return None
+                elif session.refresh_token_id is None and session.data.get('type') != 'browser':
+                    return None
+            if human:
+                if not ENABLE_BEARER_SESSIONS and (not via_cookie or session.data.get('type') != 'browser'):
+                    return None
+                if (
+                    decoded.get('mfa_verified') is not True
+                    or not auth.mfa
+                    or not auth.mfa.secret
+                    or auth.mfa.reset_required
+                ):
+                    config = await get_mfa_config(db=db)
+                    if is_mfa_required(decoded.get('auth_method', ''), config):
+                        return None
+            return user
     except (SQLAlchemyError, ValidationError):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail='Authentication is temporarily unavailable.',
         ) from None
-    if auth is None or user is None or user.archived_at:
-        return None
-
-    if decoded.get('session_stamp') != auth.session_stamp:
-        return None
-    if session_id:
-        if not session or session.user_id != user_id or session_deadline(session) <= int(time.time()):
-            return None
-        # Only a validated authorization code can reference a pending session.
-        if token_type == 'session_code':
-            if session.refresh_token_id is not None or not session.data.get('authorization'):
-                return None
-        elif session.refresh_token_id is None and session.data.get('type') != 'browser':
-            return None
-    if human:
-        if not ENABLE_BEARER_SESSIONS and (not via_cookie or session.data.get('type') != 'browser'):
-            return None
-        config = await get_mfa_config()
-        if is_mfa_required(decoded.get('auth_method', ''), config):
-            if (
-                decoded.get('mfa_verified') is not True
-                or not auth.mfa
-                or not auth.mfa.secret
-                or auth.mfa.reset_required
-            ):
-                return None
-    return user
 
 
 async def revoke_session(session_id: str, user_id: str) -> bool:
@@ -521,7 +524,11 @@ async def get_current_user(
 
                 # Refresh the user's last active timestamp
                 # Fire-and-forget via asyncio.create_task to avoid blocking
-                asyncio.create_task(Users.update_last_active_by_id(user.id))
+                if (
+                    DATABASE_USER_ACTIVE_STATUS_UPDATE_INTERVAL <= 0
+                    or time.time() - user.last_active_at >= DATABASE_USER_ACTIVE_STATUS_UPDATE_INTERVAL
+                ):
+                    asyncio.create_task(Users.update_last_active_by_id(user.id))
 
             # Scope-backed, so outer middleware (audit) can reuse the resolved user
             request.state.user = user
@@ -619,7 +626,7 @@ def is_verified_user(user: UserModel | None) -> bool:
     return user is not None and not user.archived_at and user.role in VERIFIED_USER_ROLES
 
 
-def get_verified_user(user=Depends(get_current_user)):
+async def get_verified_user(user=Depends(get_current_user)):
     if not is_verified_user(user):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -680,7 +687,7 @@ async def get_optional_verified_user_from_request(request: Request):
         return None
 
 
-def get_admin_user(user=Depends(get_current_user)):
+async def get_admin_user(user=Depends(get_current_user)):
     if user.role != 'admin':
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

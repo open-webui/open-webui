@@ -79,22 +79,27 @@ async def has_permission(
     db: AsyncSession | None = None,
 ) -> bool:
     """
-    Check if a user has a specific permission by checking the group permissions
-    and fall back to default permissions if not found in any group.
+    Check if a user has a specific permission from default permissions or any group.
 
     Permission keys can be hierarchical and separated by dots ('.').
     """
 
-    def get_permission(permissions: dict[str, Any], keys: list[str]) -> bool:
+    def get_permission(permissions: dict[str, Any], keys: list[str]) -> bool | None:
         """Traverse permissions dict using a list of keys (from dot-split permission_key)."""
         for key in keys:
             if key not in permissions:
-                return False  # If any part of the hierarchy is missing, deny access
+                return None
             permissions = permissions[key]  # Traverse one level deeper
 
         return bool(permissions)  # Return the boolean at the final level
 
     permission_hierarchy = permission_key.split('.')
+
+    default_value = get_permission(default_permissions or {}, permission_hierarchy)
+    if default_value is None:
+        default_value = get_permission(DEFAULT_USER_PERMISSIONS, permission_hierarchy)
+    if default_value:
+        return True
 
     # Retrieve user group permissions
     user_groups = await Groups.get_groups_by_member_id(user_id, db=db, include_inherited=True)
@@ -103,9 +108,7 @@ async def has_permission(
         if get_permission(group.permissions or {}, permission_hierarchy):
             return True
 
-    # Check default permissions afterward if the group permissions don't allow it
-    default_permissions = fill_missing_permissions(deepcopy(default_permissions or {}), DEFAULT_USER_PERMISSIONS)
-    return get_permission(default_permissions, permission_hierarchy)
+    return False
 
 
 async def has_access(
