@@ -396,7 +396,9 @@ async def query_memory(
         if not folder:
             raise HTTPException(status_code=404, detail=ERROR_MESSAGES.NOT_FOUND)
 
-    memories = await Memories.get_chat_memories(user.id, folder.id if folder else None)
+    memories = await Memories.get_chat_memories(
+        user.id, folder.id if folder else None, folder_only=is_folder_only(folder)
+    )
     if not memories:
         raise HTTPException(status_code=404, detail='No memories found for user')
     visible_ids = {memory.id for memory in memories}
