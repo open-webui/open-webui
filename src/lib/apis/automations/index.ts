@@ -297,7 +297,7 @@ export const createAutomation = async (token: string, form: AutomationForm) => {
 export const getAutomationById = async (token: string, id: string) => {
 	let error = null;
 
-	const res = await fetch(`${WEBUI_API_BASE_URL}/automations/${id}`, {
+	const res = await fetch(`${WEBUI_API_BASE_URL}/automations/${encodeURIComponent(id)}`, {
 		method: 'GET',
 		headers: {
 			Accept: 'application/json',

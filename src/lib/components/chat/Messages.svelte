@@ -499,7 +499,12 @@
 		history = history;
 
 		if (!$temporary) {
-			const res = await deleteChatMessageById(getAccessToken(), chatId, messageId);
+			const res = await deleteChatMessageById(getAccessToken(), chatId, messageId).catch(
+				(error) => {
+					toast.error(`${error}`);
+					return null;
+				}
+			);
 			if (res?.chat?.history) {
 				history = res.chat.history;
 			}

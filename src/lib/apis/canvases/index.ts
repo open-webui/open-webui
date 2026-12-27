@@ -184,7 +184,8 @@ export const getCanvasOwners = (token: string) =>
 export const createCanvas = (token: string, title: string, folderId?: string) =>
 	request<Canvas>(token, '/create', 'POST', { title, folder_id: folderId });
 
-export const getCanvasById = (token: string, id: string) => request<Canvas>(token, `/${id}`);
+export const getCanvasById = (token: string, id: string) =>
+	request<Canvas>(token, `/${encodeURIComponent(id)}`);
 
 export const getCanvasRefs = (token: string, id: string) =>
 	request<Record<string, CanvasRefState>>(token, `/${id}/refs`);

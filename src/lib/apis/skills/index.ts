@@ -210,7 +210,7 @@ export const exportSkills = async (token: string = '') => {
 export const getSkillById = async (token: string, id: string) => {
 	let error = null;
 
-	const res = await fetch(`${WEBUI_API_BASE_URL}/skills/id/${id}`, {
+	const res = await fetch(`${WEBUI_API_BASE_URL}/skills/id/${encodeURIComponent(id)}`, {
 		method: 'GET',
 		headers: {
 			Accept: 'application/json',
@@ -402,7 +402,7 @@ export const getSkillFile = async (token: string, id: string, versionId: string,
 export const getSkillHistory = async (token: string, id: string, page = 1) =>
 	(await skillRequest(token, `/id/${id}/history?page=${page}`)).json();
 export const getSkillVersion = async (token: string, id: string, versionId: string) =>
-	(await skillRequest(token, `/id/${id}/history/${versionId}`)).json();
+	(await skillRequest(token, `/id/${id}/history/${encodeURIComponent(versionId)}`)).json();
 export const deleteSkillHistoryVersion = async (token: string, id: string, versionId: string) =>
 	(await skillRequest(token, `/id/${id}/history/${versionId}`, { method: 'DELETE' })).json();
 export const setProductionSkillVersion = async (

@@ -186,7 +186,7 @@ export const exportTools = async (token: string = '') => {
 export const getToolById = async (token: string, id: string) => {
 	let error = null;
 
-	const res = await fetch(`${WEBUI_API_BASE_URL}/tools/id/${id}`, {
+	const res = await fetch(`${WEBUI_API_BASE_URL}/tools/id/${encodeURIComponent(id)}`, {
 		method: 'GET',
 		headers: {
 			Accept: 'application/json',

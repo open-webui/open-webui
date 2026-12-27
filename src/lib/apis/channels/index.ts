@@ -76,6 +76,7 @@ export const getChannels = async (token: string = '') => {
 };
 
 export const getChannelById = async (token: string = '', channel_id: string) => {
+	if (!/^[a-f0-9-]{36}$/i.test(channel_id)) throw 'Not found';
 	let error = null;
 
 	const res = await fetch(`${WEBUI_API_BASE_URL}/channels/${channel_id}`, {

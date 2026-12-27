@@ -161,7 +161,7 @@ export const exportFunctions = async (token: string = '') => {
 export const getFunctionById = async (token: string, id: string) => {
 	let error = null;
 
-	const res = await fetch(`${WEBUI_API_BASE_URL}/functions/id/${id}`, {
+	const res = await fetch(`${WEBUI_API_BASE_URL}/functions/id/${encodeURIComponent(id)}`, {
 		method: 'GET',
 		headers: {
 			Accept: 'application/json',

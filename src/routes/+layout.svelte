@@ -853,6 +853,15 @@
 		}
 	};
 
+	/** @param {RequestInfo | URL} input */
+	const hasDotSegment = (input) =>
+		typeof input === 'string' &&
+		// Model ids may start with "./" and these reads send them encoded.
+		!/^\/api\/v1\/(analytics\/models|evaluations\/leaderboard)\//.test(input) &&
+		/^\/([^?#]*(\\|\/|%2f|%5c))?(\.|%2e){1,2}(\\|\/|%2f|%5c|[?#]|$)/i.test(
+			input.replace(/[ \p{Cc}]/gu, '')
+		);
+
 	const clearExpiredSession = async () => {
 		if (isAuthRedirectInProgress) {
 			return;
@@ -993,6 +1002,8 @@
 		}
 
 		window.fetch = async (input, init) => {
+			if (hasDotSegment(input))
+				return new Response(JSON.stringify({ detail: 'Not found' }), { status: 404 });
 			if (!hasSession() || !isBackendFetch(input)) return originalFetch(input, init);
 			const headers = resolveFetchHeaders(input, init);
 			const authorization = headers.get('authorization');

@@ -244,7 +244,7 @@ export const getNoteList = async (token: string = '', page: number | null = null
 export const getNoteById = async (token: string, id: string) => {
 	let error = null;
 
-	const res = await fetch(`${WEBUI_API_BASE_URL}/notes/${id}`, {
+	const res = await fetch(`${WEBUI_API_BASE_URL}/notes/${encodeURIComponent(id)}`, {
 		method: 'GET',
 		headers: {
 			Accept: 'application/json',

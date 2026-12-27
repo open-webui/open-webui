@@ -803,7 +803,7 @@ export const getChatListByTagName = async (token: string = '', tagName: string) 
 export const getChatById = async (token: string, id: string, signal?: AbortSignal) => {
 	let error = null;
 
-	const res = await fetch(`${WEBUI_API_BASE_URL}/chats/${id}`, {
+	const res = await fetch(`${WEBUI_API_BASE_URL}/chats/${encodeURIComponent(id)}`, {
 		signal,
 		method: 'GET',
 		headers: {
@@ -837,7 +837,7 @@ export const getChatById = async (token: string, id: string, signal?: AbortSigna
 export const getChatByShareId = async (token: string, share_id: string) => {
 	let error = null;
 
-	const res = await fetch(`${WEBUI_API_BASE_URL}/chats/share/${share_id}`, {
+	const res = await fetch(`${WEBUI_API_BASE_URL}/chats/share/${encodeURIComponent(share_id)}`, {
 		method: 'GET',
 		headers: {
 			Accept: 'application/json',
