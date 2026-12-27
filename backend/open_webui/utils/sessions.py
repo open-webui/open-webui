@@ -158,9 +158,13 @@ async def same_origin(request: HTTPConnection) -> bool:
     if site or not origin or origin == 'null':
         return False
     # WebSocket handshakes use an HTTP(S) Origin, including on WSS.
-    expected = urlsplit(await Config.get('webui.url') or str(request.base_url))
-    scheme = {'ws': 'http', 'wss': 'https'}.get(expected.scheme, expected.scheme)
-    return origin == f'{scheme}://{expected.netloc}'
+    # The app may also be served from an address other than the configured URL.
+    for url in (str(request.base_url), await Config.get('webui.url')):
+        expected = urlsplit(url or '')
+        scheme = {'ws': 'http', 'wss': 'https'}.get(expected.scheme, expected.scheme)
+        if origin == f'{scheme}://{expected.netloc}':
+            return True
+    return False
 
 
 async def require_same_origin(request: Request):
