@@ -83,8 +83,7 @@
 			const data = workbook
 				? await workbook.bytes()
 				: new TextEncoder().encode(textFormat(original)(written)).buffer;
-			const before = original;
-			await canvas.saveFile(id, new File([data], name), before, (saved) => (current = saved));
+			await canvas.saveFile(id, new File([data], name), (saved) => (current = saved));
 			original = data;
 			workbook?.markSaved(data);
 			savedText = written;

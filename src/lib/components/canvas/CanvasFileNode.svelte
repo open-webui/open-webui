@@ -5,7 +5,6 @@
 
 	import type { CanvasNode } from '$lib/apis/canvases';
 	import CanvasFileActions from './CanvasFileActions.svelte';
-	import CanvasFileLink from './CanvasFileLink.svelte';
 	import { colorValue, fileUrl, type CanvasContext } from './elements';
 
 	type $$Props = NodeProps;
@@ -62,13 +61,6 @@
 		/>
 	{/if}
 
-	{#if node.source}
-		<div
-			class="absolute bottom-full left-0 mb-1 max-w-full truncate text-[0.6875rem] text-base-500"
-		>
-			<CanvasFileLink source={node.source} />{node.label ?? ''}
-		</div>
-	{/if}
 	<div
 		class="absolute top-2 right-2 flex gap-1 opacity-0 transition group-hover/file:opacity-100 focus-within:opacity-100"
 	>

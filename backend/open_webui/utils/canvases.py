@@ -83,8 +83,6 @@ NODE_FIELDS = {
     'file': str,
     # The file's own name, which says how to preview it. An image has none: it is drawn as it is.
     'name': str,
-    # Where on someone's machine the file came from: their canvas copies it again when it changes there.
-    'source': dict,
     # The browser still has to fit the height of an HTML node to its page.
     'fit': bool,
     'dashed': bool,
@@ -155,7 +153,8 @@ def file_size(name: str) -> tuple[int, int]:
 
 
 def _clean_node(node: dict) -> dict:
-    node = _clean(node, NODE_FIELDS, 'Node')
+    # Older file nodes may still have a source.
+    node = _clean({key: value for key, value in node.items() if key != 'source'}, NODE_FIELDS, 'Node')
     node.setdefault('type', 'text')
     # Models write HTML line breaks into box text; a canvas box breaks lines on newlines.
     for field in ('text', 'label'):
@@ -709,14 +708,13 @@ async def place_files(operations: list, canvas_id: str, request, user, metadata:
         url = element['file']
         file_id = match.group(1) if (match := FILE_CONTENT_URL_PATTERN.match(url)) else url
         file = await Files.get_file_by_id(file_id)
-        from_machine = url.startswith('/') or ntpath.isabs(url)
         name = None
         if file:
             stored = await read_file(file.id, user, MAX_FILE_BYTES)
             if not stored:
                 raise ValueError('it was not found')
             data, name = stored
-        elif from_machine:
+        elif url.startswith('/') or ntpath.isabs(url):
             data = await get_machine_file(request, user, metadata, url, max_bytes=MAX_FILE_BYTES)
             name = re.split(r'[\\/]', url)[-1]
         else:
@@ -724,13 +722,10 @@ async def place_files(operations: list, canvas_id: str, request, user, metadata:
             if not data_url:
                 raise ValueError('it could not be read')
             data = base64.b64decode(data_url.split(',', 1)[1])
-        source = None
-        if file is None and from_machine:
-            source = {'machine': metadata.get('machine_id'), 'path': url, 'user': user.id}
         if name and ntpath.splitext(name)[1].lower() not in IMAGE_EXTENSIONS:
             if not file or ((file.meta or {}).get('data') or {}).get('canvas_id') != canvas_id:
                 file = await upload(data, name, mimetypes.guess_type(name)[0] or 'application/octet-stream')
-            return {'label': name, **element, 'type': 'file', 'file': file.id, 'name': name, 'source': source}
+            return {'label': name, **element, 'type': 'file', 'file': file.id, 'name': name}
         content_type = (await asyncio.to_thread(get_image_data_url, data)).split(';', 1)[0].removeprefix('data:')
         with Image.open(io.BytesIO(data)) as image:
             width, height = ImageOps.exif_transpose(image).size
@@ -743,7 +738,7 @@ async def place_files(operations: list, canvas_id: str, request, user, metadata:
         if not size['height']:
             size['height'] = round(size['width'] * height / width)
         label = (file.meta or {}).get('name') or file.filename
-        return {'label': label, **element, 'type': 'file', 'file': file.id, 'name': None, 'source': source, **size}
+        return {'label': label, **element, 'type': 'file', 'file': file.id, 'name': None, **size}
 
     async def place_html(element: dict) -> dict:
         # Stored on its own: the live document keeps every version of a node, and moving one is a version.
@@ -759,10 +754,6 @@ async def place_files(operations: list, canvas_id: str, request, user, metadata:
             operation.get('action') if isinstance(operation, dict) else None
         )
         element = operation.get(key) if key else None
-        if isinstance(element, dict) and element.get('source') is not None:
-            # Only a file this call reads from a machine is linked to it.
-            element = {field: value for field, value in element.items() if field != 'source'}
-            operation = {**operation, key: element}
         if isinstance(element, dict) and isinstance(element.get('html'), str):
             try:
                 operation = {**operation, key: await place_html(element)}
@@ -1408,10 +1399,7 @@ async def view_canvas(
             if marked_id(node) in nodes:
                 shown['on'] = marked_id(node)
             return shown
-        shown = {'id': id, **{k: v for k, v in node.items() if k not in (*STAMP_FIELDS, 'layout', 'fit')}}
-        if node.get('type') == 'file' and (source := shown.pop('source', None)) and source.get('user') == user.id:
-            # Paths on someone else's machine are theirs.
-            shown['linked_to'] = source.get('path')
+        shown = {'id': id, **{k: v for k, v in node.items() if k not in (*STAMP_FIELDS, 'layout', 'fit', 'source')}}
         if node.get('type') == 'html':
             # Where the page is stored means nothing to a model.
             shown.pop('file', None)

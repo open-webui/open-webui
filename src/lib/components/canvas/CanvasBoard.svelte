@@ -23,24 +23,17 @@
 
 	import { canUseArtifacts, config, machines, socket, theme, user } from '$lib/stores';
 	import { searchArtifacts } from '$lib/apis/artifacts';
-	import { deleteFileById, getFileContentById, uploadFile } from '$lib/apis/files';
-	import {
-		downloadFileBlob,
-		resolveMachineTarget,
-		uploadToMachine,
-		type FilesystemFile
-	} from '$lib/apis/machines';
+	import { deleteFileById, uploadFile } from '$lib/apis/files';
+	import { downloadFileBlob, resolveMachineTarget, type FilesystemFile } from '$lib/apis/machines';
 	import {
 		getCanvasRefs,
 		type Canvas,
 		type CanvasEdge,
 		type CanvasNode,
-		type CanvasSource,
 		type CanvasStroke
 	} from '$lib/apis/canvases';
 	import { convertHeicToJpeg, isHeicImage } from '$lib/utils';
 	import { CanvasSession, type CanvasPerson } from './session';
-	import { FileLinks } from './fileLinks';
 	import {
 		ARTIFACT_SIZE,
 		COLORS,
@@ -842,12 +835,7 @@
 	};
 
 	// An image is drawn as it is; anything else, such as an image this browser can't read, gets a preview.
-	const addFile = async (
-		file: File,
-		at: { x: number; y: number },
-		source?: CanvasSource,
-		left?: number
-	) => {
+	const addFile = async (file: File, at: { x: number; y: number }, left?: number) => {
 		const upload = isHeicImage(file) ? await convertHeicToJpeg(file) : file;
 		const natural = isImage(file) ? await naturalSize(upload).catch(() => null) : null;
 		const uploaded = await uploadFile(getAccessToken(), upload, { canvas_id: canvas.id }, false);
@@ -862,7 +850,6 @@
 			file: uploaded.id,
 			label: upload.name,
 			...(natural ? {} : { name: upload.name }),
-			...(source ? { source } : {}),
 			...(left === undefined
 				? besideLast(at, { width: width * scale, height: height * scale })
 				: { x: Math.round(left), y: Math.round(at.y - (height * scale) / 2) }),
@@ -871,16 +858,12 @@
 		});
 	};
 
-	const addFiles = async (
-		files: (() => Promise<{ file: File; source?: CanvasSource }>)[],
-		at: { x: number; y: number }
-	) => {
+	const addFiles = async (files: (() => Promise<File>)[], at: { x: number; y: number }) => {
 		tool = 'select';
 		let left: number | undefined;
 		for (const read of files) {
 			try {
-				const { file, source } = await read();
-				const node = session!.nodes.get(await addFile(file, at, source, left));
+				const node = session!.nodes.get(await addFile(await read(), at, left));
 				// The next one goes beside it.
 				if (node) left = node.x + node.width + 20;
 			} catch (error) {
@@ -890,96 +873,41 @@
 	};
 
 	const localFiles = (files?: FileList | null) =>
-		[...(files ?? [])].map((file) => async () => ({ file }));
+		[...(files ?? [])].map((file) => async () => file);
 
-	// Files dragged from the Files panel are on a machine, and stay linked to it.
+	// Files dragged from the Files panel are on a machine.
 	type MachineFile = Pick<FilesystemFile, 'machine_id' | 'session_id' | 'path' | 'name'>;
 	const machineFiles = (items: MachineFile[]) =>
 		items.map((item) => async () => {
 			const target = targetOf(item.machine_id, item.session_id);
 			const result = target && (await downloadFileBlob(target, item.path));
 			if (!result) throw $i18n.t('Could not read file.');
-			return {
-				file: new File([result.blob], item.name, { type: result.blob.type }),
-				source: { machine: item.machine_id!, path: item.path, user: me.id }
-			};
+			return new File([result.blob], item.name, { type: result.blob.type });
 		});
 	const targetOf = (machine?: string | null, chatId?: string | null) =>
 		resolveMachineTarget(machine ?? null, $machines ?? [], getAccessToken(), { chatId });
 
-	const sameBytes = (a: ArrayBuffer | null | undefined, b: ArrayBuffer) => {
-		if (a?.byteLength !== b.byteLength) return false;
-		const [one, other] = [new Uint8Array(a), new Uint8Array(b)];
-		return one.every((byte, at) => byte === other[at]);
-	};
-
 	// Every change of a file is a new one. Of those made here, only the last is kept; the rest go once whoever was
 	// still loading them has them.
 	const replaced = new Set<string>();
-	const replaceFile = (id: string, changes: Partial<CanvasNode>) => {
+	const saveFile: CanvasContext['saveFile'] = async (id, file, accept) => {
+		if (!ctx.canEdit) return;
+		const uploaded = await uploadFile(getAccessToken(), file, { canvas_id: canvas.id }, false);
+		accept(uploaded.id);
 		const node: CanvasNode | undefined = session?.nodes.get(id);
 		if (!node) return;
-		transact(() => session!.nodes.set(id, clean({ ...node, ...changes })), 'layout');
-		if (!changes.file) return;
+		transact(
+			() => session!.nodes.set(id, clean({ ...node, file: uploaded.id, ...stamp() })),
+			'layout'
+		);
 		const old = node.file!;
 		if (replaced.delete(old))
 			setTimeout(() => {
 				if (Object.values(canvasNodes).some(({ file }) => file === old)) return;
 				deleteFileById(getAccessToken(), old).catch(() => {});
 			}, 10000);
-		replaced.add(changes.file);
+		replaced.add(uploaded.id);
 	};
-
-	// My linked files: copied again when they change on my machine, in the place they have here.
-	const links = new FileLinks(async ({ id, source }, blob, version) => {
-		const node: CanvasNode | undefined = session?.nodes.get(id);
-		if (!node?.file) return;
-		const now: Partial<CanvasNode> = { source: { ...source, version } };
-		const [before, after] = await Promise.all([
-			getFileContentById(node.file).catch(() => null),
-			blob.arrayBuffer()
-		]);
-		if (!sameBytes(before, after)) {
-			const file = new File([blob], source.path.split(/[\\/]/).pop()!, { type: blob.type });
-			// An image that is being written can't be read yet: the next change brings the whole of it.
-			const size = node.name ? null : await naturalSize(file);
-			now.file = (await uploadFile(getAccessToken(), file, { canvas_id: canvas.id }, false)).id;
-			if (size && node.width) now.height = Math.round((node.width * size.height) / size.width);
-		}
-		const latest: CanvasNode | undefined = session?.nodes.get(id);
-		// Unlinked, replaced or removed in the meantime.
-		if (latest?.file !== node.file || latest?.source?.path !== source.path) return;
-		replaceFile(id, now);
-	});
-
-	// An edit of a linked file goes to the machine as well, if it is mine and nothing changed there meanwhile.
-	const writeBack = async (source: CanvasSource, file: File, before: ArrayBuffer) => {
-		const target = source.user === me.id ? targetOf(source.machine) : null;
-		const there = target && (await downloadFileBlob(target, source.path));
-		if (!target || !there || !sameBytes(await there.blob.arrayBuffer(), before)) return false;
-		const name = source.path.split(/[\\/]/).pop()!;
-		const folder = source.path.slice(0, -name.length) || '/';
-		return !!(await uploadToMachine(target, folder, new File([file], name, { type: file.type })));
-	};
-
-	const saveFile: CanvasContext['saveFile'] = async (id, file, before, accept) => {
-		const source: CanvasSource | undefined = session?.nodes.get(id)?.source;
-		if (!ctx.canEdit) return;
-		const uploaded = await uploadFile(getAccessToken(), file, { canvas_id: canvas.id }, false);
-		const linked = source && (await writeBack(source, file, before));
-		// Both versions are kept: this one here, and the other where it is.
-		if (source && !linked)
-			toast.info($i18n.t('Saved on the canvas only. The file is no longer linked to its machine.'));
-		accept(uploaded.id);
-		replaceFile(id, { file: uploaded.id, ...(linked ? {} : { source: undefined }), ...stamp() });
-	};
-	$: if (synced && ctx.canEdit && $machines)
-		links.watch(
-			Object.entries(canvasNodes).flatMap(([id, { source }]) =>
-				source?.user === me.id ? [{ id, source }] : []
-			),
-			$machines
-		);
 
 	const viewCenter = () => {
 		const rect = container.getBoundingClientRect();
@@ -1299,7 +1227,6 @@
 		if (session && ctx.canEdit && session.synced) {
 			transact(() => session!.selection.delete(me.id), 'presence');
 		}
-		links.close();
 		undoManager?.destroy();
 		session?.destroy();
 		window.removeEventListener('keydown', onKeydown);

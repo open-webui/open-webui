@@ -12,7 +12,6 @@
 	import Eye from '$lib/components/icons/Eye.svelte';
 	import Pencil from '$lib/components/icons/Pencil.svelte';
 	import CanvasFileActions from './CanvasFileActions.svelte';
-	import CanvasFileLink from './CanvasFileLink.svelte';
 	import CanvasFilePreview from './CanvasFilePreview.svelte';
 	import CanvasPage from './CanvasPage.svelte';
 	import { isDrawnText, isMarkdownFile } from './filePreview';
@@ -159,7 +158,7 @@
 					on:click|preventDefault|stopPropagation={() => canvas.open(href)}>{title}</a
 				>
 			{:else}
-				{#if node.source}<CanvasFileLink source={node.source} />{/if}{title || $i18n.t('Untitled')}
+				{title || $i18n.t('Untitled')}
 			{/if}
 		</div>
 		{#if stored}

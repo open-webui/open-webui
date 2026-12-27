@@ -38,14 +38,8 @@ export type CanvasContext = {
 	revealed: (id: string) => void;
 	// A page was drawn: its height, or null when it can't say.
 	fitPage: (id: string, height: number | null) => void;
-	// Keeps an edited file: on the canvas, and where it is linked to. `before` is what the edit began from, and
-	// `accept` hears the new file's id just before the node gets it.
-	saveFile: (
-		id: string,
-		file: File,
-		before: ArrayBuffer,
-		accept: (file: string) => void
-	) => Promise<void>;
+	// Keeps an edited file. `accept` hears the new file's id just before the node gets it.
+	saveFile: (id: string, file: File, accept: (file: string) => void) => Promise<void>;
 	// Pictures of the live pages, which nothing outside their sandbox can see.
 	pictures: Map<string, () => Promise<Blob | string | null>>;
 	// Boxes joined by a selected arrow, which show their side dots.
