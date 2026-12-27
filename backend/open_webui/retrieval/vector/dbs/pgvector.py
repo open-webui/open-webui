@@ -45,7 +45,7 @@ from sqlalchemy import (
     text,
     values,
 )
-from sqlalchemy.dialects.postgresql import JSONB, array
+from sqlalchemy.dialects.postgresql import JSONB, array, insert
 from sqlalchemy.exc import NoSuchTableError
 from sqlalchemy.ext.mutable import MutableDict
 from sqlalchemy.orm import declarative_base, scoped_session, sessionmaker
@@ -439,23 +439,30 @@ class PgvectorClient(VectorDBBase):
                 self.session.commit()
                 log.debug("Encrypted & upserted %s into '%s'", len(items), collection_name)
             else:
-                for item in items:
-                    vector = self.adjust_vector_length(item['vector'])
-                    existing = self.session.query(DocumentChunk).filter(DocumentChunk.id == item['id']).first()
-                    if existing:
-                        existing.vector = vector
-                        existing.text = item['text']
-                        existing.vmetadata = process_metadata(item['metadata'])
-                        existing.collection_name = collection_name  # Update collection_name if necessary
-                    else:
-                        new_chunk = DocumentChunk(
-                            id=item['id'],
-                            vector=vector,
-                            collection_name=collection_name,
-                            text=item['text'],
-                            vmetadata=process_metadata(item['metadata']),
-                        )
-                        self.session.add(new_chunk)
+                unique_items = list({item['id']: item for item in items}.values())
+                batch_size = 500
+                for start in range(0, len(unique_items), batch_size):
+                    batch = [
+                        {
+                            'id': item['id'],
+                            'vector': self.adjust_vector_length(item['vector']),
+                            'collection_name': collection_name,
+                            'text': item['text'],
+                            'vmetadata': process_metadata(item['metadata']),
+                        }
+                        for item in unique_items[start : start + batch_size]
+                    ]
+                    stmt = insert(DocumentChunk).values(batch)
+                    stmt = stmt.on_conflict_do_update(
+                        index_elements=['id'],
+                        set_={
+                            'vector': stmt.excluded.vector,
+                            'collection_name': stmt.excluded.collection_name,
+                            'text': stmt.excluded.text,
+                            'vmetadata': stmt.excluded.vmetadata,
+                        },
+                    )
+                    self.session.execute(stmt)
                 self.session.commit()
                 log.debug("Upserted %s items into collection '%s'.", len(items), collection_name)
         except Exception as e:
@@ -680,7 +687,9 @@ class PgvectorClient(VectorDBBase):
                     stmt = stmt.limit(limit)
                 results = self.session.execute(stmt).all()
             else:
-                query = self.session.query(DocumentChunk).filter(DocumentChunk.collection_name == collection_name)
+                query = self.session.query(DocumentChunk.id, DocumentChunk.text, DocumentChunk.vmetadata).filter(
+                    DocumentChunk.collection_name == collection_name
+                )
 
                 for key, value in filter.items():
                     query = query.filter(DocumentChunk.vmetadata[key].astext == str(value))
@@ -724,7 +733,9 @@ class PgvectorClient(VectorDBBase):
                 documents = [[row.text for row in results]]
                 metadatas = [[row.vmetadata for row in results]]
             else:
-                query = self.session.query(DocumentChunk).filter(DocumentChunk.collection_name == collection_name)
+                query = self.session.query(DocumentChunk.id, DocumentChunk.text, DocumentChunk.vmetadata).filter(
+                    DocumentChunk.collection_name == collection_name
+                )
                 if limit is not None:
                     query = query.limit(limit)
 
@@ -796,7 +807,9 @@ class PgvectorClient(VectorDBBase):
     def has_collection(self, collection_name: str) -> bool:
         try:
             exists = (
-                self.session.query(DocumentChunk).filter(DocumentChunk.collection_name == collection_name).first()
+                self.session.query(DocumentChunk.collection_name)
+                .filter(DocumentChunk.collection_name == collection_name)
+                .first()
                 is not None
             )
             self.session.rollback()  # read-only transaction

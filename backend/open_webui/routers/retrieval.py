@@ -1465,6 +1465,7 @@ def has_duplicate_content(collection_name: str, hash: str, file_id: str | None) 
     result = get_vector_db_client().query(
         collection_name=collection_name,
         filter={'hash': hash},
+        limit=1,
     )
 
     if result is not None and result.ids and len(result.ids) > 0:
