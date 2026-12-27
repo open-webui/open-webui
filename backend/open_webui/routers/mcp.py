@@ -233,6 +233,8 @@ async def handle_tools(request: Request, turn: str | None = None, user=Depends(g
         name = params.get('name') or ''
         if name not in tools:
             return error(message, -32602, f'Unknown tool: {name}')
+        if context:
+            request.state.note_page_revisions = context.setdefault('note_page_revisions', {})
         tool_call = {
             'call_id': f'call_{uuid4().hex[:24]}',
             'name': name,
