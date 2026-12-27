@@ -16,8 +16,10 @@ from sqlalchemy import (
     Boolean,
     Column,
     Index,
+    Numeric,
     Text,
     UniqueConstraint,
+    cast,
     delete,
     exists,
     func,
@@ -417,20 +419,29 @@ class CalendarTable:
         from open_webui.utils.auth import VERIFIED_USER_ROLES
 
         async with get_async_db_context(db) as db:
-            stmt = select(Calendar).where(
-                Calendar.data[('source', 'url')].as_string().isnot(None),
-                select(User.id)
+            next_sync_at = func.coalesce(cast(Calendar.data[('source', 'next_sync_at')].as_string(), Numeric), 0)
+            stmt = (
+                select(Calendar)
                 .where(
-                    User.id == Calendar.user_id,
-                    User.archived_at.is_(None),
-                    User.role.in_(VERIFIED_USER_ROLES),
+                    Calendar.data[('source', 'url')].as_string().isnot(None),
+                    next_sync_at <= now_ns,
+                    select(User.id)
+                    .where(
+                        User.id == Calendar.user_id,
+                        User.archived_at.is_(None),
+                        User.role.in_(VERIFIED_USER_ROLES),
+                    )
+                    .exists(),
                 )
-                .exists(),
+                .order_by(next_sync_at)
+                .limit(limit)
             )
             if db.bind.dialect.name == 'postgresql':
                 stmt = stmt.with_for_update(skip_locked=True)
             result = await db.execute(stmt)
-            due = [c for c in result.scalars().all() if (c.data['source'].get('next_sync_at') or 0) <= now_ns][:limit]
+            due = result.scalars().all()
+            if not due:
+                return []
             for cal in due:
                 cal.data = {**cal.data, 'source': {**cal.data['source'], 'next_sync_at': now_ns + step_ns}}
             await db.commit()
@@ -869,12 +880,18 @@ class CalendarEventTable:
         from open_webui.utils.auth import VERIFIED_USER_ROLES
 
         async with get_async_db_context(db) as db:
-            await db.execute(
-                update(CalendarEvent)
-                .filter(CalendarEvent.alert_at <= now_ns, CalendarEvent.start_at < now_ns - grace_ns)
-                .values(alert_at=None)
+            earliest_start = await db.scalar(
+                select(func.min(CalendarEvent.start_at)).filter(CalendarEvent.alert_at <= now_ns)
             )
-            await db.commit()
+            if earliest_start is None:
+                return []
+            if earliest_start < now_ns - grace_ns:
+                await db.execute(
+                    update(CalendarEvent)
+                    .filter(CalendarEvent.alert_at <= now_ns, CalendarEvent.start_at < now_ns - grace_ns)
+                    .values(alert_at=None)
+                )
+                await db.commit()
             result = await db.execute(
                 select(CalendarEvent, UserRow.timezone)
                 .join(UserRow, UserRow.id == CalendarEvent.user_id)

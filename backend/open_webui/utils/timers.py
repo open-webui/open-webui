@@ -182,9 +182,12 @@ async def claim_due_timers(now_ns: int, limit: int = 10) -> list[tuple[str, str]
             stmt = stmt.with_for_update(skip_locked=True)
 
         result = await db.execute(stmt)
+        rows = result.scalars().all()
+        if not rows:
+            return []
 
         claimed = []
-        for row in result.scalars().all():
+        for row in rows:
             claim_id = str(uuid4())
             row.meta = {
                 **(row.meta or {}),

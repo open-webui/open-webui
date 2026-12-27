@@ -146,8 +146,15 @@ async def scheduler_worker_loop(app) -> None:
             # Jitter to spread automation/calendar load across instances; timers keep a tight poll.
             next_scheduler_poll = now + SCHEDULER_POLL_INTERVAL + random.uniform(0, 2)
 
+            config = await Config.get_many(
+                'automations.enable',
+                'calendar.enable',
+                'calendar.subscriptions.enable',
+                'calendar.caldav.enable',
+            )
+
             # Automations
-            if await Config.get('automations.enable'):
+            if config.get('automations.enable'):
                 try:
                     async with get_async_db() as db:
                         batch = await Automations.claim_due(int(time.time_ns()), limit=10, db=db)
@@ -159,14 +166,14 @@ async def scheduler_worker_loop(app) -> None:
                     log.exception('Scheduler: automation error')
 
             # Calendar alerts
-            if await Config.get('calendar.enable'):
+            if config.get('calendar.enable'):
                 try:
                     await _check_calendar_alerts(app)
                 except Exception:
                     log.exception('Scheduler: calendar alert error')
 
                 # Subscribed and CalDAV calendars
-                if await Config.get('calendar.subscriptions.enable') or await Config.get('calendar.caldav.enable'):
+                if config.get('calendar.subscriptions.enable') or config.get('calendar.caldav.enable'):
                     try:
                         from open_webui.utils.calendar import refresh_due_subscribed_calendars
 
