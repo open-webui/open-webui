@@ -11,6 +11,7 @@ import math
 import re
 import unicodedata
 from collections import OrderedDict
+from functools import lru_cache
 from urllib.parse import urlsplit
 from uuid import uuid4
 
@@ -273,6 +274,11 @@ def tokenize(text: str | None) -> list[str]:
     return tokens
 
 
+@lru_cache(maxsize=2048)
+def _tokenize_document(text: str) -> tuple[str, ...]:
+    return tuple(tokenize(text))
+
+
 def _document_text(name: str, spec: dict) -> str:
     properties = (spec.get('parameters') or {}).get('properties') or {}
     return ' '.join([name, str(spec.get('description') or ''), *properties.keys()])
@@ -289,7 +295,7 @@ def search_deferred_tools(query: str, candidates: dict[str, dict], count: int = 
         return []
 
     names = list(candidates)
-    documents = [tokenize(_document_text(name, candidates[name])) or ['_'] for name in names]
+    documents = [_tokenize_document(_document_text(name, candidates[name])) or ['_'] for name in names]
     # BM25 IDF is zero for a term found in half the corpus, common with small tool sets,
     # so raw token overlap keeps every matching term rankable.
     bm25 = bm25_scores(documents, query_tokens)
