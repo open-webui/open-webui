@@ -23,7 +23,7 @@ import time
 from base64 import b64encode
 from typing import Dict, Iterable, List, Optional
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from open_webui.env import (
     OTEL_METRICS_BASIC_AUTH_PASSWORD,
     OTEL_METRICS_BASIC_AUTH_USERNAME,
@@ -51,6 +51,7 @@ from opentelemetry.sdk.resources import Resource
 from opentelemetry.util.http import get_excluded_urls
 from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 logger = logging.getLogger(__name__)
 
@@ -218,38 +219,55 @@ def setup_metrics(app: FastAPI, resource: Resource, db_engine: Engine) -> None:
     # OTEL_PYTHON_FASTAPI_EXCLUDED_URLS, shared with traces
     excluded_urls = get_excluded_urls('FASTAPI')
 
-    # FastAPI middleware
-    @app.middleware('http')
-    async def _metrics_middleware(request: Request, call_next):
-        _, _, url = get_host_port_url_tuple(request.scope)
-        if excluded_urls.url_disabled(url):
-            return await call_next(request)
+    def _record(scope: Scope, status_code: int, start_time: float) -> None:
+        elapsed_ms = (time.perf_counter() - start_time) * 1000.0
 
-        start_time = time.perf_counter()
+        # Route template e.g. "/items/{item_id}" instead of real path.
+        route = scope.get('route')
+        # FastAPI 0.137+ keeps the include_router prefix only on the selected route context.
+        route_context = scope.get('fastapi', {}).get('effective_route_context')
+        route_path = getattr(route_context or route, 'path', None)
 
-        status_code = None
-        try:
-            response = await call_next(request)
-            status_code = getattr(response, 'status_code', 500)
-            return response
-        except Exception:
-            status_code = 500
-            raise
-        finally:
-            elapsed_ms = (time.perf_counter() - start_time) * 1000.0
+        attrs: Dict[str, str | int] = {
+            'http.method': scope['method'],
+            'http.status_code': status_code,
+        }
+        if route_path:
+            attrs['http.route'] = route_path
 
-            # Route template e.g. "/items/{item_id}" instead of real path.
-            route = request.scope.get('route')
-            # FastAPI 0.137+ keeps the include_router prefix only on the selected route context.
-            route_context = request.scope.get('fastapi', {}).get('effective_route_context')
-            route_path = getattr(route_context or route, 'path', None)
+        request_counter.add(1, attrs)
+        duration_histogram.record(elapsed_ms, attrs)
 
-            attrs: Dict[str, str | int] = {
-                'http.method': request.method,
-                'http.status_code': status_code,
-            }
-            if route_path:
-                attrs['http.route'] = route_path
+    class _MetricsMiddleware:
+        def __init__(self, app: ASGIApp) -> None:
+            self.app = app
 
-            request_counter.add(1, attrs)
-            duration_histogram.record(elapsed_ms, attrs)
+        async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+            if scope['type'] != 'http':
+                await self.app(scope, receive, send)
+                return
+
+            _, _, url = get_host_port_url_tuple(scope)
+            if excluded_urls.url_disabled(url):
+                await self.app(scope, receive, send)
+                return
+
+            start_time = time.perf_counter()
+            recorded = False
+
+            async def send_wrapper(message: Message) -> None:
+                nonlocal recorded
+                # Record at response start so streaming duration measures time to headers, not stream lifetime.
+                if message['type'] == 'http.response.start':
+                    recorded = True
+                    _record(scope, message['status'], start_time)
+                await send(message)
+
+            try:
+                await self.app(scope, receive, send_wrapper)
+            except Exception:
+                if not recorded:
+                    _record(scope, 500, start_time)
+                raise
+
+    app.add_middleware(_MetricsMiddleware)
