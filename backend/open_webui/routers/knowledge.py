@@ -1644,6 +1644,8 @@ async def add_file_to_knowledge_by_id(
     except Exception as e:
         if linked:
             await Knowledges.remove_file_from_knowledge_by_id(id, form_data.file_id, db=db)
+        if isinstance(e, HTTPException):
+            raise
         log.debug(e)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -2311,6 +2313,8 @@ async def add_files_to_knowledge_batch(
     except Exception as e:
         for file_id in reserved_ids:
             await Knowledges.remove_file_from_knowledge_by_id(id, file_id, db=db)
+        if isinstance(e, HTTPException):
+            raise
         log.error(f'add_files_to_knowledge_batch: Exception occurred: {e}', exc_info=True)
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 

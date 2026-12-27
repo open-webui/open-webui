@@ -12,7 +12,7 @@ import uuid
 from datetime import datetime
 from functools import partial
 from pathlib import Path
-from typing import Callable, Iterator, Optional, Sequence, Union
+from typing import Any, Callable, Iterator, Optional, Sequence, Union
 from urllib.parse import unquote, urlparse
 
 import aiohttp
@@ -557,14 +557,31 @@ def get_embedding_function_by_config(config: dict, ef):
     )
 
 
+_ef_lock = asyncio.Lock()
+
+
 def get_app_embedding_function(app):
     """Embeds with the stored settings at call time, so every instance follows config changes."""
 
     async def embedding_function(query, prefix=None, user=None):
         config = await Config.get_many(*EMBEDDING_CONFIG_KEYS)
-        return await get_embedding_function_by_config(config, app.state.ef)(query, prefix, user)
+        ef, config = await _get_embedding_model(app, config)
+        return await get_embedding_function_by_config(config, ef)(query, prefix, user)
 
     return embedding_function
+
+
+async def _get_embedding_model(app: FastAPI, config: dict) -> tuple[Any, dict]:
+    """Load this instance's local embedding model on first use."""
+    ef = app.state.ef
+    if ef is not None or config['rag.embedding_engine'] != '' or not config['rag.embedding_model'] or USE_SLIM:
+        return ef, config
+
+    async with _ef_lock:
+        config = {**config, **(await Config.get_many(*EMBEDDING_CONFIG_KEYS))}
+        if app.state.ef is None and config['rag.embedding_engine'] == '' and config['rag.embedding_model']:
+            app.state.ef = await asyncio.to_thread(get_ef, '', config['rag.embedding_model'])
+        return app.state.ef, config
 
 
 async def load_embedding_model(app, config: dict | None = None):
@@ -619,8 +636,9 @@ async def update_embedding_config(request: Request, form_data: EmbeddingModelUpd
             updates['rag.azure_openai.api_version'] = form_data.azure_openai_config.version or ''
         config.update(updates)
 
-        await load_embedding_model(request.app, config)
-        await Config.upsert(updates)
+        async with _ef_lock:
+            await load_embedding_model(request.app, config)
+            await Config.upsert(updates)
         return {
             'status': True,
             'RAG_EMBEDDING_ENGINE': config['rag.embedding_engine'],
@@ -1589,6 +1607,9 @@ async def save_docs_to_vector_db(
     add: bool = False,
     user: UserModel | None = None,
 ) -> bool:
+    if split and config['rag.text_splitter'] == 'token_transformers' and not config['rag.tokenizer_model']:
+        _, config = await _get_embedding_model(request.app, config)
+
     texts, metadatas = await run_in_threadpool(
         _chunk_docs, request, docs, collection_name, config, metadata=metadata, split=split
     )
@@ -1605,7 +1626,8 @@ async def save_docs_to_vector_db(
                 return True
 
         log.debug('generating embeddings for %s', collection_name)
-        embedding_function = get_embedding_function_by_config(config, request.app.state.ef)
+        ef, config = await _get_embedding_model(request.app, config)
+        embedding_function = get_embedding_function_by_config(config, ef)
 
         batch_size = config['rag.embedding_batch_size']
         buffer_size = EMBEDDING_BUFFER_SIZE
@@ -1951,7 +1973,7 @@ async def index_file(
 
         except Exception as e:
             log.exception(e)
-            error = str(e)
+            error = str(e.detail) if isinstance(e, HTTPException) else str(e)
             # Fresh session for error status update.
             async with get_async_db() as session:
                 await Files.update_file_data_by_id(
@@ -1971,10 +1993,12 @@ async def index_file(
                 data={
                     'collection_name': collection_name,
                     'filename': file.filename,
-                    'message': f'{file.filename}: {e}',
+                    'message': f'{file.filename}: {error}',
                 },
             )
 
+            if isinstance(e, HTTPException):
+                raise
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=error,
@@ -2840,6 +2864,8 @@ async def process_web_search(request: Request, form_data: SearchForm, user=Depen
                     overwrite=True,
                     user=user,
                 )
+            except HTTPException:
+                raise
             except Exception as e:
                 # Surface the failure instead of returning an unusable collection
                 log.exception(f'Error saving web search results to vector DB: {e}')
@@ -3167,6 +3193,8 @@ VECTOR_COLLECTION_PAGE_SIZE = 50
 async def get_vector_collections(user=Depends(get_admin_user)):
     try:
         names = await ASYNC_VECTOR_DB_CLIENT.list_collections()
+    except HTTPException:
+        raise
     except Exception as e:
         log.exception(e)
         raise HTTPException(status.HTTP_400_BAD_REQUEST, ERROR_MESSAGES.DEFAULT(e))
@@ -3214,6 +3242,8 @@ async def get_vector_collection(name: str, page: int = Query(1, ge=1), user=Depe
     try:
         # query has no offset, so read through the end of this page plus one row to tell whether more follow
         result = await ASYNC_VECTOR_DB_CLIENT.query(name, filter={}, limit=skip + VECTOR_COLLECTION_PAGE_SIZE + 1)
+    except HTTPException:
+        raise
     except Exception as e:
         log.exception(e)
         raise HTTPException(status.HTTP_400_BAD_REQUEST, ERROR_MESSAGES.DEFAULT(e))
@@ -3389,6 +3419,8 @@ async def process_files_batch(
             )
             file_results.append(BatchProcessFilesResult(file_id=file.id, status='prepared'))
 
+        except HTTPException:
+            raise
         except Exception as e:
             log.error(f'process_files_batch: Error processing file {file.id}: {str(e)}')
             file_errors.append(BatchProcessFilesResult(file_id=file.id, status='failed', error=str(e)))

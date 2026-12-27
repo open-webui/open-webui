@@ -895,6 +895,8 @@ async def update_file_data_content_by_id(
             )
             file = await Files.get_file_by_id(id=id, db=db)
         except Exception as e:
+            if isinstance(e, HTTPException) and e.status_code == status.HTTP_503_SERVICE_UNAVAILABLE:
+                raise
             log.exception(e)
             log.error(f'Error processing file: {id}')
             raise HTTPException(

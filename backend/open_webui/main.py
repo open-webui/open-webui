@@ -210,7 +210,6 @@ from open_webui.routers import (
 )
 from open_webui.routers.retrieval import (
     get_app_embedding_function,
-    load_embedding_model,
     load_reranking_model,
 )
 from open_webui.socket.main import (
@@ -744,7 +743,6 @@ async def initialize_runtime_config(app: FastAPI):
     except Exception as e:
         log.error(f'Error updating models: {e}')
 
-    await load_embedding_model(app)
     app.state.EMBEDDING_FUNCTION = get_app_embedding_function(app)
 
 
