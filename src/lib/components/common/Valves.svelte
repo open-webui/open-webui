@@ -177,8 +177,12 @@
 								<div
 									class="w-full rounded-lg py-2 px-4 text-sm dark:text-base-300 dark:bg-base-850 border border-base-100/30 dark:border-base-850/30"
 								>
+									<label class="sr-only" for="valve-{property}"
+										>{displaySpec.properties[property].title}</label
+									>
 									<SensitiveInput
 										id="valve-{property}"
+										screenReader={false}
 										placeholder={displaySpec.properties[property]?.description ?? ''}
 										bind:value={valves[property]}
 										required={(displaySpec?.required ?? []).includes(property)}
