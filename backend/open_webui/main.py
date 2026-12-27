@@ -2160,12 +2160,6 @@ async def generate_messages(
     """
     requested_model = form_data.get('model', '')
     set_audit_model(requested_model)
-    input_tokens = None
-    try:
-        input_tokens = await openai.count_anthropic_tokens(request, form_data, user)
-    except Exception:
-        # Counting must not turn a compatible generation request into an outage.
-        log.warning('Unable to count Anthropic input tokens for model %s', requested_model, exc_info=True)
 
     model_id = requested_model
     model_info = await get_model_info(request, model_id)
@@ -2173,6 +2167,7 @@ async def generate_messages(
         model_id = model_info.base_model_id
 
     passthrough_params = []
+    input_tokens = None
     models = request.app.state.OPENAI_MODELS
     if not models or model_id not in models:
         await openai.get_all_models(request, user=user)
@@ -2183,6 +2178,11 @@ async def generate_messages(
         if is_anthropic_messages_passthrough(url, api_config):
             return await passthrough_anthropic_messages(request, form_data, user)
         passthrough_params = api_config.get('passthrough_params') or []
+        try:
+            input_tokens = await openai.count_anthropic_tokens(request, form_data, user)
+        except Exception:
+            # Counting must not turn a compatible generation request into an outage.
+            log.warning('Unable to count Anthropic input tokens for model %s', requested_model, exc_info=True)
 
     # Translate Anthropic into OpenAI before sending it through the house plumbing.
     openai_payload = convert_anthropic_payload_to_chat_completions(form_data, passthrough_params)
