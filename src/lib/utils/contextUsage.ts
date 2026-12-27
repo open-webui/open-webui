@@ -1,12 +1,13 @@
-import { getUsageTokenCount } from '$lib/utils';
+import { getUsageTokenCount, isRasterImageContentType } from '$lib/utils';
 
 export type ContextBreakdown = { system: number; tools: number; summary: number };
 
 type ContextMessage = {
+	role?: string;
 	content?: unknown;
 	output?: unknown[];
 	tool_calls?: unknown;
-	files?: unknown[];
+	files?: { type?: string; url?: string; content_type?: string }[];
 	usage?: Record<string, unknown>;
 	info?: { usage?: Record<string, unknown> };
 	id?: string;
@@ -41,17 +42,42 @@ const OUTPUT_METADATA_KEYS = new Set([
 	'tool_type',
 	'started_at',
 	'ended_at',
-	'duration'
+	'duration',
+	'files'
 ]);
 
-const estimateOutputTokens = (output: unknown[]): number =>
-	estimateTokens(
-		output.map((item) =>
-			item && typeof item === 'object'
-				? Object.fromEntries(Object.entries(item).filter(([key]) => !OUTPUT_METADATA_KEYS.has(key)))
-				: item
-		)
-	);
+const IMAGE_TOKEN_ESTIMATE = 2000;
+
+const estimateOutputTokens = (output: unknown[]): number => {
+	let total = 0;
+	const items: unknown[] = [];
+	for (const item of output) {
+		if (!item || typeof item !== 'object') {
+			items.push(item);
+			continue;
+		}
+		const cleaned = Object.fromEntries(
+			Object.entries(item).filter(([key]) => !OUTPUT_METADATA_KEYS.has(key))
+		);
+		if (cleaned.type === 'function_call_output' && Array.isArray(cleaned.output)) {
+			const parts: unknown[] = [];
+			for (const part of cleaned.output) {
+				if (
+					part &&
+					typeof part === 'object' &&
+					(part as { type?: string }).type === 'input_image'
+				) {
+					total += IMAGE_TOKEN_ESTIMATE;
+				} else {
+					parts.push(part);
+				}
+			}
+			cleaned.output = parts;
+		}
+		items.push(cleaned);
+	}
+	return total + estimateTokens(items);
+};
 
 export const estimateMessagesTokens = (messages: ContextMessage[]): number =>
 	messages.reduce((total, message) => {
@@ -61,9 +87,23 @@ export const estimateMessagesTokens = (messages: ContextMessage[]): number =>
 			? estimateOutputTokens(message.output)
 			: estimateTokens(message.content) + estimateTokens(message.tool_calls);
 		if (message.files?.length) {
-			next += estimateTokens(
-				JSON.stringify(message.files).replace(/data:[\w/+.;=%-]*;base64,[A-Za-z0-9+/=]*/g, '')
-			);
+			let files = message.files;
+			if (message.role === 'user') {
+				const otherFiles: typeof files = [];
+				for (const file of files) {
+					if (file?.url && (file.type === 'image' || isRasterImageContentType(file.content_type))) {
+						next += IMAGE_TOKEN_ESTIMATE;
+					} else {
+						otherFiles.push(file);
+					}
+				}
+				files = otherFiles;
+			}
+			if (files.length) {
+				next += estimateTokens(
+					JSON.stringify(files).replace(/data:[\w/+.;=%-]*;base64,[A-Za-z0-9+/=]*/g, '')
+				);
+			}
 		}
 		return next;
 	}, 0);

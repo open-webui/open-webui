@@ -20,6 +20,7 @@ from open_webui.utils.misc import (
     get_system_message,
     get_system_prompt_from_message,
     is_empty_reply,
+    is_raster_image_content_type,
 )
 from open_webui.utils.payload import apply_params_to_form_data
 from open_webui.utils.task import (
@@ -32,6 +33,7 @@ from open_webui.utils.task import (
 log = logging.getLogger(__name__)
 
 BASE64_DATA_URI_RE = re.compile(r'data:[\w/+.;=%-]*;base64,[A-Za-z0-9+/=]*')
+IMAGE_TOKEN_ESTIMATE = 2000
 # Not counted: our own bookkeeping, plus reasoning ciphertext whose length says nothing about its tokens.
 OUTPUT_METADATA_KEYS = {
     'encrypted_content',
@@ -43,6 +45,7 @@ OUTPUT_METADATA_KEYS = {
     'started_at',
     'ended_at',
     'duration',
+    'files',
 }
 
 DEFAULT_CONTEXT_COMPACTION_PROMPT = """### Task:
@@ -643,7 +646,9 @@ def _estimate_messages_tokens(messages: list[dict]) -> int:
             for item in content:
                 if not isinstance(item, dict):
                     total += _estimate_tokens(item)
-                elif item.get('type') in {'image', 'image_url', 'input_audio', 'video_url'}:
+                elif item.get('type') in {'image', 'image_url', 'input_image'}:
+                    total += IMAGE_TOKEN_ESTIMATE
+                elif item.get('type') in {'input_audio', 'video_url'}:
                     total += 1000
                 else:
                     total += _estimate_tokens(item.get('text') or item.get('content') or item)
@@ -654,21 +659,45 @@ def _estimate_messages_tokens(messages: list[dict]) -> int:
         total += _estimate_tokens(message.get('tool_calls'))
         files = message.get('files')
         if files:
-            # Inline data is not part of the file tags sent to the model.
-            total += _estimate_tokens(BASE64_DATA_URI_RE.sub('', JSONCodec.dumps(files, ensure_ascii=False)))
+            if message.get('role') == 'user':
+                # List content already carries these images as image_url parts.
+                count_file_images = isinstance(message.get('content', ''), str)
+                other_files = []
+                for file in files:
+                    if (
+                        isinstance(file, dict)
+                        and file.get('url')
+                        and (file.get('type') == 'image' or is_raster_image_content_type(file.get('content_type')))
+                    ):
+                        if count_file_images:
+                            total += IMAGE_TOKEN_ESTIMATE
+                    else:
+                        other_files.append(file)
+                files = other_files
+            if files:
+                # Inline data is not part of the file tags sent to the model.
+                total += _estimate_tokens(BASE64_DATA_URI_RE.sub('', JSONCodec.dumps(files, ensure_ascii=False)))
     return total
 
 
 def _estimate_output_tokens(output: list | None) -> int:
-    return _estimate_tokens(
-        [
-            {key: value for key, value in item.items() if key not in OUTPUT_METADATA_KEYS}
-            if isinstance(item, dict)
-            else item
-            for item in output or []
-        ]
-        or None
-    )
+    total = 0
+    items = []
+    for item in output or []:
+        if not isinstance(item, dict):
+            items.append(item)
+            continue
+        cleaned = {key: value for key, value in item.items() if key not in OUTPUT_METADATA_KEYS}
+        if cleaned.get('type') == 'function_call_output' and isinstance(cleaned.get('output'), list):
+            parts = []
+            for part in cleaned['output']:
+                if isinstance(part, dict) and part.get('type') == 'input_image':
+                    total += IMAGE_TOKEN_ESTIMATE
+                else:
+                    parts.append(part)
+            cleaned['output'] = parts
+        items.append(cleaned)
+    return total + _estimate_tokens(items or None)
 
 
 def _estimate_tokens(value: Any) -> int:
