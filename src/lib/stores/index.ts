@@ -455,8 +455,8 @@ type Settings = {
 	pinnedModels?: string[];
 	temporaryChatByDefault?: boolean;
 	detectArtifacts?: boolean;
-	/** The tools each artifact may call as this person, by artifact id. */
-	artifactTools?: Record<string, string[]>;
+	/** The version of each artifact that may call its tools as this person, by artifact id. */
+	artifactTools?: Record<string, string | undefined>;
 	/** Home's tiles, in order. */
 	homeWidgets?: HomeWidget[];
 	showUpdateToast?: boolean;

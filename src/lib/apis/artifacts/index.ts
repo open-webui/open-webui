@@ -46,6 +46,8 @@ export type ArtifactView = {
 	// The page may call tools, so it reaches nothing but its own files.
 	closed: boolean;
 	tools: ArtifactTool[];
+	version_id: string;
+	approved: boolean;
 	state: Record<string, unknown>;
 };
 
