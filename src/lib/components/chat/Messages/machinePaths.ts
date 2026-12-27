@@ -17,12 +17,30 @@ const prosePath =
 
 export function isMachinePath(value: string) {
 	if (!absolutePath.test(value) || appRoute.test(value)) return false;
-	if (/[\x00-\x1f<>|*?]|\s(?:-|\/)|\/\/|(?:^|[\\/])\.\.(?:[\\/]|$)/.test(value)) return false;
+	if (
+		[...value].some((char) => char.charCodeAt(0) < 32) ||
+		/[<>|*?]|\s(?:-|\/)|\/\/|(?:^|[\\/])\.\.(?:[\\/]|$)/.test(value)
+	)
+		return false;
 	return (
 		/[\\/]/.test(value.slice(1)) ||
 		/\.\w+$/.test(value) ||
 		/^\/(?:home|tmp|var|etc|opt|mnt|usr|Users|root|Volumes|workspace|data)$/.test(value)
 	);
+}
+
+export function machinePathFromHref(href: string): string | null {
+	let path: string;
+	try {
+		path = decodeURIComponent(href);
+	} catch {
+		return null;
+	}
+
+	// Coding agents commonly append :line or :line:column to file links.
+	if (/[?#]/.test(path)) return null;
+	path = path.replace(/:\d+(?::\d+)?$/, '');
+	return isMachinePath(path) ? path : null;
 }
 
 export function linkMachinePaths(token: Token): Token[] {

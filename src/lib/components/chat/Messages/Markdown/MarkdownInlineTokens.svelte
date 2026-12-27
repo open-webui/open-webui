@@ -4,7 +4,7 @@
 
 	import type { Token, Tokens } from 'marked';
 	import type { Readable } from 'svelte/store';
-	import { isMachinePath, linkMachinePaths } from '../machinePaths';
+	import { isMachinePath, linkMachinePaths, machinePathFromHref } from '../machinePaths';
 	import type { AppLayoutContext } from '$lib/types';
 	import { getContext } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -84,6 +84,12 @@
 	 */
 	const handleLinkClick = (e: MouseEvent, href: string) => {
 		if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+		const machinePath = onOpenPath ? machinePathFromHref(href) : null;
+		if (machinePath) {
+			e.preventDefault();
+			onOpenPath?.(machinePath);
+			return;
+		}
 		try {
 			const url = new URL(href, window.location.origin);
 			const folderId = url.pathname.match(/^\/folders\/([^/]+)\/?$/)?.[1];
