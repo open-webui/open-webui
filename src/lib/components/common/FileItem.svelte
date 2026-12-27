@@ -38,6 +38,8 @@
 	export let type: string;
 	export let size: number;
 
+	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
+	import { fileIconName } from '$lib/components/chat/FileNav/fileIcon';
 	import DocumentPage from '../icons/DocumentPage.svelte';
 	import Database from '../icons/Database.svelte';
 	import PageEdit from '../icons/PageEdit.svelte';
@@ -144,7 +146,9 @@
 			<div
 				class="size-10 shrink-0 flex justify-center items-center bg-base-1000/20 dark:bg-base-0/10 text-white rounded-xl"
 			>
-				{#if !loading}
+				{#if !loading && (type === 'file' || type === 'filesystem')}
+					<Icon name={fileIconName(decodeString(name))} class="size-4.5" />
+				{:else if !loading}
 					<svg
 						xmlns="http://www.w3.org/2000/svg"
 						viewBox="0 0 24 24"
@@ -200,6 +204,8 @@
 							<ChatBubble className="size-3.5" />
 						{:else if type === 'folder'}
 							<Folder className="size-3.5" />
+						{:else if type === 'file' || type === 'filesystem'}
+							<Icon name={fileIconName(decodeString(name))} class="size-3.5" />
 						{:else}
 							<DocumentPage className="size-3.5" />
 						{/if}

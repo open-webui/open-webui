@@ -35,8 +35,6 @@ export type AppLayoutContext = {
 	initNewChat?: (options?: {
 		preserveTabs?: boolean;
 		preserveInput?: boolean;
-		/** Keeps the note, file or other item beside the chat open beside the new one. */
-		keepBeside?: boolean;
 		temporary?: boolean;
 		url?: URL;
 	}) => Promise<void>;

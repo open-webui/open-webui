@@ -358,11 +358,7 @@
 		captureView();
 		if (viewEntry) void flushChatView(viewEntry);
 	};
-	// The tab beside the chat being left, shown again beside the new chat.
-	let keptTab: Tab | null = null;
-	export function resetForChatSwitch(keepBeside = false) {
-		const beside = keepBeside && fullWidth ? getTabBeside(tabs, mainChatTabId) : undefined;
-		keptTab = beside && tabAttachment(beside) ? beside : null;
+	export function resetForChatSwitch() {
 		leaveChatView();
 		setView({ status: 'idle' });
 		tabs = createTabsState();
@@ -418,8 +414,6 @@
 	let lastFolderView: string | null = null;
 	async function restoreChatView(id: string | null) {
 		if (!$user?.id) return;
-		const kept = id ? null : keptTab;
-		keptTab = null;
 		captureView();
 		if (viewEntry) void flushChatView(viewEntry);
 		// A chat shows while its layout loads. A folder opens as it was left, so it waits.
@@ -454,19 +448,6 @@
 				)
 			)
 				panels = activateTab(panels, mainChatTabId);
-			if (kept) {
-				const key = kept.href && pageTabKey(new URL(kept.href, location.origin));
-				const existing = panels.tabs.find(
-					(tab) =>
-						tab.id === kept.id ||
-						(key && tab.href && pageTabKey(new URL(tab.href, location.origin)) === key)
-				);
-				// A connection belongs to the chat it was made for, so the tab makes its own.
-				panels = activateTab(
-					openTabInSplit(panels, existing ?? { ...kept, target: undefined }),
-					mainChatTabId
-				);
-			}
 			if (poppedHref) pendingPageTab = { href: poppedHref, label: '', replace: true };
 			poppedHref = '';
 			entry.state.panels = panels;
@@ -1094,7 +1075,12 @@
 		)
 			void view?.browseDirectory?.(directory);
 	};
-	const openFile = (path: string, target = selectedConnection, page?: number | null) => {
+	const openFile = (
+		path: string,
+		target = selectedConnection,
+		page?: number | null,
+		inSplit = false
+	) => {
 		if (!target) return;
 		const { selector: machineId, context } = target;
 		const sourceChatId = fileChatId(target);
@@ -1105,16 +1091,19 @@
 		);
 		const id =
 			existing?.id ?? fileTabId(JSON.stringify([machineId, context.modelId, sourceChatId]), path);
-		openPanel({
-			id,
-			kind: 'file',
-			label: path.split('/').pop() || path,
-			machineId,
-			target,
-			chatId: sourceChatId,
-			path,
-			page
-		});
+		openPanel(
+			{
+				id,
+				kind: 'file',
+				label: path.split('/').pop() || path,
+				machineId,
+				target,
+				chatId: sourceChatId,
+				path,
+				page
+			},
+			inSplit
+		);
 		if (page != null) fileViews[id]?.revealPage?.(page);
 	};
 	const openGit = (machineId: string, root: string, sourceModelId = modelId) => {
@@ -1203,10 +1192,6 @@
 			const pending = $chatTabRequest && 'parentChatId' in $chatTabRequest ? $chatTabRequest : null;
 			const initialPrompt = pending?.parentChatId === chatId ? pending.prompt : '';
 			if (pending?.parentChatId === chatId) chatTabRequest.set(null);
-			// A new chat opens beside the page or file in use, not over it.
-			const covers = activeTab && activeTab.kind !== 'chat' && tabAttachment(activeTab);
-			if (!inSplit && fullWidth && covers && mainChatGroupId !== tabs.activeGroupId)
-				focusMainChat();
 			openPanel(
 				{
 					id,
@@ -2103,7 +2088,8 @@
 		openFile(
 			typeof request === 'string' ? request : request.path,
 			selectedConnection,
-			typeof request === 'string' ? null : request.page
+			typeof request === 'string' ? null : request.page,
+			true
 		);
 	}
 

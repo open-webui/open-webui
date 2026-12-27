@@ -1809,6 +1809,8 @@
 		if (event === 'display_file') {
 			if (!data?.path || attachment) return;
 			if (($settings?.machineFileDisplay ?? $settings?.terminalFileDisplay) === 'inline') return;
+			// Narrow screens keep the chat in view; the file opens from its card.
+			if ($mobile) return;
 			displayFileHandler(data.path, { showTabs, showFileNavPath }, { page: data?.page });
 		} else if (event === 'write_file' || event === 'replace_file_content') {
 			if (!data?.path) return;
@@ -3442,14 +3444,13 @@
 
 	// New Chat buttons swap the page without navigating, so the router doesn't announce it.
 	const startNewChat: typeof initNewChat = async (options) => {
-		await initNewChat({ ...options, keepBeside: true });
+		await initNewChat(options);
 		if (!embedded) announce(document.title);
 	};
 
 	const initNewChat: NonNullable<AppLayoutContext['initNewChat']> = async ({
 		preserveTabs = false,
 		preserveInput = false,
-		keepBeside = false,
 		temporary,
 		url = initialPage || preserveTabs ? undefined : $page.url
 	} = {}) => {
@@ -3468,7 +3469,7 @@
 		}
 		if (destinationFolder?.id) mainChatHref = `/folders/${destinationFolder.id}`;
 
-		tabs?.resetForChatSwitch(keepBeside);
+		tabs?.resetForChatSwitch();
 		besideDismissed = false;
 		cacheOpenChat();
 		loading = true;
