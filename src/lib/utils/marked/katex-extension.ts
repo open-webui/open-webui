@@ -110,33 +110,29 @@ export default function (options = {}) {
 	};
 }
 
-function katexStart(src, displayMode: boolean) {
-	for (let i = 0; i < src.length; i++) {
-		const ch = src.charCodeAt(i);
+const INLINE_KATEX_DELIMITERS = DELIMITER_LIST.filter((delimiter) => !delimiter.display).map(
+	(delimiter) => delimiter.left
+);
+const DISPLAY_KATEX_DELIMITERS = DELIMITER_LIST.filter((delimiter) => delimiter.display).map(
+	(delimiter) => delimiter.left
+);
 
-		if (ch === 36 /* $ */) {
-			// Display mode requires $$, skip single $ for display
-			if (displayMode && src.charAt(i + 1) !== '$') {
-				continue;
+function katexStart(src: string, displayMode: boolean) {
+	const delimiters = displayMode ? DISPLAY_KATEX_DELIMITERS : INLINE_KATEX_DELIMITERS;
+	let earliest = -1;
+
+	for (const delimiter of delimiters) {
+		let index = src.indexOf(delimiter);
+		while (index !== -1 && (earliest === -1 || index < earliest)) {
+			if (index === 0 || ALLOWED_SURROUNDING_CHARS_REGEX.test(src.charAt(index - 1))) {
+				earliest = index;
+				break;
 			}
-			if (i === 0 || ALLOWED_SURROUNDING_CHARS_REGEX.test(src.charAt(i - 1))) {
-				return i;
-			}
-		} else if (ch === 92 /* \ */) {
-			const next = src.charAt(i + 1);
-			// Only consider \ if followed by a valid math delimiter start
-			if (displayMode) {
-				// Display: \[ or \begin{equation}
-				if (next !== '[' && next !== 'b') continue;
-			} else {
-				// Inline: \( or \ce{ or \pu{
-				if (next !== '(' && next !== 'c' && next !== 'p') continue;
-			}
-			if (i === 0 || ALLOWED_SURROUNDING_CHARS_REGEX.test(src.charAt(i - 1))) {
-				return i;
-			}
+			index = src.indexOf(delimiter, index + 1);
 		}
 	}
+
+	return earliest;
 }
 
 function katexTokenizer(src, tokens, displayMode: boolean) {

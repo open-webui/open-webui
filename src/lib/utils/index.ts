@@ -2485,6 +2485,11 @@ export const sanitizeDocument = (html: string, keepStyles = false): string => {
 	}
 };
 
+/** Set dir="auto" after children mount so Chromium does not recompute direction per inserted node. */
+export const autoDir = (node: HTMLElement) => {
+	node.dir = 'auto';
+};
+
 /** Renders sanitized HTML whose style sheets only reach HTML rendered this way. */
 export const scopedHtml = (node: HTMLElement, html: string) => {
 	node.classList.add('scoped-html');

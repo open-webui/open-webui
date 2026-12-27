@@ -9,8 +9,7 @@ export function rubyExtension() {
 		name: 'ruby',
 		level: 'inline' as const,
 		start(src: string) {
-			const index = src.search(/<ruby>/i);
-			return index === -1 ? undefined : index;
+			return src.indexOf('<');
 		},
 		tokenizer(src: string) {
 			const match = rubyRe.exec(src);

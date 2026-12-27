@@ -144,6 +144,7 @@ function mediaTagExtension() {
 		name: 'mediaTag',
 		level: 'block',
 		start(src: string) {
+			if (src.indexOf('<') === -1) return -1;
 			const match = mediaTagLineStartRegex.exec(src);
 			return match ? match.index + 1 : -1;
 		},

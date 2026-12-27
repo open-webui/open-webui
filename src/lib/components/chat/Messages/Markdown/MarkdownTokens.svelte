@@ -28,7 +28,7 @@
 
 	import { type Token, type Tokens } from 'marked';
 	import { v4 as uuidv4 } from 'uuid';
-	import { copyToClipboard, unescapeHtml } from '$lib/utils';
+	import { autoDir, copyToClipboard, unescapeHtml } from '$lib/utils';
 	import { announce } from '$lib/utils/announce';
 	import { resolveChatMessageToolCall } from '$lib/apis/chats';
 
@@ -208,7 +208,7 @@
 	{#if token.type === 'hr'}
 		<hr class="border-base-100/30 dark:border-base-850/30" />
 	{:else if token.type === 'heading'}
-		<svelte:element this={headerComponent(token.depth)} dir="auto">
+		<svelte:element this={headerComponent(token.depth)} use:autoDir>
 			<MarkdownInlineTokens
 				id={`${id}-${tokenIdx}-h`}
 				tokens={token.tokens}
@@ -253,7 +253,7 @@
 			<div class="scrollbar-hidden relative overflow-x-auto max-w-full">
 				<table
 					class=" w-full text-sm text-start text-base-500 dark:text-base-400 max-w-full rounded-xl"
-					dir="auto"
+					use:autoDir
 				>
 					<thead class="text-xs text-base-700 uppercase dark:text-base-400 border-none">
 						<tr class="">
@@ -343,7 +343,7 @@
 		{#if alert}
 			<AlertRenderer {token} {alert} {allowEmbeds} />
 		{:else}
-			<blockquote dir="auto">
+			<blockquote use:autoDir>
 				<svelte:self
 					id={`${id}-${tokenIdx}`}
 					{chatId}
@@ -365,14 +365,13 @@
 			</blockquote>
 		{/if}
 	{:else if token.type === 'list'}
-		<!-- Avoids redundant dir updates while streaming. -->
 		{#if token.ordered}
 			{@const start = token.start || 1}
-			<ol {start} dir="auto">
+			<ol {start} use:autoDir>
 				{#each token.items as item, itemIdx}
 					{@const isTask = !!item?.task}
 					<li
-						dir="auto"
+						use:autoDir
 						class="text-start"
 						id={isTask ? `${taskId}-${tokenIdx}-${itemIdx}` : undefined}
 					>
@@ -419,11 +418,11 @@
 				{/each}
 			</ol>
 		{:else}
-			<ul dir="auto" class="">
+			<ul use:autoDir class="">
 				{#each token.items as item, itemIdx}
 					{@const isTask = !!item?.task}
 					<li
-						dir="auto"
+						use:autoDir
 						class="text-start {isTask ? 'relative list-none' : ''}"
 						id={isTask ? `${taskId}-${tokenIdx}-${itemIdx}` : undefined}
 					>
@@ -642,7 +641,7 @@
 		></iframe>
 	{:else if token.type === 'paragraph'}
 		{#if paragraphTag == 'span'}
-			<span dir="auto">
+			<span use:autoDir>
 				<MarkdownInlineTokens
 					id={`${id}-${tokenIdx}-p`}
 					tokens={token.tokens ?? []}
@@ -653,7 +652,7 @@
 				/>
 			</span>
 		{:else}
-			<p dir="auto" class={singlePlainBlock ? '!my-0' : ''}>
+			<p use:autoDir class={singlePlainBlock ? '!my-0' : ''}>
 				<MarkdownInlineTokens
 					id={`${id}-${tokenIdx}-p`}
 					tokens={token.tokens ?? []}
