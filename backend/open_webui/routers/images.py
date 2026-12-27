@@ -529,7 +529,7 @@ async def get_image_data(data: str, headers=None, trusted_base_url: str | None =
         else:
             if ',' in data:
                 header, encoded = data.split(',', 1)
-                mime_type = header.split(';')[0].lstrip('data:')
+                mime_type = header.split(';', 1)[0].lower().removeprefix('data:').strip()
                 img_data = base64.b64decode(encoded)
             else:
                 img_data = base64.b64decode(data)
@@ -542,9 +542,10 @@ async def get_image_data(data: str, headers=None, trusted_base_url: str | None =
 
 
 async def upload_image(request, image_data, content_type, metadata, user, db=None, name='generated-image'):
-    if image_data is None or content_type is None:
+    content_type = (content_type or '').split(';', 1)[0].strip().lower()
+    if image_data is None or not content_type:
         raise ValueError('Failed to retrieve image data from the generation backend')
-    image_format = IMAGE_FILE_EXTENSIONS.get(content_type.lower()) or mimetypes.guess_extension(content_type) or '.png'
+    image_format = IMAGE_FILE_EXTENSIONS.get(content_type) or mimetypes.guess_extension(content_type) or ''
     file = UploadFile(
         file=io.BytesIO(image_data),
         filename=f'{name}{image_format}',  # will be converted to a unique ID on upload_file
