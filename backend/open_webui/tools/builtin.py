@@ -2355,6 +2355,9 @@ async def send_message(
 
     try:
         settings = await build_tool_approval_resume_payload(chat_id, chat.current_message_id, chat=chat)
+        reply = chat.chat['history']['messages'][chat.current_message_id]
+        if (reply.get('user_id') or chat.user_id) != user.id:
+            settings['skill_ids'] = None
         defaults = await _resolve_model_defaults(__request__.app, settings['model'])
         ui = ((await Users.get_user_by_id(user.id)).settings or UserSettings()).ui or {}
         settings['params'] = {**(ui.get('params') or {}), **(chat.chat.get('params') or {})}
