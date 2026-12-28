@@ -1147,7 +1147,7 @@
  },
  {
   "name": "python-multipart",
-  "version": "0.0.32",
+  "version": "0.0.37",
   "license": "Apache-2.0",
   "url": "https://pypi.org/project/python-multipart/"
  },

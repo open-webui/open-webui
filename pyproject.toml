@@ -11,7 +11,7 @@ dependencies = [
     "uvicorn[standard]==0.54.0",
     "pydantic==2.13.4",
     "pydantic-monty==1.6.0",
-    "python-multipart==0.0.32",
+    "python-multipart==0.0.37",
     "itsdangerous==2.2.0",
 
     "python-socketio==5.16.2",
