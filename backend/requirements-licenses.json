@@ -1153,7 +1153,7 @@
  },
  {
   "name": "python-socketio",
-  "version": "5.16.2",
+  "version": "5.20.0",
   "license": "MIT",
   "url": "https://pypi.org/project/python-socketio/"
  },

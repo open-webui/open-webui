@@ -4604,9 +4604,9 @@ python-multipart==0.0.37 \
     # via
     #   -r requirements.txt
     #   mcp
-python-socketio==5.16.2 \
-    --hash=sha256:ad88c228d921646efa436c0a0df217e364ef30ec072df4041484e54d49c15989 \
-    --hash=sha256:bef2da3374fd533aed4297f57b4f6512b52aa51604cb0da2165f401291c5ca20
+python-socketio==5.20.0 \
+    --hash=sha256:095733dc7d6812ca26befdcaba3972c54c882675fd2bfc428cc6e66bbbe38194 \
+    --hash=sha256:e4237184d9c0b528583f78efac9192c4597b9e8aba9c516a546635241dc4e73c
     # via -r requirements.txt
 python3-saml==1.16.0 \
     --hash=sha256:20b97d11b04f01ee22e98f4a38242e2fea2e28fbc7fbc9bdd57cab5ac7fc2d0d \
