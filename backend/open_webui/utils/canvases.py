@@ -1391,16 +1391,36 @@ async def view_canvas(
 ) -> dict:
     """The canvas for a model: its elements and the user's selection, and with a view_key, what changed since that
     view last looked. The pages of HTML nodes are long, so they come only for html_ids."""
+    from open_webui.models.files import Files
     from open_webui.models.users import Users
 
     data = await read_canvas_data(canvas)
-    nodes, edges = data['nodes'], data['edges']
+    node_fields, edge_fields = (*NODE_FIELDS, *STAMP_FIELDS), (*EDGE_FIELDS, *STAMP_FIELDS)
+    nodes = {id: {k: v for k, v in node.items() if k in node_fields} for id, node in data['nodes'].items()}
+    edges = {id: {k: v for k, v in edge.items() if k in edge_fields} for id, edge in data['edges'].items()}
     refs = await resolve_refs(nodes, user)
     pages = {
         id: await read_html(nodes[id]['file'], user)
         for id in html_ids or []
         if nodes.get(id, {}).get('type') == 'html' and isinstance(nodes[id].get('file'), str)
     }
+
+    linked = {}
+    for id, node in nodes.items():
+        source = node.get('source')
+        # Paths on someone else's machine are theirs.
+        if node.get('type') != 'file' or not isinstance(source, dict) or source.get('user') != user.id:
+            continue
+        file = await Files.get_file_by_id_and_user_id(node.get('file'), user.id)
+        file_data = ((file.meta or {}).get('data') or {}) if file else {}
+        uploaded = file_data.get('source')
+        if (
+            uploaded
+            and file_data.get('canvas_id') == canvas.id
+            and uploaded.get('machine') == source.get('machine')
+            and uploaded.get('path') == source.get('path')
+        ):
+            linked[id] = uploaded.get('path')
 
     def shown_node(id, node):
         if node.get('type') in ('drawing', 'line'):
@@ -1411,10 +1431,9 @@ async def view_canvas(
             if marked_id(node) in nodes:
                 shown['on'] = marked_id(node)
             return shown
-        shown = {'id': id, **{k: v for k, v in node.items() if k not in (*STAMP_FIELDS, 'layout', 'fit')}}
-        if node.get('type') == 'file' and (source := shown.pop('source', None)) and source.get('user') == user.id:
-            # Paths on someone else's machine are theirs.
-            shown['linked_to'] = source.get('path')
+        shown = {'id': id, **{k: v for k, v in node.items() if k not in (*STAMP_FIELDS, 'layout', 'fit', 'source')}}
+        if id in linked:
+            shown['linked_to'] = linked[id]
         if node.get('type') == 'html':
             # Where the page is stored means nothing to a model.
             shown.pop('file', None)

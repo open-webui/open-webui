@@ -980,7 +980,10 @@
 	const saveFile: CanvasContext['saveFile'] = async (id, file, before, accept) => {
 		const source: CanvasSource | undefined = session?.nodes.get(id)?.source;
 		if (!ctx.canEdit) return;
-		const linked = source && (await writeBack(source, file, before));
+		const linked =
+			source &&
+			(await verifySource(session!.nodes.get(id).file, source)) &&
+			(await writeBack(source, file, before));
 		const uploaded = await uploadCanvasFile(file, linked ? source : undefined);
 		// Both versions are kept: this one here, and the other where it is.
 		if (source && !linked)
