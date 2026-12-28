@@ -1,15 +1,21 @@
 /* =========================================================
    EMI-AI | Enterprise Theme
-   Brand: Navy #123456 | Cyan #00AEEF | White #FFFFFF
+   Primary: Navy #012168 | Cyan #31B8DF | Pale blue #DAEBF3
+   Secondary: Green #26D17C | Purple #4A24AA | Grey #C5C5C5
    ========================================================= */
 
 :root {
-    --emi-ai-navy: #123456;
-    --emi-ai-cyan: #00AEEF;
+    --emi-ai-navy: #012168;
+    --emi-ai-cyan: #31B8DF;
+    --emi-ai-pale: #DAEBF3;
+    --emi-ai-green: #26D17C;
+    --emi-ai-purple: #4A24AA;
+    --emi-ai-purple-light: #A98BFF; /* purple for dark backgrounds */
+    --emi-ai-grey: #C5C5C5;
     --emi-ai-white: #FFFFFF;
 
-    --emi-ai-cyan-soft: rgba(0, 174, 239, 0.10);
-    --emi-ai-cyan-border: rgba(0, 174, 239, 0.35);
+    --emi-ai-cyan-soft: rgba(49, 184, 223, 0.12);
+    --emi-ai-cyan-border: rgba(49, 184, 223, 0.45);
 
     --emi-ai-radius: 12px;
 }
@@ -22,11 +28,11 @@
 
 html:not(.dark) {
     --app-bg: #FFFFFF;
-    --app-fg: #123456;
+    --app-fg: #012168;
 }
 
 html.dark {
-    --app-bg: #0D1B2A;
+    --app-bg: #0A1330;
     --app-fg: #FFFFFF;
 }
 
@@ -34,17 +40,17 @@ html.dark {
 
 html:not(.dark) {
     --emi-ai-surface: #FFFFFF;
-    --emi-ai-surface-secondary: #F4F7FA;
-    --emi-ai-border: #E1E8EF;
-    --emi-ai-text: #123456;
+    --emi-ai-surface-secondary: #DAEBF3;
+    --emi-ai-border: #C9DCE8;
+    --emi-ai-text: #012168;
 }
 
 /* ================= DARK THEME ================= */
 
 html.dark {
-    --emi-ai-surface: #101C2B;
-    --emi-ai-surface-secondary: #16263A;
-    --emi-ai-border: #263D56;
+    --emi-ai-surface: #0A1330;
+    --emi-ai-surface-secondary: #0F1C4A;
+    --emi-ai-border: #1E2F6B;
     --emi-ai-text: #FFFFFF;
 }
 
@@ -55,7 +61,7 @@ body {
 }
 
 ::selection {
-    background: rgba(0, 174, 239, 0.25);
+    background: rgba(49, 184, 223, 0.30);
 }
 
 /* ================= SIDEBAR ================= */
@@ -75,14 +81,26 @@ body {
 /* ================= PRIMARY ACTIONS ================= */
 
 /* Main chat send button */
+/* Light: navy + white (14.8:1). Hover: cyan + navy (6.4:1). */
 #send-message-button:not(:disabled) {
-    background-color: var(--emi-ai-cyan) !important;
+    background-color: var(--emi-ai-navy) !important;
     color: var(--emi-ai-white) !important;
     transition: background-color 150ms ease, transform 150ms ease;
 }
 
 #send-message-button:not(:disabled):hover {
-    background-color: var(--emi-ai-navy) !important;
+    background-color: var(--emi-ai-cyan) !important;
+    color: var(--emi-ai-navy) !important;
+}
+
+/* Dark: cyan + navy; hover: white */
+html.dark #send-message-button:not(:disabled) {
+    background-color: var(--emi-ai-cyan) !important;
+    color: var(--emi-ai-navy) !important;
+}
+
+html.dark #send-message-button:not(:disabled):hover {
+    background-color: var(--emi-ai-white) !important;
 }
 
 #send-message-button:disabled {
@@ -130,12 +148,12 @@ html:not(.dark) .rounded-2xl {
 /* ================= SCROLLBARS ================= */
 
 * {
-    scrollbar-color: rgba(18, 52, 86, 0.35) transparent;
+    scrollbar-color: rgba(1, 33, 104, 0.35) transparent;
     scrollbar-width: thin;
 }
 
 html.dark * {
-    scrollbar-color: rgba(0, 174, 239, 0.35) transparent;
+    scrollbar-color: rgba(49, 184, 223, 0.40) transparent;
 }
 
 ::-webkit-scrollbar {
@@ -144,12 +162,12 @@ html.dark * {
 }
 
 ::-webkit-scrollbar-thumb {
-    background: rgba(18, 52, 86, 0.30);
+    background: rgba(1, 33, 104, 0.30);
     border-radius: 10px;
 }
 
 html.dark ::-webkit-scrollbar-thumb {
-    background: rgba(0, 174, 239, 0.35);
+    background: rgba(49, 184, 223, 0.40);
 }
 
 ::-webkit-scrollbar-thumb:hover {
@@ -166,19 +184,19 @@ a {
 
 /* EMI-AI | Selected Chat Styling */
 html:not(.dark) #sidebar-chat-item.selected {
-    background-color: rgba(0, 174, 239, 0.10) !important;
-    box-shadow: inset 3px 0 0 #00AEEF;
+    background-color: var(--emi-ai-pale) !important;
+    box-shadow: inset 3px 0 0 var(--emi-ai-cyan);
     border-radius: 12px;
 }
 
 html.dark #sidebar-chat-item.selected {
-    background-color: rgba(0, 174, 239, 0.14) !important;
-    box-shadow: inset 3px 0 0 #00AEEF;
+    background-color: rgba(49, 184, 223, 0.16) !important;
+    box-shadow: inset 3px 0 0 var(--emi-ai-cyan);
     border-radius: 12px;
 }
 
 #sidebar-chat-item.selected:hover {
-    background-color: rgba(0, 174, 239, 0.18) !important;
+    background-color: rgba(49, 184, 223, 0.24) !important;
 }
 
 #sidebar-chat-item {
@@ -198,14 +216,16 @@ input, textarea {
     caret-color: var(--emi-ai-cyan);
 }
 
-/* Links inside rendered chat messages */
+/* Links inside rendered chat messages: purple (9.9:1 on white); light purple on dark (6.8:1) */
 html:not(.dark) .markdown-prose a,
 html:not(.dark) .markdown-prose-sm a {
+    color: var(--emi-ai-purple);
     text-decoration-color: var(--emi-ai-cyan-border);
 }
 
 html.dark .markdown-prose a,
 html.dark .markdown-prose-sm a {
+    color: var(--emi-ai-purple-light);
     text-decoration-color: var(--emi-ai-cyan);
 }
 

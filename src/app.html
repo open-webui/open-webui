@@ -32,7 +32,7 @@
 			name="viewport"
 			content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
 		/>
-		<meta name="theme-color" content="#121212" />
+		<meta name="theme-color" content="#0A1330" />
 		<meta name="robots" content="noindex,nofollow" />
 
 		<script src="/static/loader.js" defer crossorigin="use-credentials"></script>
@@ -73,13 +73,13 @@
 
 				if (localStorage.theme === 'system') {
 					document.documentElement.classList.add(prefersDarkTheme ? 'dark' : 'light');
-					metaThemeColorTag.setAttribute('content', prefersDarkTheme ? '#121212' : '#ffffff');
+					metaThemeColorTag.setAttribute('content', prefersDarkTheme ? '#0A1330' : '#ffffff');
 				} else if (localStorage.theme === 'light') {
 					document.documentElement.classList.add('light');
 					metaThemeColorTag.setAttribute('content', '#ffffff');
 				} else {
 					document.documentElement.classList.add('dark');
-					metaThemeColorTag.setAttribute('content', '#121212');
+					metaThemeColorTag.setAttribute('content', '#0A1330');
 				}
 
 				// User theme colours; keep in sync with applyThemeColors in $lib/utils/theme.
@@ -128,7 +128,7 @@
 						if (e.matches) {
 							document.documentElement.classList.add('dark');
 							document.documentElement.classList.remove('light');
-							metaThemeColorTag.setAttribute('content', '#121212');
+							metaThemeColorTag.setAttribute('content', '#0A1330');
 						} else {
 							document.documentElement.classList.add('light');
 							document.documentElement.classList.remove('dark');
@@ -165,7 +165,7 @@
 					const logo = document.createElement('img');
 					logo.id = 'logo';
 					logo.style =
-						'position: absolute; width: auto; height: 6rem; top: 44%; left: 50%; transform: translateX(-50%); display:block;';
+						'position: absolute; width: auto; height: clamp(9rem, 24vw, 14rem); top: 50%; left: 50%; transform: translate(-50%, -50%); display:block;';
 					logo.loading = 'eager';
 					logo.fetchPriority = 'high';
 					// LICENSE covers this Open WebUI splash logo.
@@ -196,7 +196,7 @@
 		}
 
 		html.dark #splash-screen {
-			background: #000;
+			background: #0a1330;
 		}
 	</style>
 </html>
