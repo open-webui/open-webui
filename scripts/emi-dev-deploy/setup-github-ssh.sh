@@ -4,10 +4,11 @@ set -euo pipefail
 KEY=~/.ssh/emi_ai_deploy
 mkdir -p ~/.ssh && chmod 700 ~/.ssh
 [[ -f $KEY ]] || ssh-keygen -t ed25519 -N '' -C "emi-ai-dev deploy key" -f "$KEY"
-ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts 2>/dev/null
+ssh-keyscan -p 443 -t ed25519 ssh.github.com >> ~/.ssh/known_hosts 2>/dev/null
 grep -q 'Host github-emi' ~/.ssh/config 2>/dev/null || cat >> ~/.ssh/config <<C
 Host github-emi
-  HostName github.com
+  HostName ssh.github.com
+  Port 443
   User git
   IdentityFile $KEY
   IdentitiesOnly yes
