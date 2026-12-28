@@ -23,8 +23,6 @@ import { TTS_RESPONSE_SPLIT } from '$lib/types';
 import pdfWorkerUrl from 'pdfjs-dist/legacy/build/pdf.worker.mjs?url';
 
 import { marked } from 'marked';
-import markedExtension from '$lib/utils/marked/extension';
-import markedKatexExtension from '$lib/utils/marked/katex-extension';
 import { decode } from 'html-entities';
 
 // Helper functions
@@ -637,13 +635,7 @@ export const copyToClipboard = async (text, html = null, formatted = false) => {
 	if (formatted) {
 		let styledHtml = '';
 		if (!html) {
-			const options = {
-				throwOnError: false
-			};
-			marked.use(markedKatexExtension(options));
-			marked.use(markedExtension(options));
 			// DEVELOPER NOTE: Go to `$lib/components/chat/Messages/Markdown.svelte` to add extra markdown extensions for rendering.
-
 			const htmlContent = marked.parse(text);
 
 			// Add basic styling to make the content look better when pasted
