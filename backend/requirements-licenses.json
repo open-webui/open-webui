@@ -1345,7 +1345,7 @@
  },
  {
   "name": "starlette",
-  "version": "1.10.0",
+  "version": "1.11.2",
   "license": "BSD-3-Clause",
   "url": "https://pypi.org/project/starlette/"
  },

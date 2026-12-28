@@ -1,4 +1,5 @@
 fastapi==0.163.2
+starlette==1.11.2
 uvicorn[standard]==0.54.0
 pydantic==2.13.4
 pydantic-monty==1.6.0
