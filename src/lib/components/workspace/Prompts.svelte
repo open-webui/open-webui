@@ -348,7 +348,7 @@
 		await getPromptList();
 	};
 
-	onMount(async () => {
+	onMount(() => {
 		filters = { ...filters, viewOption: localStorage?.workspaceViewOption || '' };
 		loaded = true;
 

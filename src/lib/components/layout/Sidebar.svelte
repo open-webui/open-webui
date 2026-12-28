@@ -1097,7 +1097,8 @@
 		})
 	);
 
-	onMount(async () => {
+	onMount(() => {
+		let destroyed = false;
 		try {
 			const width = Number(localStorage.getItem('sidebarWidth'));
 			if (!Number.isNaN(width) && width >= MIN_WIDTH && width <= MAX_WIDTH) {
@@ -1106,13 +1107,14 @@
 		} catch {}
 
 		document.documentElement.style.setProperty('--sidebar-width', `${$sidebarWidth}px`);
-		sidebarWidth.subscribe((w) => {
+		const unsubscribeSidebarWidth = sidebarWidth.subscribe((w) => {
 			document.documentElement.style.setProperty('--sidebar-width', `${w}px`);
 		});
 
 		showSidebar.set(!$mobile ? localStorage.sidebar === 'true' : false);
 
 		const unsubscribers = [
+			unsubscribeSidebarWidth,
 			mobile.subscribe((value) => {
 				if ($showSidebar && value) {
 					showSidebar.set(false);
@@ -1182,11 +1184,16 @@
 			return Promise.all(Object.values(folderRegistry).map((folder) => folder?.setFolderItems?.()));
 		});
 
-		await tick();
-		await initSidebarData();
-		initPinnedMenuSortable();
+		void (async () => {
+			await tick();
+			if (destroyed) return;
+			await initSidebarData();
+			if (destroyed) return;
+			initPinnedMenuSortable();
+		})();
 
 		return () => {
+			destroyed = true;
 			unsubscribers.forEach((unsubscriber) => unsubscriber());
 
 			window.removeEventListener('keydown', onKeyDown);
