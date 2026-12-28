@@ -1348,6 +1348,8 @@ STAAN_MARKET = os.getenv('STAAN_MARKET', 'en-us')
 
 STAAN_MAX_SNIPPETS = int(os.getenv('STAAN_MAX_SNIPPETS', '0'))
 
+CONTEXTDEV_API_KEY = os.getenv('CONTEXTDEV_API_KEY', '') or os.getenv('CONTEXT_DEV_API_KEY', '')
+
 PLAYWRIGHT_WS_URL = os.getenv('PLAYWRIGHT_WS_URL', '')
 
 PLAYWRIGHT_TIMEOUT = int(os.getenv('PLAYWRIGHT_TIMEOUT', '10000'))
@@ -3331,6 +3333,7 @@ DEFAULT_CONFIG = {
     'web.search.staan_api_key': STAAN_API_KEY,
     'web.search.staan_market': STAAN_MARKET,
     'web.search.staan_max_snippets': STAAN_MAX_SNIPPETS,
+    'web.search.contextdev_api_key': CONTEXTDEV_API_KEY,
     'web.loader.playwright_ws_url': PLAYWRIGHT_WS_URL,
     'web.loader.playwright_timeout': PLAYWRIGHT_TIMEOUT,
     'web.loader.firecrawl_api_key': FIRECRAWL_API_KEY,

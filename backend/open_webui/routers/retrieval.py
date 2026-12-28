@@ -123,6 +123,7 @@ from open_webui.retrieval.web.serphouse import search_serphouse
 from open_webui.retrieval.web.serply import search_serply
 from open_webui.retrieval.web.serpstack import search_serpstack
 from open_webui.retrieval.web.sougou import search_sougou
+from open_webui.retrieval.web.contextdev import search_contextdev
 from open_webui.retrieval.web.staan import search_staan
 from open_webui.retrieval.web.tavily import search_tavily
 from open_webui.retrieval.web.utils import get_web_loader
@@ -400,6 +401,7 @@ RETRIEVAL_CONFIG_KEYS = {
     'SERPSTACK_HTTPS': 'web.search.serpstack_https',
     'SOUGOU_API_SID': 'web.search.sougou_api_sid',
     'SOUGOU_API_SK': 'web.search.sougou_api_sk',
+    'CONTEXTDEV_API_KEY': 'web.search.contextdev_api_key',
     'STAAN_API_KEY': 'web.search.staan_api_key',
     'STAAN_MARKET': 'web.search.staan_market',
     'STAAN_MAX_SNIPPETS': 'web.search.staan_max_snippets',
@@ -776,6 +778,7 @@ async def get_rag_config(request: Request, user=Depends(get_admin_user)):
             'STAAN_API_KEY': config['web.search.staan_api_key'],
             'STAAN_MARKET': config['web.search.staan_market'],
             'STAAN_MAX_SNIPPETS': config['web.search.staan_max_snippets'],
+            'CONTEXTDEV_API_KEY': config['web.search.contextdev_api_key'],
             'SEARCHAPI_API_KEY': config['web.search.searchapi_api_key'],
             'SEARCHAPI_ENGINE': config['web.search.searchapi_engine'],
             'SERPAPI_API_KEY': config['web.search.serpapi_api_key'],
@@ -860,6 +863,7 @@ class WebConfig(BaseModel):
     STAAN_API_KEY: str | None = None
     STAAN_MARKET: str | None = None
     STAAN_MAX_SNIPPETS: int | None = None
+    CONTEXTDEV_API_KEY: str | None = None
     SEARCHAPI_API_KEY: str | None = None
     SEARCHAPI_ENGINE: str | None = None
     SERPAPI_API_KEY: str | None = None
@@ -1230,6 +1234,7 @@ async def update_rag_config(request: Request, form_data: ConfigForm, user=Depend
             'STAAN_API_KEY': config['web.search.staan_api_key'],
             'STAAN_MARKET': config['web.search.staan_market'],
             'STAAN_MAX_SNIPPETS': config['web.search.staan_max_snippets'],
+            'CONTEXTDEV_API_KEY': config['web.search.contextdev_api_key'],
             'SEARCHAPI_API_KEY': config['web.search.searchapi_api_key'],
             'SEARCHAPI_ENGINE': config['web.search.searchapi_engine'],
             'SERPAPI_API_KEY': config['web.search.serpapi_api_key'],
@@ -2499,6 +2504,14 @@ async def search_web(
             )
         else:
             raise Exception('No TAVILY_API_KEY found in environment variables')
+    elif engine == 'contextdev':
+        return await asyncio.to_thread(
+            search_contextdev,
+            config['web.search.contextdev_api_key'],
+            query,
+            config['web.search.result_count'],
+            config['web.search.domain.filter_list'],
+        )
     elif engine == 'staan':
         if config['web.search.staan_api_key']:
             return await asyncio.to_thread(

@@ -39,6 +39,7 @@
 		'serpapi',
 		'duckduckgo',
 		'tavily',
+		'contextdev',
 		'staan',
 		'jina',
 		'bing',
@@ -100,6 +101,7 @@
 		STAAN_API_KEY: $i18n.t('Staan API Key'),
 		STAAN_MARKET: $i18n.t('Market'),
 		STAAN_MAX_SNIPPETS: $i18n.t('Max Snippets'),
+		CONTEXTDEV_API_KEY: $i18n.t('Context.dev API Key'),
 		SEARCHAPI_API_KEY: $i18n.t('settings.admin.web.searchapiApiKey.label'),
 		SEARCHAPI_ENGINE: $i18n.t('settings.admin.web.searchapiEngine.label'),
 		SERPAPI_API_KEY: $i18n.t('settings.admin.web.serpapiApiKey.label'),
@@ -170,6 +172,7 @@
 		'SERPLY_API_KEY',
 		'TAVILY_API_KEY',
 		'STAAN_API_KEY',
+		'CONTEXTDEV_API_KEY',
 		'SEARCHAPI_API_KEY',
 		'SERPAPI_API_KEY',
 		'JINA_API_KEY',
@@ -781,6 +784,20 @@
 									<option value="basic">{$i18n.t('Basic')}</option>
 									<option value="advanced">{$i18n.t('Advanced')}</option>
 								</SettingsSelect>
+							</div>
+						</div>
+					{:else if webConfig.WEB_SEARCH_ENGINE === 'contextdev'}
+						<div class="mb-2.5 flex w-full flex-col">
+							<div>
+								<div class=" self-center text-xs text-base-800 dark:text-base-200 mb-1">
+									{$i18n.t('Context.dev API Key')}
+								</div>
+
+								<SensitiveInput
+									variant="settings"
+									placeholder={$i18n.t('Enter Context.dev API Key (optional)')}
+									bind:value={webConfig.CONTEXTDEV_API_KEY}
+								/>
 							</div>
 						</div>
 					{:else if webConfig.WEB_SEARCH_ENGINE === 'staan'}
