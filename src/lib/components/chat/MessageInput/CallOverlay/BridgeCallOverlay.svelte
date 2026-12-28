@@ -230,7 +230,7 @@
 		justify-content: center;
 		padding-bottom: 8px;
 	}
-	/* The orb grows with the space it is in. */
+	/* The orb takes half of the space it is in, up to a limit. */
 	.picture {
 		flex: 1 1 136px;
 		min-height: 80px;
@@ -244,7 +244,7 @@
 		flex-basis: 288px;
 	}
 	.orb-button {
-		--voice-orb-size: calc(min(100cqmin, 384px) - 24px);
+		--voice-orb-size: min(50cqmin, 192px);
 		flex-shrink: 0;
 		padding: 12px;
 		border-radius: 50%;

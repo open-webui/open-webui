@@ -114,6 +114,21 @@ async def get_system_model_generation_config(default_model_id: str, models, task
     )
 
 
+async def resolve_system_model(model_id: str, models, task: str) -> tuple[str | None, dict]:
+    """The model that runs `task` for a chat with `model_id`; None when an agent chat has no system model."""
+    is_agent = model_id.startswith('agent:')
+    if model_id not in models and not is_agent:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=ERROR_MESSAGES.MODEL_NOT_FOUND(),
+        )
+
+    system_model_id, params = await get_system_model_generation_config(model_id, models, task)
+    if is_agent and system_model_id == model_id:
+        return None, params
+    return system_model_id, params
+
+
 # System Model Endpoints
 
 
@@ -174,15 +189,10 @@ async def generate_title(request: Request, form_data: dict, user=Depends(get_ver
             status_code=status.HTTP_400_BAD_REQUEST,
             detail='No model specified for title generation. Please ensure a model is selected for this chat.',
         )
-    if model_id not in models and not model_id.startswith('agent:'):
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=ERROR_MESSAGES.MODEL_NOT_FOUND(),
-        )
 
-    system_model_id, system_model_params = await get_system_model_generation_config(model_id, models, 'title')
-    if system_model_id not in models or system_model_id.startswith('agent:'):
-        return JSONResponse(content={'detail': 'No system model configured for agent chat titles'})
+    system_model_id, system_model_params = await resolve_system_model(model_id, models, 'title')
+    if system_model_id is None:
+        return JSONResponse(content={'detail': 'No system model configured for agent chats'})
 
     log.debug('generating chat title using model %s for user %s ', system_model_id, user.email)
 
@@ -238,13 +248,9 @@ async def generate_follow_ups(request: Request, form_data: dict, user=Depends(ge
     models = await add_tether_model(request, user, form_data.get('model'))
 
     model_id = form_data['model']
-    if model_id not in models:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=ERROR_MESSAGES.MODEL_NOT_FOUND(),
-        )
-
-    system_model_id, system_model_params = await get_system_model_generation_config(model_id, models, 'follow_up')
+    system_model_id, system_model_params = await resolve_system_model(model_id, models, 'follow_up')
+    if system_model_id is None:
+        return JSONResponse(content={'detail': 'No system model configured for agent chats'})
 
     log.debug('generating chat title using model %s for user %s ', system_model_id, user.email)
 
@@ -299,13 +305,9 @@ async def generate_chat_tags(request: Request, form_data: dict, user=Depends(get
     models = await add_tether_model(request, user, form_data.get('model'))
 
     model_id = form_data['model']
-    if model_id not in models:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=ERROR_MESSAGES.MODEL_NOT_FOUND(),
-        )
-
-    system_model_id, system_model_params = await get_system_model_generation_config(model_id, models, 'tags')
+    system_model_id, system_model_params = await resolve_system_model(model_id, models, 'tags')
+    if system_model_id is None:
+        return JSONResponse(content={'detail': 'No system model configured for agent chats'})
 
     log.debug('generating chat tags using model %s for user %s ', system_model_id, user.email)
 
@@ -493,15 +495,9 @@ async def generate_autocompletion(request: Request, form_data: dict, user=Depend
     models = await add_tether_model(request, user, form_data.get('model'))
 
     model_id = form_data['model']
-    if model_id not in models and not model_id.startswith('agent:'):
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=ERROR_MESSAGES.MODEL_NOT_FOUND(),
-        )
-
-    system_model_id, system_model_params = await get_system_model_generation_config(model_id, models, 'autocomplete')
-    if system_model_id not in models or system_model_id.startswith('agent:'):
-        return JSONResponse(content={'detail': 'No system model configured for agent autocompletion'})
+    system_model_id, system_model_params = await resolve_system_model(model_id, models, 'autocomplete')
+    if system_model_id is None:
+        return JSONResponse(content={'detail': 'No system model configured for agent chats'})
 
     log.debug('generating autocompletion using model %s for user %s', system_model_id, user.email)
 
