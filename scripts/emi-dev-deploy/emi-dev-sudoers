@@ -1,0 +1,2 @@
+# Install:  visudo -f /etc/sudoers.d/emi-ai-dev   (paste the line), chmod 440
+emi-ai-dev ALL=(root) NOPASSWD: /usr/local/bin/emi-dev-redeploy.sh
