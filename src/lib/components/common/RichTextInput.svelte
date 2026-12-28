@@ -1,10 +1,5 @@
-<script lang="ts">
+<script context="module" lang="ts">
 	import { marked } from 'marked';
-	import DOMPurify from 'dompurify';
-	import { toast } from 'svelte-sonner';
-	import { copyToClipboard, initMermaid, renderMermaidDiagram } from '$lib/utils';
-	import { equalEditorJSON } from '$lib/utils/editorJson';
-	import { mobile, voiceCall, skills, machineSkills } from '$lib/stores';
 	import { emptyTaskExtension } from '$lib/utils/marked/empty-task-extension';
 	import { taskListRenderer } from '$lib/utils/marked/task-list-renderer';
 
@@ -14,6 +9,14 @@
 		gfm: true,
 		renderer: taskListRenderer
 	});
+</script>
+
+<script lang="ts">
+	import DOMPurify from 'dompurify';
+	import { toast } from 'svelte-sonner';
+	import { copyToClipboard, initMermaid, renderMermaidDiagram } from '$lib/utils';
+	import { equalEditorJSON } from '$lib/utils/editorJson';
+	import { mobile, voiceCall, skills, machineSkills } from '$lib/stores';
 
 	import TurndownService from 'turndown';
 	import { gfm } from '@joplin/turndown-plugin-gfm';
