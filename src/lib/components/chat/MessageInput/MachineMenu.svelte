@@ -25,7 +25,6 @@
 	import Server from '$lib/components/icons/Server.svelte';
 	import ChevronRight from '$lib/components/icons/ChevronRight.svelte';
 	import ChevronLeft from '$lib/components/icons/ChevronLeft.svelte';
-	import { fly } from 'svelte/transition';
 	import MachineItemMenu from './MachineItemMenu.svelte';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import Check from '$lib/components/icons/Check.svelte';
@@ -206,11 +205,11 @@
 	)
 		info = null;
 
-	$: triggerClass = `flex items-center gap-1.5 translate-y-[1px] text-[0.8125rem] transition rounded-lg ${
+	$: triggerClass = `flex h-7 min-w-7 items-center gap-1.5 rounded-lg px-1.75 text-[0.8125rem] transition-colors ${
 		disabled
-			? 'p-1 cursor-not-allowed opacity-40 text-base-400 dark:text-base-600'
-			: `text-base-600 hover:text-base-700 dark:text-base-300 dark:hover:text-base-200 cursor-pointer ${
-					$selectedMachineId && selectedLabel ? ' p-1 ' : ' p-1 opacity-50'
+			? 'cursor-not-allowed opacity-40 text-base-400 dark:text-base-600'
+			: `cursor-pointer text-base-600 hover:bg-base-50/40 hover:text-base-700 dark:text-base-300 dark:hover:bg-base-800/40 dark:hover:text-base-200 ${
+					$selectedMachineId ? '' : 'opacity-50'
 				}`
 	}`;
 </script>
@@ -356,26 +355,24 @@
 
 {#if inMenu}
 	{#if tab === ''}
-		<div in:fly={{ x: -20, duration: 150 }}>
-			<button
-				type="button"
-				role="menuitem"
-				{disabled}
-				class="flex w-full min-w-0 gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer rounded-xl text-start hover:bg-base-50/40 dark:hover:bg-base-800/40 disabled:cursor-not-allowed disabled:opacity-40"
-				on:click={() => {
-					tab = 'terminal';
-				}}
-			>
-				{#if selectedDevice}<Server className="size-3.5 shrink-0" strokeWidth="2" />{:else}<Cloud
-						className="size-3.5 shrink-0"
-						strokeWidth="2"
-					/>{/if}
-				<span class="flex-1 truncate">{selectedLabel}</span>
-				<div class="text-base-500"><ChevronRight /></div>
-			</button>
-		</div>
+		<button
+			type="button"
+			role="menuitem"
+			{disabled}
+			class="flex w-full min-w-0 gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer rounded-xl text-start hover:bg-base-50/40 dark:hover:bg-base-800/40 disabled:cursor-not-allowed disabled:opacity-40"
+			on:click={() => {
+				tab = 'terminal';
+			}}
+		>
+			{#if selectedDevice}<Server className="size-3.5 shrink-0" strokeWidth="2" />{:else}<Cloud
+					className="size-3.5 shrink-0"
+					strokeWidth="2"
+				/>{/if}
+			<span class="flex-1 truncate">{selectedLabel}</span>
+			<div class="text-base-500"><ChevronRight /></div>
+		</button>
 	{:else if tab === 'terminal'}
-		<div class="flex min-h-0 flex-col overflow-hidden" in:fly={{ x: 20, duration: 150 }}>
+		<div class="flex min-h-0 flex-col overflow-hidden">
 			<button
 				role="menuitem"
 				class="flex w-full shrink-0 justify-between gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer rounded-xl hover:bg-base-50/40 dark:hover:bg-base-800/40"
@@ -394,7 +391,7 @@
 		</div>
 	{/if}
 {:else}
-	<div class="flex items-center translate-x-0.5">
+	<div class="flex items-center">
 		{#if disabled}
 			<Tooltip content={selectedLabel} placement="top">
 				<button

@@ -80,9 +80,7 @@
 		'files',
 		'library',
 		'knowledge',
-		'chats',
-		'terminal',
-		'directory'
+		'chats'
 	].includes(tab);
 	$: searchLabel = {
 		tools: $i18n.t('Tools'),
@@ -92,8 +90,7 @@
 		files: $i18n.t('Files'),
 		library: $i18n.t('Library'),
 		knowledge: $i18n.t('Knowledge'),
-		chats: $i18n.t('Chats'),
-		directory: $i18n.t('Working Directory')
+		chats: $i18n.t('Chats')
 	}[tab];
 
 	$: showImageCapture = visionCapableModels.length > 0 && $visibleControls['chat.capture'];
@@ -959,7 +956,6 @@
 					{/if}
 				</div>
 			{/if}
-			<slot name="terminal" />
 			<slot name="integrations" />
 		</DropdownMenu>
 	</div>

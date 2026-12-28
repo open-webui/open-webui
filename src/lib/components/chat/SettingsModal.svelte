@@ -862,7 +862,7 @@
 		class="relative shrink-0 min-w-0 md:min-h-0 flex flex-col border-b md:border-b-0 md:border-e border-base-50 dark:border-base-850/30 md:bg-base-50 md:dark:bg-base-950 md:w-[var(--sidebar-width)]"
 		style="--sidebar-width: {$sidebarWidth}px"
 	>
-		<div class="flex items-center gap-1 m-1 md:mt-2 md:mb-1 shrink-0">
+		<div class="flex items-center gap-1 m-1 md:mt-0.75 md:h-8.5 md:mb-0.5 shrink-0">
 			<button
 				class="flex flex-1 items-center gap-1.5 h-7 px-2 rounded-lg text-xs text-base-600 dark:text-base-400 hover:text-base-900 dark:hover:text-base-100 transition-colors duration-75"
 				type="button"

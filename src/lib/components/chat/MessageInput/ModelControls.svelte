@@ -140,7 +140,7 @@
 			<button
 				type="button"
 				aria-label={$i18n.t('Model controls')}
-				class="me-2 high-contrast:max-md:me-0 high-contrast:max-md:size-7.5 flex shrink-0 items-center justify-center text-base-500 transition-colors hover:text-base-700 dark:text-base-400 dark:hover:text-base-200"
+				class="flex size-7 shrink-0 items-center justify-center rounded-lg text-base-500 transition-colors hover:bg-base-50/40 hover:text-base-700 dark:text-base-400 dark:hover:bg-base-800/40 dark:hover:text-base-200"
 			>
 				<Knobs className="size-4" />
 			</button>

@@ -296,7 +296,7 @@
 		</div>
 	{/if}
 {:else}
-	<div data-working-directory-control class="flex items-center translate-x-0.5">
+	<div data-working-directory-control class="flex items-center">
 		<Dropdown
 			role="dialog"
 			ariaLabel={$i18n.t('Working Directory')}
@@ -314,12 +314,12 @@
 					aria-label={directory
 						? `${$i18n.t('Choose working directory')}: ${folderName(directory)}`
 						: $i18n.t('Choose working directory')}
-					class="flex min-w-0 items-center text-[0.8125rem] transition gap-1.5 translate-y-[1px] rounded-lg p-1 {disabled ||
+					class="flex h-7 min-w-7 items-center justify-center gap-1.5 rounded-lg px-1.5 text-[0.8125rem] transition-colors enabled:hover:bg-base-50/40 dark:enabled:hover:bg-base-800/40 {disabled ||
 					saving
 						? 'cursor-not-allowed opacity-40 text-base-400 dark:text-base-600'
 						: directory
 							? 'cursor-pointer text-base-600 hover:text-base-700 dark:text-base-300 dark:hover:text-base-200'
-							: 'cursor-pointer text-base-300 hover:text-base-500 dark:text-base-600 dark:hover:text-base-400'}"
+							: 'cursor-pointer text-base-400 hover:text-base-600 dark:text-base-500 dark:hover:text-base-300'}"
 				>
 					<Folder className="size-3.5 shrink-0" strokeWidth="2" />
 					{#if directory}

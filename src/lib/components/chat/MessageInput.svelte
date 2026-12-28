@@ -96,6 +96,7 @@
 	import InputMenu from './MessageInput/InputMenu.svelte';
 	import VoiceRecording from './MessageInput/VoiceRecording.svelte';
 	import ModelSelector from './ModelSelector.svelte';
+	import ContextUsageIndicator from './MessageInput/ContextUsageIndicator.svelte';
 	import ModelControls from './MessageInput/ModelControls.svelte';
 
 	import ConnectorsModal from './ConnectorsModal.svelte';
@@ -180,6 +181,7 @@
 	export let statusHandler: Function = () => {};
 	export let forkHandler: Function | null = null;
 	export let chatId = '';
+	export let folderSelector: import('svelte').Snippet | undefined = undefined;
 	export let inputId = 'chat-input';
 	export let messagesContainerId = 'messages-container';
 	export let onTemporaryChange: ((value: boolean) => void) | null = null;
@@ -291,7 +293,6 @@
 	export let oauthRedirectHandler: Function = () => {};
 
 	let showMachineMenu = false;
-	let machineControlsInMenu = false;
 
 	function fitControlLabels(controls: HTMLElement) {
 		let frame: number;
@@ -299,16 +300,10 @@
 			cancelAnimationFrame(frame);
 			frame = requestAnimationFrame(() => {
 				const labels = controls.querySelectorAll<HTMLElement>('[data-input-label]');
-				const directoryControl = controls.querySelector<HTMLElement>(
-					'[data-working-directory-control]'
-				);
-				// Measure all labels together so separate controls cannot compete for the same space.
+				// Measure each group independently. Keep the buttons accessible even without labels.
 				for (const label of labels) label.style.display = '';
-				if (directoryControl) directoryControl.style.display = '';
-				machineControlsInMenu = controls.scrollWidth > controls.clientWidth;
-				if (machineControlsInMenu) {
+				if (controls.scrollWidth > controls.clientWidth) {
 					for (const label of labels) label.style.display = 'none';
-					if (directoryControl) directoryControl.style.display = 'none';
 				}
 			});
 		};
@@ -903,19 +898,15 @@
 		modelCapabilitiesById
 	);
 
-	// With no machine yet, the menu still shows when the user may create one: it holds New machine.
 	let canCreateMachine = false;
-	$: if ($config?.features?.enable_tool_servers && $machines && !$machines.some((t) => t.id))
+	$: hasMachines = ($machines ?? []).some((machine) => machine.id);
+	$: if ($config?.features?.enable_tool_servers && $machines && !hasMachines)
 		templatesApi('/connections')
 			.then((rows) => (canCreateMachine = rows.length > 0))
 			.catch(() => (canCreateMachine = false));
 	$: showMachineSelector =
 		$config?.features?.enable_tool_servers &&
-		(($machines ?? []).some((t) => t.id) || canCreateMachine || !!$selectedMachineId);
-	// Otherwise admins still find Machine in the + menu, which explains how to set one up.
-	$: showMachineMenuItem = showMachineSelector
-		? machineControlsInMenu
-		: $config?.features?.enable_tool_servers && $_user?.role === 'admin';
+		(hasMachines || (!folderSelector && (canCreateMachine || !!$selectedMachineId)));
 
 	let canCreateSkill: boolean = false;
 	$: canCreateSkill = selectedModelIds.every(
@@ -2162,8 +2153,7 @@
 						}}
 					/>
 
-					<!-- pb-2 matches the form's gap-1.5 + mb-0.5 below the composer card. -->
-					<div class={recording || audioRecording ? 'pb-2' : 'hidden'}>
+					<div class:hidden={!recording && !audioRecording}>
 						<div class={recording ? '' : 'hidden'}>
 							<VoiceRecording
 								confirmButtonId={inputId === 'chat-input'
@@ -2211,6 +2201,7 @@
 						{/if}
 					</div>
 					<form
+						data-composer-id={inputId}
 						class="w-full flex flex-col gap-1.5 {recording || audioRecording ? 'hidden' : ''}"
 						on:submit|preventDefault={() => {
 							dispatch('submit', prompt);
@@ -2304,7 +2295,6 @@
 
 						<div
 							id={inputId === 'chat-input' ? 'message-input-container' : `${inputId}-wrapper`}
-							data-composer-id={inputId}
 							inert={disabled && !isActive}
 							class="flex-1 flex flex-col relative w-full shadow-[0_6px_24px_-4px_rgba(0,0,0,0.1)] rounded-3xl border {$temporary
 								? 'border-dashed border-base-300/70 dark:border-base-700/70'
@@ -2766,28 +2756,10 @@
 											<PlusAlt className="size-5" />
 										</button>
 
-										<svelte:fragment slot="terminal">
-											{#if showMachineMenuItem}
-												{#if inputMenuTab === ''}
-													<div class="h-px mx-1 my-1 bg-base-100 dark:bg-base-800"></div>
-												{/if}
-												<MachineMenu
-													{selectedMachineId}
-													modelId={selectedModels[0] ?? null}
-													inMenu
-													bind:tab={inputMenuTab}
-													{chatId}
-													bind:machineContext
-													locked={isActive || !machineSelectionEnabled}
-												/>
-											{/if}
-										</svelte:fragment>
-
 										<!-- Retired menu label: keep its translation. {$i18n.t('Integrations')} -->
 										<svelte:fragment slot="integrations">
 											{#if showWebSearchButton || showImageGenerationButton || showVideoGenerationButton || showCodeInterpreterButton || showToolsButton || showSkillsButton || (toggleFilters && toggleFilters.length > 0)}
 												<IntegrationsMenu
-													divider={!showMachineMenuItem}
 													{selectedMachineId}
 													{machineSkills}
 													bind:show={showInputMenu}
@@ -2825,11 +2797,6 @@
 											{/if}
 										</svelte:fragment>
 									</InputMenu>
-
-									<div
-										aria-hidden="true"
-										class="flex self-center w-[0.0625rem] h-4 mx-1 bg-base-200/50 dark:bg-base-800/50 shrink-0"
-									></div>
 
 									{#if hasChatVariables}
 										<Tooltip content={$i18n.t('Chat Variables')} placement="top">
@@ -3080,20 +3047,6 @@
 											</Tooltip>
 										{/if}
 
-										<!-- Keep this instance mounted to measure the full labels even while the controls are in the menu. -->
-										{#if showMachineSelector}
-											<div data-machine-controls class="flex items-center gap-1.5 shrink-0">
-												<MachineMenu
-													{selectedMachineId}
-													modelId={selectedModels[0] ?? null}
-													bind:show={showMachineMenu}
-													{chatId}
-													bind:machineContext
-													locked={isActive || !machineSelectionEnabled}
-												/>
-											</div>
-										{/if}
-
 										{#each pendingOAuthTools as pendingTool (pendingTool.id)}
 											<Tooltip content={$i18n.t('Click to connect')} placement="top">
 												<button
@@ -3113,27 +3066,6 @@
 								</div>
 
 								<div class="self-end flex space-x-1 me-1 min-w-0 gap-[0.03125rem]">
-									{#if $models !== null}
-										<div class="flex min-w-0 max-w-[10rem] items-center sm:max-w-[13rem]">
-											<ModelSelector
-												bind:this={modelSelector}
-												multipleEnabled={multipleModels}
-												bind:selectedModels
-												{onModelSelect}
-												showSetDefault={!history?.currentId}
-												placement="auto"
-												align="end"
-												triggerClassName="items-center gap-1.5 rounded-lg ps-2 pe-1.5 py-1 text-[0.8125rem] font-normal text-base-600 transition-colors duration-100 hover:bg-base-50/40 hover:text-base-700 dark:text-base-300 dark:hover:bg-base-800/40 dark:hover:text-base-200"
-											/>
-										</div>
-									{/if}
-									<ModelControls
-										selectedModels={selectedModelIds}
-										bind:chatFiles
-										bind:params
-										{onParamChange}
-									/>
-
 									{#if isActive && (history.messages[history.currentId]?.user_id ?? $_user?.id) === $_user?.id && prompt === '' && files.length === 0}
 										<div class=" flex items-center">
 											<Tooltip content={$i18n.t('Stop')}>
@@ -3287,14 +3219,62 @@
 							</div>
 						</div>
 
+						<div
+							class="flex items-center gap-2 px-1.5 {disabled && !isActive ? 'opacity-60' : ''}"
+							inert={disabled && !isActive}
+							dir="ltr"
+						>
+							{#if showMachineSelector}
+								<div data-machine-controls use:fitControlLabels class="flex min-w-16 flex-1">
+									<div class="flex shrink-0 items-center gap-1">
+										<MachineMenu
+											{selectedMachineId}
+											modelId={selectedModels[0] ?? null}
+											bind:show={showMachineMenu}
+											{chatId}
+											bind:machineContext
+											locked={isActive || !machineSelectionEnabled}
+										/>
+									</div>
+								</div>
+							{:else if history?.currentId && $statusContextUsage}
+								<ContextUsageIndicator usage={$statusContextUsage} showLabel />
+							{:else}
+								{@render folderSelector?.()}
+							{/if}
+							<div class="ms-auto flex min-w-0 items-center">
+								{#if $models !== null}
+									{#if showMachineSelector && history?.currentId && $statusContextUsage}
+										<ContextUsageIndicator usage={$statusContextUsage} />
+									{/if}
+									<div class="flex min-w-0 max-w-[10rem] items-center sm:max-w-[13rem]">
+										<ModelSelector
+											bind:this={modelSelector}
+											multipleEnabled={multipleModels}
+											bind:selectedModels
+											{onModelSelect}
+											showSetDefault={!history?.currentId}
+											placement="auto"
+											align="end"
+											triggerClassName="items-center gap-1.5 rounded-lg ps-2 pe-1.5 py-1 text-[0.8125rem] font-normal text-base-600 transition-colors duration-100 hover:bg-base-50/40 hover:text-base-700 dark:text-base-300 dark:hover:bg-base-800/40 dark:hover:text-base-200"
+										/>
+									</div>
+								{/if}
+								<ModelControls
+									selectedModels={selectedModelIds}
+									bind:chatFiles
+									bind:params
+									{onParamChange}
+								/>
+							</div>
+						</div>
+
 						{#if $config?.license_metadata?.input_footer}
 							<div class=" text-xs text-base-500 text-center line-clamp-1 marked">
 								{@html DOMPurify.sanitize(
 									marked($config?.license_metadata?.input_footer, { async: false })
 								)}
 							</div>
-						{:else}
-							<div class="mb-0.5" />
 						{/if}
 					</form>
 				</div>

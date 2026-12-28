@@ -10,6 +10,7 @@
 	export let chatId = '';
 	export let onCompact: (() => void) | undefined = undefined;
 	export let showContextDetails = true;
+	export let contextOnly = false;
 
 	let copied = false;
 
@@ -32,11 +33,22 @@
 	};
 
 	$: hasThreshold = Number(contextUsage?.threshold) > 0;
-	$: percent = hasThreshold ? Math.max(0, Math.round(contextUsage?.percent ?? 0)) : 0;
-	$: tokens = formatTokenCount(contextUsage?.estimated_tokens || contextUsage?.tokens || 0);
+	// The composer ring measures the full window. Chat status tracks the next compaction.
+	$: capacity = contextOnly
+		? (contextUsage?.context_window ?? contextUsage?.threshold)
+		: contextUsage?.threshold;
+	$: tokenCount = contextUsage?.estimated_tokens ?? contextUsage?.tokens ?? 0;
+	$: percent =
+		capacity > 0
+			? Math.max(
+					0,
+					Math.round(contextOnly ? (tokenCount / capacity) * 100 : (contextUsage?.percent ?? 0))
+				)
+			: null;
+	$: tokens = formatTokenCount(tokenCount);
 	$: contextValue = contextUsage
-		? hasThreshold
-			? `${tokens}/${formatTokenCount(contextUsage.threshold)}`
+		? percent !== null
+			? `${tokens}/${formatTokenCount(capacity)}`
 			: `${tokens} ${$i18n.t('tokens')}`
 		: $i18n.t('unknown');
 	$: segments = contextUsage?.breakdown
@@ -64,8 +76,8 @@
 			].filter((segment) => segment.tokens > 0)
 		: [];
 	$: segmentTotal = segments.reduce((sum, segment) => sum + segment.tokens, 0);
-	// Without a threshold the parts fill the track; with one, the bar is as long as the percent used.
-	$: fillWidth = hasThreshold ? Math.min(percent, 100) : 100;
+	// Without a known capacity, show the relative sizes of the parts.
+	$: fillWidth = percent === null ? 100 : Math.min(percent, 100);
 </script>
 
 <div class="space-y-0.5 text-xs">
@@ -73,7 +85,7 @@
 		<div class="flex min-h-4 items-baseline gap-1.5">
 			<span class="min-w-0 flex-1 truncate">
 				{$i18n.t('Context')}
-				{#if hasThreshold}
+				{#if percent !== null}
 					<span class="text-base-500">{$i18n.t('{{percent}}% used', { percent })}</span>
 				{/if}
 			</span>
@@ -99,18 +111,18 @@
 						<div class="flex min-h-5 items-center gap-2">
 							<span class="size-2 shrink-0 rounded-[2px] {segment.color}"></span>
 							<span class="min-w-0 flex-1 truncate">{segment.label}</span>
-							<span class="font-mono text-[0.625rem] text-base-400 dark:text-base-600">
+							<span class="font-mono text-[0.625rem] text-base-500 dark:text-base-400">
 								{formatTokenCount(segment.tokens)}
 							</span>
 						</div>
 					{/each}
 				</div>
 			{/if}
-		{:else if hasThreshold}
+		{:else if percent !== null}
 			<div class="mt-1.5 h-0.5 overflow-hidden rounded-full bg-base-100 dark:bg-base-0/8">
 				<div
 					class="h-full rounded-full bg-base-300 dark:bg-base-0/20"
-					style={`width: ${Math.min(percent, 100)}%`}
+					style={`width: ${fillWidth}%`}
 				></div>
 			</div>
 		{/if}
@@ -123,7 +135,7 @@
 					{$i18n.t('Compact at {{threshold}}', {
 						threshold: formatTokenCount(contextUsage.threshold)
 					})}
-					{#if contextUsage.context_window}
+					{#if !contextOnly && contextUsage.context_window}
 						<span class="text-base-400 dark:text-base-600">
 							/ {formatTokenCount(contextUsage.context_window)}
 						</span>
@@ -142,36 +154,38 @@
 		</div>
 	{/if}
 
-	{#if queuedCount}
-		<div class="flex min-h-5 items-center gap-3 text-base-600 dark:text-base-400">
-			<span class="min-w-0 flex-1 truncate">{$i18n.t('Queued messages')}</span>
-			<span class="font-mono text-[0.625rem] text-base-400 dark:text-base-600">
-				{queuedCount}
-			</span>
-		</div>
-	{/if}
-
-	<div class="flex min-h-5 items-center gap-3 text-base-600 dark:text-base-400">
-		<span class="flex-1 whitespace-nowrap">{$i18n.t('Chat ID')}</span>
-		{#if chatId}
-			<button
-				type="button"
-				class="min-w-0 max-w-[18rem] truncate font-mono text-[0.625rem] text-base-500 underline-offset-2 transition-colors duration-75 hover:text-base-700 hover:underline dark:hover:text-base-200"
-				on:click={copyChatId}
-			>
-				{copied ? $i18n.t('Copied') : chatId}
-			</button>
-		{:else}
-			<span class="font-mono text-[0.625rem] text-base-400 dark:text-base-600"> none </span>
+	{#if !contextOnly}
+		{#if queuedCount}
+			<div class="flex min-h-5 items-center gap-3 text-base-600 dark:text-base-400">
+				<span class="min-w-0 flex-1 truncate">{$i18n.t('Queued messages')}</span>
+				<span class="font-mono text-[0.625rem] text-base-400 dark:text-base-600">
+					{queuedCount}
+				</span>
+			</div>
 		{/if}
-	</div>
 
-	{#if todoCount}
 		<div class="flex min-h-5 items-center gap-3 text-base-600 dark:text-base-400">
-			<span class="min-w-0 flex-1 truncate">{$i18n.t('To-dos')}</span>
-			<span class="font-mono text-[0.625rem] text-base-400 dark:text-base-600">
-				{todoCount}
-			</span>
+			<span class="flex-1 whitespace-nowrap">{$i18n.t('Chat ID')}</span>
+			{#if chatId}
+				<button
+					type="button"
+					class="min-w-0 max-w-[18rem] truncate font-mono text-[0.625rem] text-base-500 underline-offset-2 transition-colors duration-75 hover:text-base-700 hover:underline dark:hover:text-base-200"
+					on:click={copyChatId}
+				>
+					{copied ? $i18n.t('Copied') : chatId}
+				</button>
+			{:else}
+				<span class="font-mono text-[0.625rem] text-base-400 dark:text-base-600"> none </span>
+			{/if}
 		</div>
+
+		{#if todoCount}
+			<div class="flex min-h-5 items-center gap-3 text-base-600 dark:text-base-400">
+				<span class="min-w-0 flex-1 truncate">{$i18n.t('To-dos')}</span>
+				<span class="font-mono text-[0.625rem] text-base-400 dark:text-base-600">
+					{todoCount}
+				</span>
+			</div>
+		{/if}
 	{/if}
 </div>

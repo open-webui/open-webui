@@ -153,6 +153,7 @@
 	"{{name}} stopped": "{{name}} stopped",
 	"{{NAMES}} reacted with {{REACTION}}": "{{NAMES}} reacted with {{REACTION}}",
 	"{{page}} / {{totalPages}} ({{rows}} rows)": "{{page}} / {{totalPages}} ({{rows}} rows)",
+	"{{percent}}% context used": "{{percent}}% context used",
 	"{{percent}}% full": "{{percent}}% full",
 	"{{percent}}% used": "{{percent}}% used",
 	"{{time}} before": "{{time}} before",

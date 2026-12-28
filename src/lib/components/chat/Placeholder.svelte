@@ -54,6 +54,7 @@
 
 	export let history;
 	export let chatId = '';
+	export let folderSelector: import('svelte').Snippet | undefined = undefined;
 	export let onNewFolderChat: () => void = () => {};
 	export let folderTabActions: import('svelte').Snippet | undefined = undefined;
 	/** Opens the folder's files in tabs. */
@@ -173,6 +174,7 @@
 
 {#snippet composer(defaultPlaceholder = '')}
 	<MessageInput
+		{folderSelector}
 		{selectedMachineId}
 		{autofocus}
 		{machineSelectionEnabled}

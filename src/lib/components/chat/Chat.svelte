@@ -28,6 +28,7 @@
 
 	import {
 		chatId as _chatId,
+		canUseFolders,
 		config,
 		type Model,
 		models as _models,
@@ -173,6 +174,7 @@
 	import { getOAuthClientAuthorizationUrl, initiateOAuthRedirect } from '$lib/apis/configs';
 
 	import Banner from '../common/Banner.svelte';
+	import ChatFolderMenu from './MessageInput/ChatFolderMenu.svelte';
 	import MessageInput from '$lib/components/chat/MessageInput.svelte';
 	import Messages from '$lib/components/chat/Messages.svelte';
 	import Navbar from '$lib/components/chat/Navbar.svelte';
@@ -628,6 +630,10 @@
 	};
 
 	let chat: any = null;
+	$: folderSelector =
+		$canUseFolders && !$temporaryChat && !isShared && !$selectedFolder && (!embedded || tabbed)
+			? renderFolderSelector
+			: undefined;
 	$: chatFolderId = (chat ? chat.folder_id : (draftFolderId ?? $selectedFolder?.id)) ?? null;
 	$: if ($machines && chatFolderId)
 		void loadFolderDetails(getAccessToken(), chatFolderId).catch(() => null);
@@ -3463,6 +3469,7 @@
 		if (queuedPrompt) newChatPrompt.set(null);
 		// Older folder links may include the task alongside the prompt.
 		draftTaskId = embedded ? null : searchParams.get('task');
+		if (!embedded) draftFolderId = null;
 		mainChatHref = '/';
 		if (url?.pathname === '/') {
 			mainChatHref += url.search + url.hash;
@@ -5202,6 +5209,7 @@
 				!_chatId &&
 				(tabbed ||
 					$selectedFolder ||
+					draftFolderId ||
 					context?.currentDirectory ||
 					tabs?.hasTerminalTabs() ||
 					isPerChatMachine(machineId))
@@ -6693,6 +6701,17 @@
 	};
 </script>
 
+{#snippet renderFolderSelector()}
+	{#if !$chatId && !history.currentId}
+		<ChatFolderMenu
+			bind:folderId={draftFolderId}
+			{selectedMachineId}
+			machineLocked={machineFixed}
+			disabled={loading || generating}
+		/>
+	{/if}
+{/snippet}
+
 {#snippet renderChatMenu()}
 	<ChatMenu
 		chat={{
@@ -7195,6 +7214,7 @@
 										: 'z-10'}"
 								>
 									<MessageInput
+										{folderSelector}
 										{selectedMachineId}
 										machineSelectionEnabled={!machineFixed}
 										disabled={!canUseMachine}
@@ -7328,6 +7348,7 @@
 									class="pb-[max(0.5rem,calc(env(safe-area-inset-bottom)/2))] z-10"
 								>
 									<MessageInput
+										{folderSelector}
 										{selectedMachineId}
 										machineSelectionEnabled={!machineFixed}
 										disabled={!canUseMachine}
@@ -7418,6 +7439,7 @@
 									: 'items-center'}"
 							>
 								<Placeholder
+									{folderSelector}
 									onNewFolderChat={() => tabs?.openFeatureTab('chat')}
 									onOpenFiles={(target, path, type) => tabs?.openMachinePath(target, path, type)}
 									bind:folderTabActions
