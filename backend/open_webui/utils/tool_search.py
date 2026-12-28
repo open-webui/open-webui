@@ -526,8 +526,6 @@ async def search_tools_with_embeddings(query: str, candidates: dict[str, dict], 
     embedding_function = getattr(request.app.state, 'EMBEDDING_FUNCTION', None) if request else None
     if embedding_function is None or user is None:
         raise ToolSearchError('Embedding search requires a configured embedding model and user context.')
-    config = await Config.get_many('rag.embedding_query_prefix', 'rag.embedding_content_prefix')
-    content_prefix = config['rag.embedding_content_prefix']
     state = request.app.state
     cache_state = getattr(state, 'tool_search_embedding_cache', None)
     if cache_state is None or cache_state['function'] is not embedding_function:
@@ -535,14 +533,25 @@ async def search_tools_with_embeddings(query: str, candidates: dict[str, dict], 
         state.tool_search_embedding_cache = cache_state
     cache = cache_state['vectors']
     query_vector = validate_embedding_vectors(
-        await embedding_function([query], prefix=config['rag.embedding_query_prefix'], user=user), 1
+        await embedding_function([query], prefix=await Config.get('rag.embedding_query_prefix'), user=user), 1
     )
+    # Read once the query is embedded, which waits for a model that is still loading.
+    config = await Config.get_many(
+        'rag.embedding_engine',
+        'rag.embedding_model',
+        'rag.openai.api_base_url',
+        'rag.ollama.base_url',
+        'rag.azure_openai.base_url',
+        'rag.azure_openai.api_version',
+        'rag.embedding_content_prefix',
+    )
+    content_prefix = config['rag.embedding_content_prefix']
     names = sorted(candidates)
     vectors = {}
     missing = {}
     for name in names:
         text = semantic_tool_text(name, candidates[name])
-        key = (user.id, content_prefix, hashlib.sha256(text.encode()).hexdigest())
+        key = (user.id, *config.values(), hashlib.sha256(text.encode()).hexdigest())
         if key in cache:
             vectors[name] = cache[key]
             cache.move_to_end(key)

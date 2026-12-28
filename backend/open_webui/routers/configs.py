@@ -387,10 +387,11 @@ async def set_tool_servers_config(
                     oauth_client_info = resolve_oauth_client_info(connection)
                     oauth_client_info = await recover_oauth_client_metadata(connection, oauth_client_info)
                     oauth_client_info = await apply_connection_oauth_options(connection, oauth_client_info)
-                    request.app.state.oauth_client_manager.add_client(
+                    entry = request.app.state.oauth_client_manager.add_client(
                         f'{server_type}:{server_id}',
                         OAuthClientInformationFull(**oauth_client_info),
                     )
+                    entry['connection'] = connection
                 except Exception as e:
                     log.debug(
                         'Failed to add OAuth client for MCP tool server %s: %s',

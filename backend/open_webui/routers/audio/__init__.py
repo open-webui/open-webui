@@ -323,6 +323,9 @@ def transcode_audio_to_mp3(audio_data: bytes, content_type_header: str, output_p
     return True
 
 
+_whisper_lock = asyncio.Lock()
+
+
 def set_faster_whisper_model(model: str, auto_update: bool = False):
     if USE_SLIM:
         raise HTTPException(503, 'Configure an external speech-to-text engine. Local Whisper is unavailable in slim.')
@@ -432,12 +435,16 @@ async def update_audio_config(request: Request, form_data: AudioConfigUpdateForm
         }
     )
 
-    if form_data.stt.ENGINE == '' and not USE_SLIM:
-        request.app.state.faster_whisper_model = await asyncio.to_thread(
-            set_faster_whisper_model, form_data.stt.WHISPER_MODEL, WHISPER_MODEL_AUTO_UPDATE
-        )
-    else:
-        request.app.state.faster_whisper_model = None
+    async with _whisper_lock:
+        if form_data.stt.ENGINE == '' and not USE_SLIM:
+            # Transcriptions keep using the loaded model until the new one is ready.
+            request.app.state.faster_whisper_model_name = form_data.stt.WHISPER_MODEL
+            request.app.state.faster_whisper_model = await asyncio.to_thread(
+                set_faster_whisper_model, form_data.stt.WHISPER_MODEL, WHISPER_MODEL_AUTO_UPDATE
+            )
+        else:
+            request.app.state.faster_whisper_model = None
+            request.app.state.faster_whisper_model_name = None
 
     config = await get_audio_config(request, user)
     await publish_event(
@@ -962,10 +969,23 @@ async def speech(request: Request, user=Depends(get_verified_user)):
 
 
 async def _transcribe_whisper(request, file_path, languages, file_dir, id):
-    if request.app.state.faster_whisper_model is None:
-        request.app.state.faster_whisper_model = await asyncio.to_thread(
-            set_faster_whisper_model, await Config.get('audio.stt.whisper_model')
-        )
+    model_name = await Config.get('audio.stt.whisper_model')
+    if request.app.state.faster_whisper_model is None or request.app.state.faster_whisper_model_name != model_name:
+        async with _whisper_lock:
+            model_name = await Config.get('audio.stt.whisper_model')
+            if (
+                request.app.state.faster_whisper_model is None
+                or request.app.state.faster_whisper_model_name != model_name
+            ):
+                try:
+                    request.app.state.faster_whisper_model = await asyncio.to_thread(
+                        set_faster_whisper_model, model_name
+                    )
+                except Exception as e:
+                    if request.app.state.faster_whisper_model is None:
+                        raise
+                    log.error('Error loading Whisper model %s, keeping the loaded one: %s', model_name, e)
+                request.app.state.faster_whisper_model_name = model_name
 
     model = request.app.state.faster_whisper_model
 

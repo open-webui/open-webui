@@ -1066,6 +1066,8 @@ class OAuthClientManager(OAuthSessionRefresher):
         ):
             del kwargs['code_challenge_method']
 
+        # Registering a known name again would return its old client.
+        self.remove_client(client_id)
         self.clients[client_id] = {
             'client': self.oauth.register(**kwargs),
             'client_info': oauth_client_info,
@@ -1075,18 +1077,16 @@ class OAuthClientManager(OAuthSessionRefresher):
     async def ensure_client_from_config(self, client_id):
         """
         Lazy-load an OAuth client from the current TOOL_SERVER_CONNECTIONS
-        config if it hasn't been registered on this node yet.
+        config, and follow changes to its connection made on any node.
         """
         if not ENABLE_TOOL_SERVERS:
             raise HTTPException(status_code=403, detail='Tool servers are disabled')
 
-        if client_id in self.clients:
-            return self.clients[client_id]['client']
-
+        entry = self.clients.get(client_id)
         try:
             connections = await Config.get('tool_server.connections', [])
         except Exception:
-            connections = []
+            return entry['client'] if entry else None
 
         for connection in connections or []:
             if connection.get('type', 'openapi') != 'mcp':
@@ -1102,6 +1102,9 @@ class OAuthClientManager(OAuthSessionRefresher):
             if client_id != expected_client_id:
                 continue
 
+            if entry and entry.get('connection') == connection:
+                return entry['client']
+
             oauth_client_info = (connection.get('info') or {}).get('oauth_client_info', '')
             if not oauth_client_info:
                 continue
@@ -1110,7 +1113,9 @@ class OAuthClientManager(OAuthSessionRefresher):
                 oauth_client_info = resolve_oauth_client_info(connection)
                 oauth_client_info = await recover_oauth_client_metadata(connection, oauth_client_info)
                 oauth_client_info = await apply_connection_oauth_options(connection, oauth_client_info)
-                return self.add_client(expected_client_id, OAuthClientInformationFull(**oauth_client_info))['client']
+                entry = self.add_client(expected_client_id, OAuthClientInformationFull(**oauth_client_info))
+                entry['connection'] = connection
+                return entry['client']
             except InvalidToken:
                 log.error(
                     'Failed to lazily add OAuth client %s from config: InvalidToken. '
@@ -1127,6 +1132,7 @@ class OAuthClientManager(OAuthSessionRefresher):
                 )
                 continue
 
+        self.remove_client(client_id)
         return None
 
     def remove_client(self, client_id):
@@ -1222,8 +1228,7 @@ class OAuthClientManager(OAuthSessionRefresher):
         if not ENABLE_TOOL_SERVERS:
             raise HTTPException(status_code=403, detail='Tool servers are disabled')
 
-        if client_id not in self.clients:
-            await self.ensure_client_from_config(client_id)
+        await self.ensure_client_from_config(client_id)
 
         client = self.clients.get(client_id)
         return client['client'] if client else None
@@ -1232,8 +1237,7 @@ class OAuthClientManager(OAuthSessionRefresher):
         if not ENABLE_TOOL_SERVERS:
             raise HTTPException(status_code=403, detail='Tool servers are disabled')
 
-        if client_id not in self.clients:
-            await self.ensure_client_from_config(client_id)
+        await self.ensure_client_from_config(client_id)
 
         client = self.clients.get(client_id)
         return client['client_info'] if client else None

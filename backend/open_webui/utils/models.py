@@ -15,6 +15,7 @@ from open_webui.models.groups import Groups
 from open_webui.models.models import Models
 from open_webui.models.users import UserModel
 from open_webui.routers import ollama, openai
+from open_webui.socket.main import MODELS
 from open_webui.socket.utils import RedisDict
 from open_webui.utils.access_control import has_base_model_access
 from open_webui.utils.chat_variables import get_chat_variables_schema
@@ -504,9 +505,10 @@ async def get_all_models(request, refresh: bool = False, user: UserModel = None)
             model['ollama'] = model['ollama'].copy()
             model['ollama'].pop('expires_at', None)
         models_dict[model['id']] = model
-    if isinstance(request.app.state.MODELS, RedisDict):
+    if isinstance(MODELS, RedisDict):
         try:
-            request.app.state.MODELS.set(models_dict)
+            MODELS.set(models_dict)
+            request.app.state.MODELS = MODELS
         except Exception as e:
             log.warning(f'Failed to update Redis model cache, using in-process cache: {e}')
             request.app.state.MODELS = models_dict

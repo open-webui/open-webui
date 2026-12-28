@@ -742,10 +742,11 @@ async def initialize_runtime_config(app: FastAPI):
                     oauth_client_info = resolve_oauth_client_info(tool_server_connection)
                     oauth_client_info = await recover_oauth_client_metadata(tool_server_connection, oauth_client_info)
                     oauth_client_info = await apply_connection_oauth_options(tool_server_connection, oauth_client_info)
-                    app.state.oauth_client_manager.add_client(
+                    entry = app.state.oauth_client_manager.add_client(
                         f'mcp:{server_id}',
                         OAuthClientInformationFull(**oauth_client_info),
                     )
+                    entry['connection'] = tool_server_connection
                 except InvalidToken:
                     log.error(
                         'Error adding OAuth client for MCP tool server %s: InvalidToken. '
@@ -761,7 +762,9 @@ async def initialize_runtime_config(app: FastAPI):
 
     app.state.EMBEDDING_FUNCTION = None
     app.state.ef = None
+    app.state.ef_model_name = None
     app.state.rf = None
+    app.state.rf_model_name = None
     app.state.YOUTUBE_LOADER_TRANSLATION = None
 
     try:
@@ -776,6 +779,7 @@ async def initialize_runtime_config(app: FastAPI):
 
 
 app.state.faster_whisper_model = None
+app.state.faster_whisper_model_name = None
 app.state.speech_synthesiser = None
 app.state.speech_speaker_embeddings_dataset = None
 

@@ -1300,6 +1300,20 @@ RERANKING_CONFIG_KEYS = (
 )
 
 
+RERANKING_MODEL_LOCK = asyncio.Lock()
+
+
+def get_local_reranking_model(config: dict) -> str | None:
+    """The local reranking model these settings use, if any."""
+    if (
+        config['rag.reranking_engine'] in ('external', 'decisions')
+        or not config['rag.enable_hybrid_search']
+        or config['rag.bypass_embedding_and_retrieval']
+    ):
+        return None
+    return (config['rag.reranking_model'] or '').strip() or None
+
+
 async def get_app_reranking_function(app, user=None):
     """The reranker for the stored settings, bound to user; None scores by embeddings instead.
 
@@ -1307,6 +1321,18 @@ async def get_app_reranking_function(app, user=None):
     A local model is this instance's app.state.rf.
     """
     config = await Config.get_many(*RERANKING_CONFIG_KEYS)
+    if app.state.rf_model_name != get_local_reranking_model(config):
+        from open_webui.routers.retrieval import load_reranking_model
+
+        async with RERANKING_MODEL_LOCK:
+            config = await Config.get_many(*RERANKING_CONFIG_KEYS)
+            if app.state.rf_model_name != get_local_reranking_model(config):
+                try:
+                    await load_reranking_model(app, config)
+                except Exception as e:
+                    app.state.rf_model_name = get_local_reranking_model(config)
+                    log.error('Error loading reranking model: %s', e)
+
     if not config['rag.enable_hybrid_search'] or config['rag.bypass_embedding_and_retrieval']:
         return None
 
