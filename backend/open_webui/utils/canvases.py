@@ -694,13 +694,14 @@ async def place_files(operations: list, canvas_id: str, request, user, metadata:
     from open_webui.utils.files import FILE_CONTENT_URL_PATTERN, get_image_base64_from_url
     from open_webui.utils.machines import get_machine_file
 
-    async def upload(data: bytes, name: str, content_type: str):
+    async def upload(data: bytes, name: str, content_type: str, source: dict | None = None):
         return await upload_file_handler(
             request,
             file=UploadFile(
                 file=io.BytesIO(data), filename=name, headers=Headers({'content-type': content_type}), size=len(data)
             ),
-            metadata={'canvas_id': canvas_id},
+            # Browsers sync a linked file only if its upload says so: any editor can change the node.
+            metadata={'canvas_id': canvas_id, 'source': source},
             process=False,
             user=user,
         )
@@ -729,14 +730,16 @@ async def place_files(operations: list, canvas_id: str, request, user, metadata:
             source = {'machine': metadata.get('machine_id'), 'path': url, 'user': user.id}
         if name and ntpath.splitext(name)[1].lower() not in IMAGE_EXTENSIONS:
             if not file or ((file.meta or {}).get('data') or {}).get('canvas_id') != canvas_id:
-                file = await upload(data, name, mimetypes.guess_type(name)[0] or 'application/octet-stream')
+                file = await upload(data, name, mimetypes.guess_type(name)[0] or 'application/octet-stream', source)
             return {'label': name, **element, 'type': 'file', 'file': file.id, 'name': name, 'source': source}
         content_type = (await asyncio.to_thread(get_image_data_url, data)).split(';', 1)[0].removeprefix('data:')
         with Image.open(io.BytesIO(data)) as image:
             width, height = ImageOps.exif_transpose(image).size
 
         if not file or ((file.meta or {}).get('data') or {}).get('canvas_id') != canvas_id:
-            file, _ = await upload_image(request, data, content_type, {'canvas_id': canvas_id}, user, name='image')
+            file, _ = await upload_image(
+                request, data, content_type, {'canvas_id': canvas_id, 'source': source}, user, name='image'
+            )
         size = {'width': element.get('width'), 'height': element.get('height')}
         if not size['width']:
             size['width'] = round(size['height'] * width / height) if size['height'] else width

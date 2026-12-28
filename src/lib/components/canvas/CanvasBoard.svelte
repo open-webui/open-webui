@@ -23,7 +23,7 @@
 
 	import { canUseArtifacts, config, machines, socket, theme, user } from '$lib/stores';
 	import { searchArtifacts } from '$lib/apis/artifacts';
-	import { deleteFileById, getFileContentById, uploadFile } from '$lib/apis/files';
+	import { deleteFileById, getFileById, getFileContentById, uploadFile } from '$lib/apis/files';
 	import {
 		downloadFileBlob,
 		resolveMachineTarget,
@@ -841,6 +841,9 @@
 		return { x, y };
 	};
 
+	const uploadCanvasFile = (file: File, source?: CanvasSource) =>
+		uploadFile(getAccessToken(), file, { canvas_id: canvas.id, source }, false);
+
 	// An image is drawn as it is; anything else, such as an image this browser can't read, gets a preview.
 	const addFile = async (
 		file: File,
@@ -850,7 +853,7 @@
 	) => {
 		const upload = isHeicImage(file) ? await convertHeicToJpeg(file) : file;
 		const natural = isImage(file) ? await naturalSize(upload).catch(() => null) : null;
-		const uploaded = await uploadFile(getAccessToken(), upload, { canvas_id: canvas.id }, false);
+		const uploaded = await uploadCanvasFile(upload, source);
 		const { width, height } = natural ?? fileSize(upload.name);
 		// Full size, or as much as fits the view.
 		const zoom = flow.getZoom();
@@ -930,10 +933,22 @@
 		replaced.add(changes.file);
 	};
 
+	// Any editor can write a source on a node, but only I can upload a file as me: that record says a link is mine.
+	const verifySource = async (fileId: string, { machine, path }: CanvasSource) => {
+		const file = await getFileById(getAccessToken(), fileId).catch(() => null);
+		const { canvas_id, source } = file?.meta?.data ?? {};
+		return (
+			file?.user_id === me.id &&
+			canvas_id === canvas.id &&
+			source?.machine === machine &&
+			source?.path === path
+		);
+	};
+
 	// My linked files: copied again when they change on my machine, in the place they have here.
 	const links = new FileLinks(async ({ id, source }, blob, version) => {
 		const node: CanvasNode | undefined = session?.nodes.get(id);
-		if (!node?.file) return;
+		if (!node?.file || !(await verifySource(node.file, source))) return;
 		const now: Partial<CanvasNode> = { source: { ...source, version } };
 		const [before, after] = await Promise.all([
 			getFileContentById(node.file).catch(() => null),
@@ -943,7 +958,7 @@
 			const file = new File([blob], source.path.split(/[\\/]/).pop()!, { type: blob.type });
 			// An image that is being written can't be read yet: the next change brings the whole of it.
 			const size = node.name ? null : await naturalSize(file);
-			now.file = (await uploadFile(getAccessToken(), file, { canvas_id: canvas.id }, false)).id;
+			now.file = (await uploadCanvasFile(file, source)).id;
 			if (size && node.width) now.height = Math.round((node.width * size.height) / size.width);
 		}
 		const latest: CanvasNode | undefined = session?.nodes.get(id);
@@ -965,8 +980,8 @@
 	const saveFile: CanvasContext['saveFile'] = async (id, file, before, accept) => {
 		const source: CanvasSource | undefined = session?.nodes.get(id)?.source;
 		if (!ctx.canEdit) return;
-		const uploaded = await uploadFile(getAccessToken(), file, { canvas_id: canvas.id }, false);
 		const linked = source && (await writeBack(source, file, before));
+		const uploaded = await uploadCanvasFile(file, linked ? source : undefined);
 		// Both versions are kept: this one here, and the other where it is.
 		if (source && !linked)
 			toast.info($i18n.t('Saved on the canvas only. The file is no longer linked to its machine.'));
