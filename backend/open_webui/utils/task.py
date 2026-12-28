@@ -117,27 +117,36 @@ async def prompt_template(template: str, user: Optional[Any] = None) -> str:
     return template
 
 
+def _replace_prompt_slice(
+    prompt: str,
+    start_length: Optional[str],
+    end_length: Optional[str],
+    middle_length: Optional[str],
+) -> str:
+    if start_length is not None:
+        return prompt[: int(start_length)]
+    if end_length is not None:
+        n = int(end_length)
+        return prompt[-n:] if n > 0 else ''
+    if middle_length is not None:
+        mid = int(middle_length)
+        if mid <= 0:
+            return ''
+        if len(prompt) <= mid:
+            return prompt
+        start = prompt[: math.ceil(mid / 2)]
+        end_chars = math.floor(mid / 2)
+        end = prompt[-end_chars:] if end_chars > 0 else ''
+        return f'{start}...{end}'
+    return ''
+
+
 def replace_prompt_variable(template: str, prompt: str) -> str:
     def replacement_function(match):
         full_match = match.group(0).lower()  # Normalize to lowercase for consistent handling
-        start_length = match.group(1)
-        end_length = match.group(2)
-        middle_length = match.group(3)
-
         if full_match == '{{prompt}}':
             return prompt
-        elif start_length is not None:
-            return prompt[: int(start_length)]
-        elif end_length is not None:
-            return prompt[-int(end_length) :]
-        elif middle_length is not None:
-            middle_length = int(middle_length)
-            if len(prompt) <= middle_length:
-                return prompt
-            start = prompt[: math.ceil(middle_length / 2)]
-            end = prompt[-math.floor(middle_length / 2) :]
-            return f'{start}...{end}'
-        return ''
+        return _replace_prompt_slice(prompt, match.group(1), match.group(2), match.group(3))
 
     # Updated regex pattern to make it case-insensitive with the `(?i)` flag
     pattern = r'(?i){{prompt}}|{{prompt:start:(\d+)}}|{{prompt:end:(\d+)}}|{{prompt:middletruncate:(\d+)}}'
@@ -231,11 +240,14 @@ def replace_messages_variable(
             selected = messages[: int(start_length)]
             content_filter = start_filter
         elif end_length is not None:
-            selected = messages[-int(end_length) :]
+            n = int(end_length)
+            selected = messages[-n:] if n > 0 else []
             content_filter = end_filter
         elif middle_length is not None:
             mid = int(middle_length)
-            if len(messages) <= mid:
+            if mid <= 0:
+                selected = []
+            elif len(messages) <= mid:
                 selected = messages
             else:
                 half = mid // 2
@@ -414,24 +426,9 @@ async def query_generation_template(template: str, messages: list[dict], user: O
 def moa_response_generation_template(template: str, prompt: str, responses: list[str]) -> str:
     def replacement_function(match):
         full_match = match.group(0)
-        start_length = match.group(1)
-        end_length = match.group(2)
-        middle_length = match.group(3)
-
         if full_match == '{{prompt}}':
             return prompt
-        elif start_length is not None:
-            return prompt[: int(start_length)]
-        elif end_length is not None:
-            return prompt[-int(end_length) :]
-        elif middle_length is not None:
-            middle_length = int(middle_length)
-            if len(prompt) <= middle_length:
-                return prompt
-            start = prompt[: math.ceil(middle_length / 2)]
-            end = prompt[-math.floor(middle_length / 2) :]
-            return f'{start}...{end}'
-        return ''
+        return _replace_prompt_slice(prompt, match.group(1), match.group(2), match.group(3))
 
     template = re.sub(
         r'{{prompt}}|{{prompt:start:(\d+)}}|{{prompt:end:(\d+)}}|{{prompt:middletruncate:(\d+)}}',
