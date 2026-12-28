@@ -243,3 +243,68 @@ html.dark .markdown-prose-sm a {
         animation-duration: 0.01ms !important;
     }
 }
+
+
+/* ================= LOGIN PAGE (/auth) =================
+   The page paints its own background (bg-base-0 / dark:bg-base-1000, the latter
+   near-black) and uses neutral buttons, so it needs explicit brand styling. */
+
+#auth-page > .absolute.h-full {
+    background: linear-gradient(160deg, #F6FAFD 0%, var(--emi-ai-pale) 100%) !important;
+}
+
+html.dark #auth-page > .absolute.h-full {
+    background: linear-gradient(160deg, #0A1330 0%, #0F1C4A 100%) !important;
+}
+
+/* Card around the sign-in form */
+#auth-login-card {
+    padding: 1.75rem 1.5rem;
+    border-radius: 16px;
+    border: 1px solid var(--emi-ai-border);
+    background-color: #FFFFFF;
+    box-shadow: 0 8px 30px rgba(1, 33, 104, 0.10);
+}
+
+html.dark #auth-login-card {
+    background-color: #0F1C4A;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+}
+
+/* Sign-in / sign-up submit button: navy (light), cyan (dark) */
+#auth-login-card button[type="submit"] {
+    background-color: var(--emi-ai-navy) !important;
+    color: var(--emi-ai-white) !important;
+    font-weight: 500;
+}
+
+#auth-login-card button[type="submit"]:hover {
+    background-color: var(--emi-ai-cyan) !important;
+    color: var(--emi-ai-navy) !important;
+}
+
+html.dark #auth-login-card button[type="submit"] {
+    background-color: var(--emi-ai-cyan) !important;
+    color: var(--emi-ai-navy) !important;
+}
+
+html.dark #auth-login-card button[type="submit"]:hover {
+    background-color: var(--emi-ai-white) !important;
+}
+
+/* Links on the login card (switch sign in / sign up) */
+html:not(.dark) #auth-login-card a,
+html:not(.dark) #auth-login-card button.font-medium {
+    color: var(--emi-ai-purple);
+}
+
+html.dark #auth-login-card a,
+html.dark #auth-login-card button.font-medium {
+    color: var(--emi-ai-purple-light);
+}
+
+/* Logo above the form: show it uncropped */
+#auth-login-card #logo {
+    border-radius: 0;
+    object-fit: contain;
+}
