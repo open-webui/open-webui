@@ -27,8 +27,15 @@
    both themes. A user-chosen theme colour (set inline by theme.ts) still wins. */
 
 html:not(.dark) {
-    --app-bg: #FFFFFF;
+    --app-bg: #F6FAFD;   /* page: very pale blue instead of flat white */
     --app-fg: #012168;
+
+    /* Blue-tinted low end of the grey scale (surfaces, hovers, borders). The
+       text steps (500-1000) stay derived from navy, so contrast is unchanged. */
+    --app-base-50: #E8F0F8;   /* sidebar, cards, table headers */
+    --app-base-100: #DDE9F4;  /* hover */
+    --app-base-200: #D0E0EE;  /* borders, dividers */
+    --app-base-300: #BED3E7;  /* stronger borders, scrollbars */
 }
 
 html.dark {
@@ -39,9 +46,9 @@ html.dark {
 /* ================= LIGHT THEME ================= */
 
 html:not(.dark) {
-    --emi-ai-surface: #FFFFFF;
+    --emi-ai-surface: #F6FAFD;
     --emi-ai-surface-secondary: #DAEBF3;
-    --emi-ai-border: #C9DCE8;
+    --emi-ai-border: #D0E0EE;
     --emi-ai-text: #012168;
 }
 
@@ -184,7 +191,7 @@ a {
 
 /* EMI-AI | Selected Chat Styling */
 html:not(.dark) #sidebar-chat-item.selected {
-    background-color: var(--emi-ai-pale) !important;
+    background-color: #CFE3F2 !important;
     box-shadow: inset 3px 0 0 var(--emi-ai-cyan);
     border-radius: 12px;
 }

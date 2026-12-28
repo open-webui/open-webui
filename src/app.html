@@ -73,10 +73,10 @@
 
 				if (localStorage.theme === 'system') {
 					document.documentElement.classList.add(prefersDarkTheme ? 'dark' : 'light');
-					metaThemeColorTag.setAttribute('content', prefersDarkTheme ? '#0A1330' : '#ffffff');
+					metaThemeColorTag.setAttribute('content', prefersDarkTheme ? '#0A1330' : '#F6FAFD');
 				} else if (localStorage.theme === 'light') {
 					document.documentElement.classList.add('light');
-					metaThemeColorTag.setAttribute('content', '#ffffff');
+					metaThemeColorTag.setAttribute('content', '#F6FAFD');
 				} else {
 					document.documentElement.classList.add('dark');
 					metaThemeColorTag.setAttribute('content', '#0A1330');
@@ -132,7 +132,7 @@
 						} else {
 							document.documentElement.classList.add('light');
 							document.documentElement.classList.remove('dark');
-							metaThemeColorTag.setAttribute('content', '#ffffff');
+							metaThemeColorTag.setAttribute('content', '#F6FAFD');
 						}
 						applyThemeColors();
 					}
@@ -192,7 +192,7 @@
 		}
 
 		#splash-screen {
-			background: #fff;
+			background: #f6fafd;
 		}
 
 		html.dark #splash-screen {
