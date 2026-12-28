@@ -1885,9 +1885,12 @@ async def get_machine_tools(
 
     connection = await find_machine_connection(user, machine_id, extra_params.get('__metadata__', {}), request=request)
     if connection is None:
+        # The lookup skips disabled machines. Say so only to users who could otherwise use it.
+        connections = await Config.get('machines.connections', []) or []
+        configured = next((c for c in connections if c.get('id') == machine_id), None)
+        if configured and not configured.get('enabled', True) and await has_connection_access(user, configured):
+            raise RuntimeError(f"Machine '{configured.get('name') or machine_id}' is disabled")
         raise RuntimeError(f"Machine '{machine_id}' not found")
-    if not connection.get('enabled', True):
-        raise RuntimeError(f"Machine '{machine_id}' is disabled")
 
     user_group_ids = {group.id for group in await Groups.get_groups_by_member_id(user.id, include_inherited=True)}
     if not await has_connection_access(user, connection, user_group_ids):

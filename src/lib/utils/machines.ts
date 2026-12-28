@@ -20,6 +20,12 @@ export const selectMachine = (
 		);
 };
 
+/** The last picked machine for a new chat, or null while it is unavailable. The pick stays saved for when it returns. */
+export const getSavedMachineId = (machines: { id: string }[] | null): string | null => {
+	const id = localStorage.selectedMachineId;
+	return id && (!machines || machines.some((machine) => machine.id === id)) ? id : null;
+};
+
 // Machines were called terminals, and saved data and older servers can still use the old names.
 // Write the new names and read both:
 //   machine_id / machineId    ← terminal_id / terminalId

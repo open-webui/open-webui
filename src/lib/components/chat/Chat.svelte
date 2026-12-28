@@ -208,6 +208,7 @@
 	import {
 		isMachine,
 		isMachineRef,
+		getSavedMachineId,
 		machineEventName,
 		machineIdOf,
 		metaMachineIdOf,
@@ -3630,7 +3631,7 @@
 		await chatId.set('');
 		if (!machineIdOf(destinationFolder?.data)) {
 			selectedMachineId.set(
-				$config?.features?.enable_tool_servers ? (localStorage.selectedMachineId ?? null) : null
+				$config?.features?.enable_tool_servers ? getSavedMachineId($machines) : null
 			);
 		}
 		chatIdProp = '';

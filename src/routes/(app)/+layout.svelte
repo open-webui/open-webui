@@ -58,6 +58,7 @@
 	import UpdateInfoToast from '$lib/components/layout/UpdateInfoToast.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import { loadKeybindings, matchKeybinding, Shortcut } from '$lib/shortcuts';
+	import { getSavedMachineId } from '$lib/utils/machines';
 	import { canUseTemporaryChats } from '$lib/utils/settings-access';
 	import { parseSettingsPath, settingsPath } from '$lib/utils/settings-routes';
 
@@ -522,7 +523,7 @@
 		// Older tabs could save a missing machine as "undefined".
 		if (localStorage.selectedMachineId === 'undefined') delete localStorage.selectedMachineId;
 		selectedMachineId.set(
-			$config?.features?.enable_tool_servers ? (localStorage.selectedMachineId ?? null) : null
+			$config?.features?.enable_tool_servers ? getSavedMachineId($machines) : null
 		);
 
 		// Set last: the chat sets itself up once the model list is in, and that set-up
