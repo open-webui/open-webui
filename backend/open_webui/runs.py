@@ -386,13 +386,19 @@ async def stop_item_runs(redis: Redis, item_id: str):
     Stop all runs associated with a specific item ID.
     """
     run_ids = await list_run_ids_by_item_id(redis, item_id)
-    if not run_ids:
-        return {'status': True, 'message': f'No runs found for item {item_id}.'}
-
     # Cleanup mutates the local run list while cancellation is awaited.
     for run_id in list(run_ids):
         # A run that already finished needs no stopping; continue with the rest.
         await stop_run(redis, run_id)
+
+    background_run_ids = (
+        await list_run_ids_by_item_id(redis, f'{item_id}:background') if item_id and ':' not in item_id else []
+    )
+    for run_id in background_run_ids:
+        await stop_run(redis, run_id)
+
+    if not run_ids and not background_run_ids:
+        return {'status': True, 'message': f'No runs found for item {item_id}.'}
 
     return {'status': True, 'message': f'All runs for item {item_id} stopped.'}
 

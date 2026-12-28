@@ -79,7 +79,7 @@ from open_webui.socket.main import (
     get_event_call,
     get_event_emitter,
 )
-from open_webui.runs import append_response_stream, clear_response_stream, save_response_stream
+from open_webui.runs import append_response_stream, clear_response_stream, create_run, save_response_stream
 from open_webui.utils.access_control import has_permission
 from open_webui.utils.access_control.files import get_owner_accessible_folder_files
 from open_webui.utils.access_control.folders import has_folder_access
@@ -4107,11 +4107,9 @@ def update_assistant_message_from_stream(assistant_message, raw) -> bool:
 
 async def background_tasks_handler(ctx):
     request = ctx['request']
-    form_data = ctx['form_data']
     user = ctx['user']
     metadata = ctx['metadata']
     tasks = ctx['tasks']
-    event_emitter = ctx['event_emitter']
 
     if not await get_verified_user_by_id(user.id):
         return
@@ -4129,6 +4127,44 @@ async def background_tasks_handler(ctx):
             )
         except Exception:
             log.exception('Failed to answer queued messages for chat %s', metadata['chat_id'])
+
+    chat_id = metadata.get('chat_id')
+    is_saved_chat = is_saved_chat_id(chat_id)
+    if is_saved_chat and (tasks or {}).get(TASKS.FOLLOW_UP_GENERATION):
+        from open_webui.utils.subagents import has_upcoming_reply
+
+        if await has_upcoming_reply(request, user.id, chat_id, metadata['message_id']):
+            tasks = {key: value for key, value in tasks.items() if key != TASKS.FOLLOW_UP_GENERATION}
+
+    has_tasks = bool(
+        tasks
+        and (
+            tasks.get(TASKS.FOLLOW_UP_GENERATION)
+            or (is_saved_chat and (TASKS.TITLE_GENERATION in tasks or tasks.get(TASKS.TAGS_GENERATION)))
+        )
+    )
+    if not has_tasks and (is_temporary_chat_id(chat_id) or not (metadata.get('features') or {}).get('memory')):
+        return
+
+    async def run_background_tasks():
+        try:
+            await _run_background_tasks(ctx, tasks)
+        except Exception:
+            log.exception('Error running chat background tasks')
+
+    await create_run(
+        request.app.state.redis if is_saved_chat else None,
+        run_background_tasks(),
+        id=f'{chat_id}:background' if is_saved_chat else None,
+    )
+
+
+async def _run_background_tasks(ctx: dict, tasks: dict | None) -> None:
+    request = ctx['request']
+    form_data = ctx['form_data']
+    user = ctx['user']
+    metadata = ctx['metadata']
+    event_emitter = ctx['event_emitter']
 
     message = None
     messages = []
@@ -4217,23 +4253,18 @@ async def background_tasks_handler(ctx):
 
                     try:
                         follow_ups = parse_follow_ups(follow_ups_string)
-                        await event_emitter(
-                            {
-                                'type': 'chat:message:follow_ups',
-                                'data': {
-                                    'follow_ups': follow_ups,
-                                },
-                            }
-                        )
-
-                        if is_saved_chat_id(metadata.get('chat_id')):
-                            await Chats.upsert_message_to_chat_by_id_and_message_id(
-                                metadata['chat_id'],
-                                metadata['message_id'],
+                        if not is_saved_chat_id(
+                            metadata.get('chat_id')
+                        ) or await Chats.update_message_follow_ups_by_id_and_message_id(
+                            metadata['chat_id'], metadata['message_id'], follow_ups
+                        ):
+                            await event_emitter(
                                 {
-                                    'followUps': follow_ups,
-                                },
-                                touch=False,
+                                    'type': 'chat:message:follow_ups',
+                                    'data': {
+                                        'follow_ups': follow_ups,
+                                    },
+                                }
                             )
 
                     except Exception as e:
@@ -4312,14 +4343,13 @@ async def background_tasks_handler(ctx):
                     ):
                         title = user_message
 
-                        await Chats.update_chat_title_by_id(metadata['chat_id'], title)
-
-                        await event_emitter(
-                            {
-                                'type': 'chat:title',
-                                'data': title,
-                            }
-                        )
+                        if await Chats.update_chat_title_by_id(metadata['chat_id'], title):
+                            await event_emitter(
+                                {
+                                    'type': 'chat:title',
+                                    'data': title,
+                                }
+                            )
 
                 if TASKS.TAGS_GENERATION in tasks and tasks[TASKS.TAGS_GENERATION]:
                     res = await generate_chat_tags(
@@ -4346,14 +4376,13 @@ async def background_tasks_handler(ctx):
 
                         try:
                             tags = JSONCodec.loads(tags_string).get('tags', [])
-                            await Chats.update_chat_tags_by_id(metadata['chat_id'], tags)
-
-                            await event_emitter(
-                                {
-                                    'type': 'chat:tags',
-                                    'data': tags,
-                                }
-                            )
+                            if await Chats.update_chat_tags_by_id(metadata['chat_id'], tags):
+                                await event_emitter(
+                                    {
+                                        'type': 'chat:tags',
+                                        'data': tags,
+                                    }
+                                )
                         except Exception as e:
                             pass
 
