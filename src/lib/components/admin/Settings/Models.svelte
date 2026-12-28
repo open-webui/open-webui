@@ -363,32 +363,35 @@
 		saveAs(blob, `models-export-${Date.now()}.json`);
 	};
 
-	const init = async () => {
-		models = null;
+	const init = async (refresh = false) => {
+		if (!refresh) models = null;
 
-		[modelsConfig, savedModels, allModels] = await Promise.all([
+		const [config, saved, current] = await Promise.all([
 			getModelsConfig(getAccessToken()),
 			getAllModels(getAccessToken()),
-			getModels(getAccessToken())
+			getModels(getAccessToken(), false, refresh)
 		]);
-		_models.set(allModels);
 
-		modelOrderList = modelsConfig?.MODEL_ORDER_LIST ?? [];
+		// Run after /api/models to reuse its cached provider response.
+		const providerModels = await getModels(getAccessToken(), true);
+		_models.set(current);
+		modelsConfig = config;
+		if (!refresh || !modelOrderDirty) {
+			modelOrderList = modelsConfig?.MODEL_ORDER_LIST ?? [];
+			modelOrderDirty = false;
+		}
 		defaultModelIds = (modelsConfig?.DEFAULT_MODELS ?? '').split(',').filter((id) => id);
 		defaultPinnedModelIds = (modelsConfig?.DEFAULT_PINNED_MODELS ?? '')
 			.split(',')
 			.filter((id) => id);
 
-		savedModels = savedModels.filter((model: ModelListItem) => !model.id.startsWith('agent:'));
+		savedModels = saved.filter((model: ModelListItem) => !model.id.startsWith('agent:'));
 		tags = [...new Set(savedModels.flatMap(modelTags))].sort();
 		if (filters.tag && !tags.includes(filters.tag)) {
 			filters = { ...filters, tag: '' };
 		}
 
-		allModels = allModels.filter((model: ModelListItem) => !isMachine(model.owned_by));
-
-		// run after /api/models to reuse its cached provider response
-		const providerModels = await getModels(getAccessToken(), true);
+		allModels = current.filter((model: ModelListItem) => !isMachine(model.owned_by));
 		const allModelIds = new Set<string>(allModels.map((model: ModelListItem) => model.id));
 		allModels = [
 			...allModels,
@@ -423,7 +426,11 @@
 				.filter((id) => !modelOrderList.includes(id))
 				.sort((a, b) => a.localeCompare(b))
 		];
-		modelOrderDirty = false;
+		if (refresh && selectedModelIds.size) {
+			const ids = new Set(modelOrderList);
+			selectedModelIds = new Set([...selectedModelIds].filter((id) => ids.has(id)));
+			if (selectionAnchor && !ids.has(selectionAnchor)) selectionAnchor = null;
+		}
 	};
 
 	const saveModelOrder = async (orderedModelIds: string[]) => {
@@ -809,7 +816,7 @@
 		modelListRefreshing = true;
 
 		try {
-			_models.set(await getModels(getAccessToken(), false, true));
+			await init(true);
 			toast.success($i18n.t('Model list refreshed'));
 		} catch (error) {
 			toast.error(`${error}`);
@@ -1001,6 +1008,20 @@
 									: [])
 							]}
 						/>
+						<button
+							type="button"
+							class="flex size-6.5 shrink-0 items-center justify-center rounded-full border border-base-100 bg-base-50/60 text-base-500 transition-colors hover:bg-base-100 hover:text-base-900 disabled:cursor-not-allowed disabled:opacity-50 dark:border-base-850 dark:bg-base-850/50 dark:text-base-400 dark:hover:bg-base-850 dark:hover:text-base-0"
+							aria-label={$i18n.t('settings.admin.connections.refreshModels.label')}
+							title={$i18n.t('settings.admin.connections.refreshModels.label')}
+							disabled={modelListRefreshing}
+							on:click={refreshModelListHandler}
+						>
+							{#if modelListRefreshing}
+								<Spinner className="size-3.5" />
+							{:else}
+								<ArrowPath className="size-3.5" />
+							{/if}
+						</button>
 						<Dropdown closeOnSelect align="end">
 							<button
 								type="button"
@@ -1439,35 +1460,13 @@
 										)}
 										let:labelId
 									>
-										<div class="flex items-center gap-1.5">
-											{#if connectionsConfig.ENABLE_BASE_MODELS_CACHE}
-												<Tooltip
-													content={$i18n.t('settings.admin.connections.refreshModels.label')}
-												>
-													<button
-														class="flex size-6 items-center justify-center rounded-lg text-base-400 transition-colors hover:bg-base-1000/5 hover:text-base-700 disabled:cursor-not-allowed disabled:opacity-50 dark:text-base-600 dark:hover:bg-base-0/5 dark:hover:text-base-300"
-														type="button"
-														disabled={modelListRefreshing}
-														on:click={refreshModelListHandler}
-														aria-label={$i18n.t('settings.admin.connections.refreshModels.label')}
-													>
-														{#if modelListRefreshing}
-															<Spinner className="size-3.5" />
-														{:else}
-															<ArrowPath className="size-4" />
-														{/if}
-													</button>
-												</Tooltip>
-											{/if}
-
-											<Switch
-												bind:state={connectionsConfig.ENABLE_BASE_MODELS_CACHE}
-												on:change={async () => {
-													updateConnectionsHandler();
-												}}
-												ariaLabelledbyId={labelId}
-											/>
-										</div>
+										<Switch
+											bind:state={connectionsConfig.ENABLE_BASE_MODELS_CACHE}
+											on:change={async () => {
+												updateConnectionsHandler();
+											}}
+											ariaLabelledbyId={labelId}
+										/>
 									</AdminSettingRow>
 								</div>
 							{/if}
