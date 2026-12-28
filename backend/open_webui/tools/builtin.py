@@ -77,6 +77,7 @@ from open_webui.tools.knowledge_fs import kb_exec  # noqa: F401 — re-exported
 from open_webui.utils.access_control.files import has_access_to_note_files
 from open_webui.utils.access_control.folders import has_folder_write_access
 from open_webui.utils.access_control.notes import has_note_access
+from open_webui.utils.artifacts import ArtifactOperation
 from open_webui.utils.chat_id import is_saved_chat_id, is_temporary_chat_id
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.memory import get_chat_search_condition
@@ -1915,7 +1916,7 @@ async def manage_artifact(
     method: Literal['view', 'create', 'update', 'delete'],
     id: Optional[str] = None,
     title: Optional[str] = None,
-    operations: Optional[list[dict]] = None,
+    operations: Optional[list[ArtifactOperation]] = None,
     tools: Optional[list[str]] = None,
     state: Optional[dict] = None,
     path: Optional[str] = None,
