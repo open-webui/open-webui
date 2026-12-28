@@ -129,13 +129,16 @@ def replace_prompt_variable(template: str, prompt: str) -> str:
         elif start_length is not None:
             return prompt[: int(start_length)]
         elif end_length is not None:
-            return prompt[-int(end_length) :]
+            end_length = int(end_length)
+            return prompt[-end_length:] if end_length > 0 else ''
         elif middle_length is not None:
             middle_length = int(middle_length)
+            if middle_length <= 0:
+                return ''
             if len(prompt) <= middle_length:
                 return prompt
             start = prompt[: math.ceil(middle_length / 2)]
-            end = prompt[-math.floor(middle_length / 2) :]
+            end = prompt[-math.floor(middle_length / 2) :] if middle_length > 1 else ''
             return f'{start}...{end}'
         return ''
 
@@ -231,11 +234,14 @@ def replace_messages_variable(
             selected = messages[: int(start_length)]
             content_filter = start_filter
         elif end_length is not None:
-            selected = messages[-int(end_length) :]
+            end_length = int(end_length)
+            selected = messages[-end_length:] if end_length > 0 else []
             content_filter = end_filter
         elif middle_length is not None:
             mid = int(middle_length)
-            if len(messages) <= mid:
+            if mid <= 0:
+                selected = []
+            elif len(messages) <= mid:
                 selected = messages
             else:
                 half = mid // 2
@@ -412,32 +418,7 @@ async def query_generation_template(template: str, messages: list[dict], user: O
 
 
 def moa_response_generation_template(template: str, prompt: str, responses: list[str]) -> str:
-    def replacement_function(match):
-        full_match = match.group(0)
-        start_length = match.group(1)
-        end_length = match.group(2)
-        middle_length = match.group(3)
-
-        if full_match == '{{prompt}}':
-            return prompt
-        elif start_length is not None:
-            return prompt[: int(start_length)]
-        elif end_length is not None:
-            return prompt[-int(end_length) :]
-        elif middle_length is not None:
-            middle_length = int(middle_length)
-            if len(prompt) <= middle_length:
-                return prompt
-            start = prompt[: math.ceil(middle_length / 2)]
-            end = prompt[-math.floor(middle_length / 2) :]
-            return f'{start}...{end}'
-        return ''
-
-    template = re.sub(
-        r'{{prompt}}|{{prompt:start:(\d+)}}|{{prompt:end:(\d+)}}|{{prompt:middletruncate:(\d+)}}',
-        replacement_function,
-        template,
-    )
+    template = replace_prompt_variable(template, prompt)
 
     responses = [f'"""{response}"""' for response in responses]
     responses = '\n\n'.join(responses)
