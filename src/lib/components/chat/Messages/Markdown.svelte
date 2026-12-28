@@ -92,7 +92,24 @@
 		if (processed === lastParsedContent) return;
 		lastParsedContent = processed;
 
+		const startedAt = performance.now();
 		tokens = lexer(processed);
+
+		if (!done) {
+			let until = 0;
+			// Yield briefly after a slow frame so scrolling and input stay responsive.
+			const wait = () => {
+				const now = performance.now();
+				if (!until && now - startedAt > 40) until = now + 80;
+				if (now < until) {
+					pendingUpdate = requestAnimationFrame(wait);
+					return;
+				}
+				pendingUpdate = null;
+				parseTokens();
+			};
+			pendingUpdate = requestAnimationFrame(wait);
+		}
 	};
 
 	/** @param {string} source */
@@ -130,9 +147,8 @@
 		}
 	};
 
-	$: updateHandler(content);
+	$: if (done || content) updateHandler(content);
 
-	// Throttle parsing to once per animation frame while streaming
 	onDestroy(() => {
 		cancelAnimationFrame(pendingUpdate);
 	});
