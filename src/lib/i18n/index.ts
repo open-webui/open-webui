@@ -120,6 +120,17 @@ const toBundleCode = (value: string) => {
 	return languageCodes.find((bundle) => bundle.startsWith(`${baseLanguage}-`)) ?? code;
 };
 
+export const preloadI18n = () => {
+	const detected =
+		new URLSearchParams(window.location.search).get('lang') || localStorage.getItem('locale');
+	const code = detected ? toBundleCode(detected) : null;
+	if (code && code !== 'en-US' && languageCodes.includes(code)) {
+		void loadBundledResource(code).catch(() => {});
+		void loadDayjsLocale(code);
+	}
+	void loadBundledResource('en-US').catch(() => {});
+};
+
 export const initI18n = (defaultLocale?: string, value: I18nOverrides = {}) => {
 	overrides = value;
 	const detector = new LanguageDetector();
