@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { getContext, tick } from 'svelte';
+	import { getContext, onDestroy, tick } from 'svelte';
 	import { positionSelectionToolbar } from '$lib/utils/selectionToolbar';
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 
@@ -101,6 +101,7 @@
 	};
 
 	$: paintSelection(floatingInput ? range : null);
+	onDestroy(() => paintSelection(null));
 </script>
 
 <div
