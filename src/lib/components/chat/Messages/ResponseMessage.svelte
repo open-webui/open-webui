@@ -673,14 +673,14 @@
 			const tempDiv = document.createElement('div');
 
 			// Copy formulas as TeX source, rendered KaTeX pastes garbled
-			const katexElements = [...document.querySelectorAll('.katex')].filter((katex) =>
-				selection.containsNode(katex, true)
+			const katexElements = [...document.querySelectorAll<HTMLElement>('[data-latex]')].filter(
+				(katex) => selection.containsNode(katex, true)
 			);
 			const texNodes = katexElements.map((katex) => {
-				const tex = katex.querySelector('annotation[encoding="application/x-tex"]').textContent;
-				const texNode = document.createTextNode(
-					katex.closest('.katex-display') ? `$$${tex}$$` : `$${tex}$`
-				);
+				const tex = katex.getAttribute('data-latex') ?? '';
+				const displayMode =
+					katex.getAttribute('data-display') === 'true' || !!katex.querySelector('.katex-display');
+				const texNode = document.createTextNode(displayMode ? `$$${tex}$$` : `$${tex}$`);
 				if (katex.contains(range.startContainer)) range.setStartBefore(katex);
 				if (katex.contains(range.endContainer)) range.setEndAfter(katex);
 				katex.before(texNode);
@@ -690,7 +690,7 @@
 
 			// Remove background, color, and font styles
 			tempDiv.appendChild(range.cloneContents());
-			tempDiv.querySelectorAll('.katex').forEach((katex) => katex.remove());
+			tempDiv.querySelectorAll('[data-latex], .katex').forEach((katex) => katex.remove());
 
 			tempDiv.querySelectorAll('table').forEach((table) => {
 				table.style.borderCollapse = 'collapse';

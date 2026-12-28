@@ -59,6 +59,7 @@
 	export let bottomPadding = false;
 	export let autoScroll;
 	export let messagesContainerId = 'messages-container';
+	export let scrollContentElement: HTMLElement | null = null;
 	export let branchPointMessageId: string | null = null;
 
 	export let onSelect = (e) => {};
@@ -525,7 +526,7 @@
 	{#if Object.keys(history?.messages ?? {}).length == 0 || (branchPointMessageId && history?.currentId === branchPointMessageId)}
 		<ChatPlaceholder modelIds={selectedModels} {atSelectedModel} {onSelect} />
 	{:else}
-		<div class="w-full pt-2">
+		<div class="w-full pt-2" bind:this={scrollContentElement}>
 			{#key chatId}
 				<section class="w-full" aria-labelledby="chat-conversation">
 					<h2 class="sr-only" id="chat-conversation">{$i18n.t('Chat Conversation')}</h2>

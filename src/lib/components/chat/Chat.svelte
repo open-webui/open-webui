@@ -345,6 +345,7 @@
 	let autoScroll = true;
 	let processing = '';
 	let messagesContainerElement: HTMLDivElement;
+	let messagesContentElement: HTMLElement | null = null;
 	$: lastScrollTop = messagesContainerElement?.scrollTop ?? 0;
 	let lastScrollHeight: number = 0;
 	let userScrolled: boolean = false;
@@ -4068,35 +4069,15 @@
 		return false;
 	};
 
-	const scrollToBottom = async (behavior = 'auto') => {
+	const scrollToBottom = async (behavior: ScrollBehavior = 'auto') => {
 		await tick();
-		if (messagesContainerElement) {
-			messagesContainerElement.scrollTo({
-				top: messagesContainerElement.scrollHeight,
-				behavior
-			});
-			lastScrollTop = messagesContainerElement.scrollTop;
+		if (!messagesContainerElement) return;
 
-			// Re-scroll over two frames as content-visibility resolves estimated message heights.
-			requestAnimationFrame(() => {
-				if (messagesContainerElement && autoScroll) {
-					messagesContainerElement.scrollTo({
-						top: messagesContainerElement.scrollHeight,
-						behavior
-					});
-					lastScrollTop = messagesContainerElement.scrollTop;
-					requestAnimationFrame(() => {
-						if (messagesContainerElement && autoScroll) {
-							messagesContainerElement.scrollTo({
-								top: messagesContainerElement.scrollHeight,
-								behavior
-							});
-							lastScrollTop = messagesContainerElement.scrollTop;
-						}
-					});
-				}
-			});
-		}
+		messagesContainerElement.scrollTo({
+			top: messagesContainerElement.scrollHeight,
+			behavior
+		});
+		lastScrollTop = messagesContainerElement.scrollTop;
 	};
 
 	$: if (
@@ -4115,18 +4096,51 @@
 	const shouldAutoScrollResponse = () =>
 		autoScroll && ($settings?.scrollOnResponseGeneration ?? true);
 
-	let scrollRAF = null;
-	let contentsRAF = null;
-	const autoScrollToBottom = () => {
-		if (!shouldAutoScrollResponse()) return;
+	let scrollRAF: number | null = null;
+	let contentsRAF: ReturnType<typeof setTimeout> | null = null;
 
-		if (!scrollRAF) {
-			scrollRAF = requestAnimationFrame(async () => {
-				scrollRAF = null;
-				if (shouldAutoScrollResponse()) await scrollToBottom();
-			});
-		}
+	const pinToBottom = () => {
+		if (!messagesContainerElement || !shouldAutoScrollResponse()) return;
+
+		messagesContainerElement.scrollTo({
+			top: messagesContainerElement.scrollHeight,
+			behavior: 'auto'
+		});
+		lastScrollTop = messagesContainerElement.scrollTop;
 	};
+
+	// One coalesced scroll write per frame for streaming events and content growth.
+	const autoScrollToBottom = () => {
+		if (!shouldAutoScrollResponse() || scrollRAF !== null) return;
+
+		scrollRAF = requestAnimationFrame(() => {
+			scrollRAF = null;
+			pinToBottom();
+		});
+	};
+
+	let scrollContentResizeObserver: ResizeObserver | null = null;
+	const observeScrollContent = (element: HTMLElement | null) => {
+		scrollContentResizeObserver?.disconnect();
+		scrollContentResizeObserver = null;
+		if (!element || typeof ResizeObserver === 'undefined') return;
+
+		scrollContentResizeObserver = new ResizeObserver(() => {
+			autoScrollToBottom();
+		});
+		scrollContentResizeObserver.observe(element);
+	};
+
+	$: observeScrollContent(messagesContentElement);
+
+	onDestroy(() => {
+		scrollContentResizeObserver?.disconnect();
+		scrollContentResizeObserver = null;
+		if (scrollRAF !== null) {
+			cancelAnimationFrame(scrollRAF);
+			scrollRAF = null;
+		}
+	});
 
 	let processingQueueChats = new Set<string>();
 
@@ -7056,6 +7070,7 @@
 										writeAccess={!!chat?.write_access}
 										bind:history
 										bind:autoScroll
+										bind:scrollContentElement={messagesContentElement}
 										bind:prompt
 										setInputText={(text) => {
 											messageInput?.setTextHandler(text);

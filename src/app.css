@@ -283,6 +283,12 @@ select {
 	animation: fade-in-token 100ms ease-out;
 }
 
+@media (prefers-reduced-motion: reduce) {
+	.fade-in-token {
+		animation: none;
+	}
+}
+
 .katex {
 	text-transform: none;
 }

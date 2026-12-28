@@ -38,6 +38,8 @@
 	import { onDestroy, setContext } from 'svelte';
 	import { replaceTokens, processResponseContent } from '$lib/utils';
 	import { user } from '$lib/stores';
+	import { createMarkdownParseScheduler } from '$lib/utils/markdownParseScheduler';
+	import { preloadKatexStylesheetForTokens } from '$lib/utils/katex';
 
 	import MarkdownTokens from './Markdown/MarkdownTokens.svelte';
 
@@ -79,7 +81,6 @@
 	export let onToolCallResolved = () => {};
 
 	let tokens = [];
-	let pendingUpdate = null;
 	let lastContent = '';
 	let lastParsedContent = '';
 
@@ -92,6 +93,7 @@
 		lastParsedContent = processed;
 
 		tokens = marked.lexer(processed);
+		preloadKatexStylesheetForTokens(tokens, processed);
 		if (!allowHtml || !allowRemoteContent) {
 			marked.walkTokens(tokens, (token) => {
 				if (
@@ -108,26 +110,26 @@
 		}
 	};
 
-	const updateHandler = (content) => {
+	const parseScheduler = createMarkdownParseScheduler(parseTokens);
+
+	/**
+	 * @param {string} content
+	 * @param {boolean} isDone
+	 */
+	const updateHandler = (content, isDone) => {
 		if (content) {
-			if (done || !lastContent) {
-				cancelAnimationFrame(pendingUpdate);
-				pendingUpdate = null;
-				parseTokens();
-			} else if (!pendingUpdate) {
-				pendingUpdate = requestAnimationFrame(() => {
-					pendingUpdate = null;
-					parseTokens();
-				});
+			if (isDone || !lastContent) {
+				parseScheduler.parseNow();
+			} else {
+				parseScheduler.schedule();
 			}
 		}
 	};
 
-	$: updateHandler(content);
+	$: updateHandler(content, done);
 
-	// Throttle parsing to once per animation frame while streaming
 	onDestroy(() => {
-		cancelAnimationFrame(pendingUpdate);
+		parseScheduler.dispose();
 	});
 </script>
 
