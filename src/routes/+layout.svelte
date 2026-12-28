@@ -332,7 +332,7 @@
 					// Changing MFA settings also ends the session, but its recovery codes must stay on screen.
 					if (hasSession() && !mfaManagement)
 						await getSessionUser(getAccessToken()).catch(() => {});
-					if (hasSession() && !isAuthRedirectInProgress) _socket.connect();
+					if (hasSession() && !isAuthRedirectInProgress && !_socket.active) _socket.connect();
 				}, delay);
 			}
 
