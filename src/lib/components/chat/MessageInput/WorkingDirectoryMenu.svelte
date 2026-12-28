@@ -179,7 +179,7 @@
 			>
 				{$i18n.t('Recently Used')}
 			</div>
-			<div class="max-h-60 overflow-y-auto overflow-x-hidden scrollbar-thin">
+			<div class="max-h-[8.4375rem] overflow-y-auto overflow-x-hidden scrollbar-thin">
 				{#each options as path}
 					{@const selected = !!directory && normalize(directory) === path}
 					<div

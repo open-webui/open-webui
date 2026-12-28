@@ -28,7 +28,6 @@
 	let creating = false;
 	let query = '';
 	let tab = '';
-	let menuHeight = 0;
 
 	$: showMachineSetup =
 		$user?.role === 'admin' &&
@@ -85,57 +84,51 @@
 		<span class="truncate">{selected?.name ?? $i18n.t('Folder')}</span>
 		<ChevronDown className="size-2.5 shrink-0" strokeWidth="2.5" />
 	</button>
-	<!-- Keep the folder menu anchored when switching to the shorter machine list. -->
-	<div slot="content" bind:offsetHeight={menuHeight}>
-		<DropdownMenu
-			className="w-60 max-w-[calc(100vw-2rem)]"
-			style={tab === 'terminal' ? `min-height: ${menuHeight}px` : ''}
-		>
-			{#if tab === ''}
-				<SearchInput bind:value={query} placeholder={$i18n.t('Search folders')} />
-				<hr class="border-base-50/30 dark:border-base-800/30" />
-				<div class="dropdown-items max-h-52 overflow-y-auto scrollbar-thin">
-					{#if folderId && !needle}
-						<button type="button" on:click={() => select(null)}>
-							<Folder />{$i18n.t('No folder')}
-						</button>
-					{/if}
-					{#each matches as folder (folder.id)}
-						<button type="button" on:click={() => select(folder.id)}>
-							<Folder className="size-3.5 shrink-0" strokeWidth="1.75" />
-							<span class="min-w-0 flex-1 truncate text-start">{folder.name}</span>
-							{#if folder.id === folderId}<Check className="size-3! shrink-0" />{/if}
-						</button>
-					{:else}
-						{#if needle || showMachineSetup}
-							<div class="px-2 py-1 text-xs text-base-500">{$i18n.t('No folders found')}</div>
-						{/if}
-					{/each}
-				</div>
-				{#if matches.length || folderId || needle || showMachineSetup}
-					<hr class="border-base-50/30 dark:border-base-800/30" />
+	<DropdownMenu slot="content" className="w-60 max-w-[calc(100vw-2rem)]">
+		{#if tab === ''}
+			<SearchInput bind:value={query} placeholder={$i18n.t('Search folders')} />
+			<hr class="border-base-50/30 dark:border-base-800/30" />
+			<div class="dropdown-items max-h-[8.4375rem] overflow-y-auto scrollbar-thin">
+				{#if folderId && !needle}
+					<button type="button" on:click={() => select(null)}>
+						<Folder />{$i18n.t('No folder')}
+					</button>
 				{/if}
-				<button
-					type="button"
-					on:click={() => {
-						show = false;
-						creating = true;
-					}}
-				>
-					<Plus />{$i18n.t('New Folder')}
-				</button>
+				{#each matches as folder (folder.id)}
+					<button type="button" on:click={() => select(folder.id)}>
+						<Folder className="size-3.5 shrink-0" strokeWidth="1.75" />
+						<span class="min-w-0 flex-1 truncate text-start">{folder.name}</span>
+						{#if folder.id === folderId}<Check className="size-3! shrink-0" />{/if}
+					</button>
+				{:else}
+					{#if needle}
+						<div class="px-2 py-1 text-xs text-base-500">{$i18n.t('No folders found')}</div>
+					{/if}
+				{/each}
+			</div>
+			{#if matches.length || folderId || needle}
+				<hr class="border-base-50/30 dark:border-base-800/30" />
 			{/if}
-			{#if showMachineSetup}
-				<MachineMenu
-					inMenu
-					bind:tab
-					{selectedMachineId}
-					locked={machineLocked}
-					showDirectory={false}
-				/>
-			{/if}
-		</DropdownMenu>
-	</div>
+			<button
+				type="button"
+				on:click={() => {
+					show = false;
+					creating = true;
+				}}
+			>
+				<Plus />{$i18n.t('New Folder')}
+			</button>
+		{/if}
+		{#if showMachineSetup}
+			<MachineMenu
+				inMenu
+				bind:tab
+				{selectedMachineId}
+				locked={machineLocked}
+				showDirectory={false}
+			/>
+		{/if}
+	</DropdownMenu>
 </Dropdown>
 
 {#if creating}
