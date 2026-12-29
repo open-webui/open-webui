@@ -40,6 +40,9 @@
 	// Pre-group events by day key so the template reactively updates when events change
 	$: eventsByDay = (() => {
 		const map: Record<string, CalendarEventModel[]> = {};
+		const visibleDays = view === 'month' ? monthDays : timeColumns;
+		const firstVisible = Number(dayKey(visibleDays[0]));
+		const lastVisible = Number(dayKey(visibleDays.at(-1)));
 		for (const e of filteredEvents) {
 			const startMs = e.start_at / NS;
 			const endMs = Math.max(startMs, (e.end_at || e.start_at) / NS - 1);
@@ -51,7 +54,8 @@
 				d.getTime(),
 				new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate()).getTime()
 			);
-			while (d.getTime() <= last) {
+			if (d.getTime() < firstVisible) d.setTime(firstVisible);
+			while (d.getTime() <= Math.min(last, lastVisible)) {
 				const key = d.getTime().toString();
 				(map[key] ??= []).push(e);
 				d.setDate(d.getDate() + 1);

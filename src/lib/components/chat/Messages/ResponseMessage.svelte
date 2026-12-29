@@ -32,6 +32,7 @@
 		createMessagesList,
 		formatMessageTimestamp,
 		formatMessageTimestampFull,
+		messageTimestampDate,
 		removeDetails,
 		removeAllDetails,
 		isInternalMessage,
@@ -1075,7 +1076,7 @@
 							placement="bottom"
 						>
 							<time
-								datetime={new Date(responseTimestamp * 1000).toISOString()}
+								datetime={messageTimestampDate(responseTimestamp * 1000)?.toISOString()}
 								class="ms-1 shrink-0 whitespace-nowrap text-[0.6875rem] tabular-nums text-base-400 dark:text-base-600 select-none"
 							>
 								{formatMessageTimestamp(responseTimestamp * 1000, $i18n.language)}
@@ -1801,7 +1802,7 @@
 											placement="bottom"
 										>
 											<time
-												datetime={new Date(responseTimestamp * 1000).toISOString()}
+												datetime={messageTimestampDate(responseTimestamp * 1000)?.toISOString()}
 												class="hover-reveal ms-1 shrink-0 whitespace-nowrap text-[0.6875rem] tabular-nums text-base-400 dark:text-base-600 select-none"
 											>
 												{formatMessageTimestamp(responseTimestamp * 1000, $i18n.language)}

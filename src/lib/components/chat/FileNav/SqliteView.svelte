@@ -61,21 +61,22 @@
 	const loadPage = () => {
 		if (!db || !selectedTable) return;
 		try {
+			const quotedTable = `"${selectedTable.replace(/"/g, '""')}"`;
 			// Get columns
-			const info = db.exec(`PRAGMA table_info("${selectedTable}")`);
+			const info = db.exec(`PRAGMA table_info(${quotedTable})`);
 			if (info.length > 0) {
 				columns = info[0].values.map((r: any[]) => r[1] as string);
 			}
 
 			// Get total count
-			const countResult = db.exec(`SELECT COUNT(*) FROM "${selectedTable}"`);
+			const countResult = db.exec(`SELECT COUNT(*) FROM ${quotedTable}`);
 			if (countResult.length > 0) {
 				totalRows = countResult[0].values[0][0] as number;
 			}
 
 			// Get page data
 			const offset = page * pageSize;
-			const result = db.exec(`SELECT * FROM "${selectedTable}" LIMIT ${pageSize} OFFSET ${offset}`);
+			const result = db.exec(`SELECT * FROM ${quotedTable} LIMIT ${pageSize} OFFSET ${offset}`);
 			if (result.length > 0) {
 				rows = result[0].values.map((r: any[]) => r.map((v: any) => formatValue(v)));
 			} else {

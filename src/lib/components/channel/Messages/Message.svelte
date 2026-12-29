@@ -607,9 +607,9 @@
 						</div>
 					{:else if (message?.data?.files ?? []).length > 0}
 						<div class="my-2.5 w-full flex overflow-x-auto gap-2 flex-wrap">
-							{#each message?.data?.files as file}
+							{#each message.data.files.filter(Boolean) as file}
 								{@const fileUrl =
-									file.url.startsWith('data') || file.url.startsWith('http')
+									file.url?.startsWith('data') || file.url?.startsWith('http')
 										? file.url
 										: `${WEBUI_API_BASE_URL}/files/${file.url}${file?.content_type ? '/content' : ''}`}
 								<div>

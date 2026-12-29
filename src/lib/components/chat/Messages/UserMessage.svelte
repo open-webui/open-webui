@@ -14,6 +14,7 @@
 		copyToClipboard as _copyToClipboard,
 		formatMessageTimestamp,
 		formatMessageTimestampFull,
+		messageTimestampDate,
 		isRasterImageContentType,
 		isInternalMessage,
 		autoResizeTextarea
@@ -454,7 +455,7 @@
 							placement="bottom"
 						>
 							<time
-								datetime={new Date(message.timestamp * 1000).toISOString()}
+								datetime={messageTimestampDate(message.timestamp * 1000)?.toISOString()}
 								class="{compactPreview ? '' : 'hover-reveal'} {chatBubble && isOwn
 									? 'me-1'
 									: 'ms-1 shrink-0 whitespace-nowrap'} text-[0.6875rem] tabular-nums text-base-400 dark:text-base-600 select-none"

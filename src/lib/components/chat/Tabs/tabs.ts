@@ -1,4 +1,5 @@
 import { v4 as uuidv4 } from 'uuid';
+import { decodeString } from '$lib/utils';
 import type { MachineContext } from '$lib/types';
 import type { MachineTarget } from '$lib/apis/machines';
 import type { FolderSection } from '$lib/utils/folders';
@@ -222,7 +223,7 @@ export function pageAttachment(href: string): { type: string; id: string } | nul
 		artifacts: 'artifact',
 		'workspace/knowledge': 'collection'
 	};
-	return { type: types[type], id: decodeURIComponent(id) };
+	return { type: types[type], id: decodeString(id) };
 }
 
 function removeLayoutGroup(layout: TabLayout, groupId: string): TabLayout | null {

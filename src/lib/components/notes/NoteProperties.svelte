@@ -98,7 +98,7 @@
 
 	const display = (property: NoteProperty) =>
 		property.type === 'list'
-			? property.value.join(', ')
+			? convert(property.value, 'list').join(', ')
 			: property.type === 'date'
 				? dayjs(property.value).locale($i18n.language).format('ll')
 				: property.type === 'datetime'
@@ -242,7 +242,7 @@
 											? 'datetime-local'
 											: 'text'}
 									value={property.type === 'list'
-										? (property.value ?? []).join(', ')
+										? convert(property.value, 'list').join(', ')
 										: (property.value ?? '')}
 									placeholder={$i18n.t('Empty')}
 									aria-label={name}

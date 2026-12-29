@@ -6,7 +6,12 @@
 	const i18n = getContext('i18n');
 
 	import { settings } from '$lib/stores';
-	import { copyToClipboard, isInternalMessage, needsDateSeparator } from '$lib/utils';
+	import {
+		copyToClipboard,
+		isInternalMessage,
+		messageTimestampDate,
+		needsDateSeparator
+	} from '$lib/utils';
 
 	import DateSeparator from '$lib/components/common/DateSeparator.svelte';
 	import MultiResponseMessages from './MultiResponseMessages.svelte';
@@ -63,6 +68,7 @@
 	const showsDateSeparator = (history: any, messageId: string) => {
 		const message = history.messages[messageId];
 		if (!message?.timestamp || isInternalMessage(message)) return false;
+		if (!messageTimestampDate(message.timestamp * 1000)) return false;
 
 		const visited = new Set([messageId]);
 		let previous = history.messages[message.parentId];
