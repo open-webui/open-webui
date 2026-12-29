@@ -27,6 +27,7 @@ from fastapi import (
     applications,
     status,
 )
+from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -636,6 +637,12 @@ app = FastAPI(
 @app.exception_handler(RecurrenceEvaluationTimeout)
 async def recurrence_timeout_handler(request: Request, exc: RecurrenceEvaluationTimeout):
     return JSONResponse(status_code=400, content={'detail': str(exc)})
+
+
+@app.exception_handler(RequestValidationError)
+async def request_validation_handler(request: Request, exc: RequestValidationError):
+    errors = [{key: error[key] for key in ('type', 'loc', 'msg')} for error in exc.errors()]
+    return JSONResponse(status_code=422, content={'detail': errors})
 
 
 # Used by readiness checks to gate traffic until startup work is done.
