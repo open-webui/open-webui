@@ -823,6 +823,16 @@ async def _sync_caldav_calendar(cal, source: dict, tz: Optional[str]) -> dict:
     return state
 
 
+def _event_url(url: str, href: str) -> str:
+    """An event's address on the server of its calendar."""
+    event = urlsplit(href)
+    path = unquote(event.path)
+    calendar_path = unquote(urlsplit(url).path).rstrip('/') + '/'
+    if not path.rstrip('/').startswith(calendar_path) or {'.', '..'} & set(path.split('/')):
+        raise ValueError('The calendar server lists this event outside of its calendar')
+    return urlsplit(url)._replace(path=event.path, query=event.query).geturl()
+
+
 async def _caldav_calendar(calendar_id: str):
     """(calendar, source, auth, owner timezone) when the calendar is on a CalDAV server, else None."""
     from open_webui.models.calendar import Calendars
@@ -919,6 +929,8 @@ async def caldav_save_event(previous, changes: dict) -> Optional[dict]:
     origin = await _caldav_calendar(previous.calendar_id) if (old.get('data') or {}).get('href') else None
     if not target and not origin:
         return None
+    if origin:
+        url = _event_url(origin[1]['url'], old['data']['href'])
     if changes.get('rrule'):
         from open_webui.models.calendar import validate_calendar_rrule
 
@@ -928,7 +940,7 @@ async def caldav_save_event(previous, changes: dict) -> Optional[dict]:
 
     if target and origin and previous.calendar_id == fields['calendar_id']:
         cal, _, auth, tz = target
-        resource, item, _ = await _caldav_read(cal, data['href'], data['key'], auth)
+        resource, item, _ = await _caldav_read(cal, url, data['key'], auth)
         fresh = _ical_event(fields, _resolve_tz(tz), str(item['UID']))
 
         def changed(*names):
@@ -962,7 +974,7 @@ async def caldav_save_event(previous, changes: dict) -> Optional[dict]:
             item.pop(name, None)
             item.add(name, dt.datetime.now(dt.timezone.utc))
         resource.add_missing_timezones()
-        return {**data, 'etag': await _caldav_put(cal, data['href'], auth, resource.to_ical(), data.get('etag'))}
+        return {**data, 'etag': await _caldav_put(cal, url, auth, resource.to_ical(), data.get('etag'))}
 
     if target:
         cal, source, auth, tz = target
@@ -974,7 +986,7 @@ async def caldav_save_event(previous, changes: dict) -> Optional[dict]:
         _set_alarm(item, fields['meta'].get('alert_minutes'))
         resource.add_component(item)
         resource.add_missing_timezones()
-        href = urljoin(source['url'], f'{uid}.ics')
+        href = urljoin(source['url'].rstrip('/') + '/', f'{uid}.ics')
         data = {**data, 'href': href, 'etag': await _caldav_put(cal, href, auth, resource.to_ical()), 'key': uid}
     if origin:
         await caldav_delete_event(previous)
@@ -989,20 +1001,19 @@ async def caldav_delete_event(event) -> None:
     context = await _caldav_calendar(event.calendar_id) if data.get('href') else None
     if not context:
         return
-    cal, _, auth, _ = context
+    cal, source, auth, _ = context
+    url = _event_url(source['url'], data['href'])
     if '/' in (data.get('key') or ''):
-        resource, item, _ = await _caldav_read(cal, data['href'], data['key'], auth)
+        resource, item, _ = await _caldav_read(cal, url, data['key'], auth)
         recurrence_id = item['RECURRENCE-ID']
         resource.subcomponents.remove(item)
         for series in resource.walk('VEVENT'):
             if str(series.get('UID')) == str(item.get('UID')) and series.get('RECURRENCE-ID') is None:
                 series.add('exdate', recurrence_id.dt)
-        await _caldav_put(cal, data['href'], auth, resource.to_ical(), data.get('etag'))
+        await _caldav_put(cal, url, auth, resource.to_ical(), data.get('etag'))
         return
 
-    status, _, _, _ = await _dav(
-        'DELETE', data['href'], auth, **({'If_Match': data['etag']} if data.get('etag') else {})
-    )
+    status, _, _, _ = await _dav('DELETE', url, auth, **({'If_Match': data['etag']} if data.get('etag') else {}))
     if status == 412:
         asyncio.create_task(refresh_subscribed_calendar(cal.id))
         raise ValueError(CALDAV_CONFLICT)
