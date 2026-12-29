@@ -58,6 +58,8 @@ async def get_groups(
             filter['share'] = share
 
     groups = await Groups.get_groups(filter=filter, db=db)
+    if user.role != 'admin' and share:
+        return [GroupInfoResponse(**group.model_dump()) for group in groups]
 
     return groups
 
