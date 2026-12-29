@@ -237,7 +237,7 @@ def page_tags(data: dict) -> dict[str, str]:
 
 def migrate_page_files(page: dict, files: list[dict]) -> None:
     """Consume legacy attachment lists once, preserving existing content and inline images."""
-    content = page['content']
+    content = page['content'] = deepcopy(page['content'])
     existing = {file['id'] for file in get_content_files(content)}
     changed = False
     for file in files:
@@ -274,7 +274,7 @@ def get_note_files(data: dict | None) -> list[dict]:
 
 
 def normalize_pages(data: dict | None, note_title: str | None = None) -> dict:
-    data = deepcopy(data or {})
+    data = dict(data or {})
     if not data.get('pages'):
         data['pages'] = [
             {
@@ -285,6 +285,7 @@ def normalize_pages(data: dict | None, note_title: str | None = None) -> dict:
                 'generation': 0,
             }
         ]
+    data['pages'] = [dict(page) for page in data['pages']]
     if not any(page['id'] == 'main' for page in data['pages']):
         data['pages'].insert(
             0,
@@ -325,7 +326,7 @@ def normalize_pages(data: dict | None, note_title: str | None = None) -> dict:
     pages = data['pages']
     paths = page_paths(pages)
     data['content'] = (
-        deepcopy(pages[0]['content'])
+        pages[0]['content']
         if len(pages) == 1
         else {
             'json': None,
@@ -444,7 +445,7 @@ def apply_page_operation(data: dict, operation: NotePageOperation) -> dict:
             ids[page['id']] = operation.new_id
             if set(ids.values()) & {p['id'] for p in pages}:
                 raise ValueError('A duplicated page ID already exists')
-            copies = deepcopy(branch)
+            copies = [dict(page) for page in branch]
             for copy in copies:
                 copy.update(
                     id=ids[copy['id']],
@@ -475,7 +476,7 @@ def update_page_content(
             key in content and not isinstance(content[key], str) for key in ('md', 'html')
         ):
             raise ValueError('Page content must contain text markdown and HTML')
-        page['content'] = {'json': None, 'html': '', 'md': '', **deepcopy(content)}
+        page['content'] = {'json': None, 'html': '', 'md': '', **content}
         page['revision'] = page.get('revision', 0) + 1
         # Socket snapshots retain their generation. External replacements invalidate old documents.
         if generation is None:
@@ -1198,7 +1199,7 @@ class NoteTable:
                 note_id=note_id,
                 page_id=page['id'],
                 title=page['title'],
-                snapshot=deepcopy(content),
+                snapshot=content,
                 created_at=time.time_ns(),
             )
         )
