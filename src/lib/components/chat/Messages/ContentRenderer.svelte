@@ -206,6 +206,11 @@
 		}
 		floatingButtonsElement?.closeHandler();
 		selectedText = selection.toString();
+		if (!floatingButtonsRange) {
+			document.addEventListener('pointerdown', toolbarInteractionHandler, true);
+			document.addEventListener('focusin', toolbarInteractionHandler, true);
+			document.addEventListener('keydown', keydownHandler);
+		}
 		floatingButtonsRange = range.cloneRange();
 		commentSelection = $config?.features?.enable_comments && $user ? selectedComment() : null;
 	};
@@ -222,6 +227,11 @@
 	};
 
 	const closeFloatingButtons = () => {
+		if (!floatingButtonsRange) return;
+		usingFloatingButtons = false;
+		document.removeEventListener('pointerdown', toolbarInteractionHandler, true);
+		document.removeEventListener('focusin', toolbarInteractionHandler, true);
+		document.removeEventListener('keydown', keydownHandler);
 		commentSelection = null;
 		floatingButtonsRange = null;
 		selectedText = '';
@@ -250,9 +260,6 @@
 	function attachListeners() {
 		if (!listenersAttached && contentContainerElement) {
 			document.addEventListener('selectionchange', updateSelection);
-			document.addEventListener('pointerdown', toolbarInteractionHandler, true);
-			document.addEventListener('focusin', toolbarInteractionHandler, true);
-			document.addEventListener('keydown', keydownHandler);
 			listenersAttached = true;
 		}
 	}
@@ -260,10 +267,8 @@
 	function detachListeners() {
 		if (listenersAttached) {
 			document.removeEventListener('selectionchange', updateSelection);
-			document.removeEventListener('pointerdown', toolbarInteractionHandler, true);
-			document.removeEventListener('focusin', toolbarInteractionHandler, true);
-			document.removeEventListener('keydown', keydownHandler);
 			listenersAttached = false;
+			closeFloatingButtons();
 		}
 	}
 
@@ -385,7 +390,7 @@
 	{/if}
 </div>
 
-{#if floatingButtons}
+{#if floatingButtons && floatingButtonsRange}
 	<FloatingButtons
 		bind:this={floatingButtonsElement}
 		range={floatingButtonsRange}
