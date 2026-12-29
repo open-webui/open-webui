@@ -596,9 +596,11 @@ async def read_hook_variables(request: Request) -> dict:
         return variables
     if int(request.headers.get('content-length') or 0) > HOOK_MAX_BODY:
         raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE)
-    body = await request.body()
-    if len(body) > HOOK_MAX_BODY:
-        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE)
+    body = bytearray()
+    async for chunk in request.stream():
+        body.extend(chunk)
+        if len(body) > HOOK_MAX_BODY:
+            raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE)
     if not body.strip():
         return variables
     try:
