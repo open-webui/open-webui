@@ -153,7 +153,7 @@ def redact_secrets(body: str) -> str:
         rf'"(\w*(?:password|secret|token|key|authorization)s?)"\s*:\s*(?:{quoted}|\[(?:{quoted}|[^\]"])*(?:\]|$))',
         r'"\1": "********"',
         body,
-        flags=re.IGNORECASE,
+        flags=re.IGNORECASE | re.DOTALL,
     )
 
 
