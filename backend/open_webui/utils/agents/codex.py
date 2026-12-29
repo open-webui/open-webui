@@ -37,7 +37,7 @@ class CodexAppServer:
 
     async def _read(self):
         try:
-            async for message in self.transport.read_messages():
+            async for sequence, size, message in self.transport.receive():
                 if 'id' in message and 'method' not in message:
                     future = self.pending.get(message['id'])
                     if future and not future.done():
@@ -46,7 +46,7 @@ class CodexAppServer:
                         else:
                             future.set_result(message.get('result', {}))
                 elif 'method' in message:
-                    await self.events.put(message)
+                    await self.events.put((sequence, size, message))
         except Exception as exc:
             for future in self.pending.values():
                 if not future.done():
@@ -134,9 +134,11 @@ async def run(transport, output, prompt, images, options):
 
         output.steer = steer
         while True:
-            event = await client.events.get()
-            if isinstance(event, Exception):
-                raise event
+            entry = await client.events.get()
+            if isinstance(entry, Exception):
+                raise entry
+            sequence, size, event = entry
+            await transport.acknowledge(sequence, size)
             method, params = event['method'], event.get('params') or {}
             if params.get('turnId') and params['turnId'] != turn_id:
                 continue

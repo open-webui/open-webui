@@ -23,7 +23,10 @@ class MachineTransport:
         self.cursor = 0
         self.sequence = 0
         self.pending = {}
-        self.messages = asyncio.Queue(maxsize=128)
+        self.messages: asyncio.Queue = asyncio.Queue()
+        self.received: int = 0
+        self.received_size: int = 0
+        self.read_size: int = 0
         self.lock = asyncio.Lock()
         self.ready = asyncio.Event()
         self.closed = False
@@ -106,12 +109,18 @@ class MachineTransport:
                                     if pending:
                                         pending[1].set_result(None)
                                 elif frame['type'] == 'output':
-                                    if frame['sequence'] > self.cursor:
-                                        if frame['sequence'] != self.cursor + 1:
+                                    # A reconnect repeats what was received but not read yet.
+                                    if frame['sequence'] > self.received:
+                                        if frame['sequence'] != self.received + 1:
                                             raise ValueError('Agent protocol output was lost')
-                                        await self.messages.put(json.loads(frame['data']))
-                                        self.cursor = frame['sequence']
-                                    await self._send({'type': 'ack', 'sequence': self.cursor})
+                                        self.received = frame['sequence']
+                                        self.received_size += len(frame['data'])
+                                        # Open Terminal waits at this size, but a device can ignore that.
+                                        if self.received_size - self.read_size > 16 * 1024 * 1024:
+                                            raise ValueError('Agent sent too much output at once')
+                                        await self.messages.put(
+                                            (self.received, self.received_size, json.loads(frame['data']))
+                                        )
                                 elif frame['type'] == 'exit':
                                     raise ValueError(frame.get('error') or f'Agent exited ({frame.get("code")})')
                             raise ConnectionError('Agent socket disconnected')
@@ -163,11 +172,22 @@ class MachineTransport:
             if not future.done():
                 future.cancel()
 
-    async def read_messages(self):
+    async def receive(self):
         while True:
             message = await self.messages.get()
             if isinstance(message, Exception):
                 raise message
+            yield message
+
+    async def acknowledge(self, sequence: int, size: int):
+        self.cursor, self.read_size = sequence, size
+        async with self.lock:
+            with contextlib.suppress(ConnectionError, aiohttp.ClientError):
+                await self._send({'type': 'ack', 'sequence': sequence})
+
+    async def read_messages(self):
+        async for sequence, size, message in self.receive():
+            await self.acknowledge(sequence, size)
             yield message
 
     async def close(self):
