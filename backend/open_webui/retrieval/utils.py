@@ -674,6 +674,7 @@ async def query_collection(
     k: int,
     user: UserModel | None = None,
 ) -> dict:
+    collection_names = list(dict.fromkeys(collection_names))
     config = await Config.get_many(
         'rag.enable_hybrid_search',
         'rag.embedding_query_prefix',
@@ -770,6 +771,7 @@ async def query_collection_with_hybrid_search(
     hybrid_bm25_weight: float,
     enable_enriched_texts: bool = False,
 ) -> dict:
+    collection_names = list(dict.fromkeys(collection_names))
     results = []
     last_error = None
     failed_collection_names = set()

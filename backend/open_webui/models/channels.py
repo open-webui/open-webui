@@ -292,9 +292,10 @@ class ChannelTable:
         """
         users = set(user_ids or [])
 
-        for group_id in group_ids or []:
-            group_user_ids = await Groups.get_group_user_ids_by_id(group_id, include_inherited=True, db=db)
-            users.update(group_user_ids)
+        group_user_ids = await Groups.get_group_user_ids_by_ids(
+            list(set(group_ids or [])), include_inherited=True, db=db
+        )
+        users.update(*group_user_ids.values())
 
         if users:
             async with get_async_db_context(db) as db:

@@ -3786,7 +3786,7 @@ async def query_knowledge_files(
 
         elif knowledge_ids:
             # User specified specific KBs
-            for knowledge_id in knowledge_ids:
+            for knowledge_id in dict.fromkeys(knowledge_ids):
                 knowledge = await Knowledges.get_knowledge_by_id(knowledge_id)
                 if knowledge and (
                     user_role == 'admin'

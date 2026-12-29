@@ -889,7 +889,7 @@ async def get_models(
     cwd: str | None = None,
     user=Depends(get_verified_user),
 ):
-    all_models = await get_all_models(request, refresh=refresh, user=user)
+    all_models = await get_all_models(request, refresh=refresh and user.role == 'admin', user=user)
 
     # Keep filter pipelines off the model menu; they work backstage.
     models = [
