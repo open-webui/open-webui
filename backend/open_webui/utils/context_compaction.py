@@ -190,9 +190,7 @@ async def compact_chat_branch(request, user, chat: Any, model_id: str, models: d
     if not current_id:
         return {'ok': True, 'compacted': False, 'reason': 'empty'}
 
-    messages_map = await Chats.get_messages_map_by_chat_id(chat.id)
-    if not messages_map:
-        messages_map = history.get('messages') or {}
+    messages_map = history.get('messages') or await Chats.get_messages_map_by_chat_id(chat.id) or {}
 
     visited_message_ids = set()
     # A summary on a skipped message would be left out of the next request along with it.
@@ -225,9 +223,11 @@ async def compact_chat_branch(request, user, chat: Any, model_id: str, models: d
         summary,
         config['prompt_template'],
     )
-    await Chats.upsert_message_to_chat_by_id_and_message_id(
+    if await Chats.upsert_message_to_chat_by_id_and_message_id(
         chat.id, current_id, {'contextSummary': new_summary, 'contextSummaryReplyId': None}, touch=False
-    )
+    ):
+        messages_map[current_id]['contextSummary'] = new_summary
+        messages_map[current_id]['contextSummaryReplyId'] = None
 
     return {
         'ok': True,
@@ -308,12 +308,11 @@ async def get_chat_context_usage(chat: Any, model_id: str | None = None) -> dict
         current_id = chat_data['messages'][-1].get('id')
 
     # A chat created for an upload has no messages yet; its threshold is still needed.
-    messages_map = await Chats.get_messages_map_by_chat_id(chat.id)
-    messages = [
-        message
-        for message in get_message_list(messages_map or history.get('messages') or {}, current_id)
-        if message.get('role')
-    ]
+    if not current_id:
+        messages = []
+    else:
+        messages_map = history.get('messages') or await Chats.get_messages_map_by_chat_id(chat.id) or {}
+        messages = [message for message in get_message_list(messages_map, current_id) if message.get('role')]
 
     params = ((chat.chat or {}).get('params') or {}).copy()
     if model_id:
