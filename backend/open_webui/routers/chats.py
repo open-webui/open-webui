@@ -53,7 +53,7 @@ from open_webui.runs import (
     stop_item_runs,
 )
 from open_webui.utils.access_control import has_permission, validate_access_grants
-from open_webui.utils.access_control.files import get_accessible_folder_files
+from open_webui.utils.access_control.files import filter_chat_files, get_accessible_folder_files
 from open_webui.utils.access_control.folders import has_folder_move_access, has_folder_write_access
 from open_webui.utils.auth import get_admin_user, get_optional_verified_user, get_verified_user
 from open_webui.utils.chat_fork import build_fork_history
@@ -938,6 +938,7 @@ async def create_new_chat(
 
     try:
         set_message_authors(form_data.chat, user)
+        await filter_chat_files(form_data.chat, user)
         chat = await Chats.insert_new_chat(str(uuid4()), user.id, form_data, db=db)
         await publish_event(
             request,
@@ -969,6 +970,7 @@ async def import_chats(
     try:
         for chat_form in form_data.chats:
             set_message_authors(chat_form.chat, user)
+            await filter_chat_files(chat_form.chat, user)
         chats = await Chats.import_chats(user.id, form_data.chats, db=db)
         responses = await chat_responses(chats, db=db)
         await Tags.ensure_tags_exist(
@@ -1672,6 +1674,7 @@ async def update_chat_by_id(
             if folder_directory and directory != folder_directory:
                 raise HTTPException(status.HTTP_409_CONFLICT, 'Chats in this folder start in its directory')
         set_message_authors(form_data.chat, user)
+        await filter_chat_files(form_data.chat, user, chat)
         touch = 'history' in form_data.chat or 'messages' in form_data.chat
         chat = await Chats.update_chat_by_id(id, form_data.chat, db=db, touch=touch)
         if form_data.variables is not None:
@@ -1756,8 +1759,10 @@ async def add_chat_messages_by_id(
     if not messages:
         return True
 
-    set_message_authors({'history': {'messages': messages}}, user)
-    for message_id, message in messages.items():
+    chat_fields = {'history': {'messages': messages}}
+    set_message_authors(chat_fields, user)
+    await filter_chat_files(chat_fields, user)
+    for message_id, message in chat_fields['history']['messages'].items():
         chat = await Chats.upsert_message_to_chat_by_id_and_message_id(id, message_id, message)
         if chat is None:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=ERROR_MESSAGES.DEFAULT())
@@ -1928,6 +1933,8 @@ async def send_chat_message_event_by_id(
     )
 
     try:
+        if form_data.type == 'files':
+            await filter_chat_files(form_data.data, user)
         if event_emitter:
             await event_emitter(form_data.model_dump())
         else:
@@ -2129,6 +2136,7 @@ async def fork_chat_by_id(
                 message['user_id'] = user.id
                 if message.get('role') == 'user':
                     message['user'] = {'id': user.id, 'name': user.name}
+        await filter_chat_files(updated_chat, user)
     # A chat read through its share link carries its tags in meta; they are copied as links below.
     meta = {
         **({key: value for key, value in (chat.meta or {}).items() if key != 'tags'} if is_owner else {}),
@@ -2281,6 +2289,7 @@ async def clone_shared_chat_by_id(
             message['user_id'] = user.id
             if message.get('role') == 'user':
                 message['user'] = {'id': user.id, 'name': user.name}
+    await filter_chat_files(updated_chat, user)
 
     chats = await Chats.import_chats(
         user.id,

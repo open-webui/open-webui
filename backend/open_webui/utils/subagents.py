@@ -22,6 +22,7 @@ from open_webui.models.config import Config
 from open_webui.models.auths import Auths
 from open_webui.models.users import UserModel, Users
 from open_webui.runs import create_run, has_active_runs, list_run_ids_by_item_id
+from open_webui.utils.access_control.files import filter_chat_files
 from open_webui.utils.auth import create_token, is_verified_user
 from open_webui.utils.chat_id import is_saved_chat_id
 from open_webui.utils.json_codec import JSONCodec
@@ -866,7 +867,9 @@ async def delegate(
         user_message_id = str(uuid4())
         assistant_message_id = str(uuid4())
         prompt = f'{task}\n\n## Context\n{context}' if context else task
-        prompt_files = delegated_files
+        chat_fields = {'files': delegated_files}
+        await filter_chat_files(chat_fields, user)
+        prompt_files = chat_fields['files']
         chat_context = copy.deepcopy(run.get('chat_context') or {})
         # A sub-agent may run another model, so of the parent's params it keeps only these.
         chat_context['params'] = {

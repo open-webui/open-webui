@@ -245,6 +245,7 @@ from open_webui.runs import (
 )
 from open_webui.utils import logger
 from open_webui.utils.access_control import get_model_info, has_permission
+from open_webui.utils.access_control.files import filter_chat_files
 from open_webui.utils.access_control.folders import has_folder_write_access
 from open_webui.utils.actions import chat_action as chat_action_handler
 from open_webui.utils.asgi_middleware import AppHTTPMiddleware, BrowserCORSMiddleware
@@ -1425,6 +1426,7 @@ async def chat_completion(
                         )
 
             if is_saved_chat_id(chat_id):
+                await filter_chat_files(user_message or {}, user)
                 if is_new_chat:
                     # The chat created below is persisted with this folder_id.
                     folder_id = metadata['folder_id']
@@ -1434,6 +1436,8 @@ async def chat_completion(
                             detail=ERROR_MESSAGES.NOT_FOUND,
                         )
 
+                    chat_fields = {'files': metadata.get('files') or []}
+                    await filter_chat_files(chat_fields, user)
                     # Build the full history upfront with ALL assistant placeholders
                     user_message = metadata.get('user_message') or {}
                     user_message_id = user_message.get('id') if user_message else None
@@ -1496,7 +1500,7 @@ async def chat_completion(
                                 ]
                                 if user_message_id
                                 else [],
-                                'files': metadata.get('files') or [],
+                                **chat_fields,
                                 'tags': [],
                                 'timestamp': int(time.time() * 1000),
                             },
@@ -1655,6 +1659,7 @@ async def chat_completion(
                         chat_fields = {'models': selected_chat_models}
                         if metadata.get('files') is not None:
                             chat_fields['files'] = metadata['files']
+                            await filter_chat_files(chat_fields, user, chat)
                         # Rewriting the stored chat is slow on long chats; skip it when nothing changed.
                         if any((chat.chat or {}).get(key) != value for key, value in chat_fields.items()):
                             await Chats.update_chat_by_id(chat_id, chat_fields, touch=False)
