@@ -148,6 +148,7 @@ def get_content_files(content: dict | None) -> list[dict]:
 NOTE_HREF = re.compile(r'(?:https?://[^/\s]+)?/notes/([\w-]+)(?:\?page=([\w-]+))?(?:#([\w-]+))?')
 # Obsidian's tag rule: letters, digits, _, - and / for nesting, with at least one non-digit.
 INLINE_TAG = re.compile(r'(?<![\w#&/])#([\w/-]*[^\W\d][\w/-]*)')
+MAX_LINK_CONTEXT_LENGTH = 2_000
 
 
 def get_content_links(content: dict | None) -> list[dict]:
@@ -156,7 +157,7 @@ def get_content_links(content: dict | None) -> list[dict]:
         return []
     links = []
 
-    def add(href_or_attrs, kind: str, block: dict | None, context: str | None = None):
+    def add(href_or_attrs, kind: str, block: dict | None, context: str):
         if isinstance(href_or_attrs, dict):
             target = (href_or_attrs.get('noteId'), href_or_attrs.get('pageId'), href_or_attrs.get('blockId'))
         else:
@@ -171,18 +172,16 @@ def get_content_links(content: dict | None) -> list[dict]:
                     'target_page_id': target[1] or None,
                     'target_block_id': target[2] or None,
                     'kind': kind,
-                    'context': context
-                    if context is not None
-                    else ''.join(c.get('text', '') for c in (block or {}).get('content') or [] if isinstance(c, dict)),
+                    'context': context,
                     'source_block_id': ((block or {}).get('attrs') or {}).get('id'),
                 }
             )
 
     document = content.get('json')
     if isinstance(document, dict):
-        stack = [(document, None)]
+        stack = [(document, None, '')]
         while stack:
-            node, block = stack.pop()
+            node, block, context = stack.pop()
             if not isinstance(node, dict):
                 continue
             children = node.get('content') or []
@@ -190,16 +189,25 @@ def get_content_links(content: dict | None) -> list[dict]:
                 isinstance(child, dict) and child.get('type') in ('text', 'noteLink') for child in children
             ):
                 block = node
+                context = ''.join(c.get('text') or '' for c in children if isinstance(c, dict))[
+                    :MAX_LINK_CONTEXT_LENGTH
+                ]
             if node.get('type') in ('noteLink', 'noteEmbed'):
-                add(node.get('attrs') or {}, 'embed' if node['type'] == 'noteEmbed' else 'link', block)
+                add(node.get('attrs') or {}, 'embed' if node['type'] == 'noteEmbed' else 'link', block, context)
             for mark in node.get('marks') or []:
                 if isinstance(mark, dict) and mark.get('type') == 'link':
-                    add((mark.get('attrs') or {}).get('href'), 'link', block)
-            stack.extend((child, block) for child in reversed(children))
+                    add((mark.get('attrs') or {}).get('href'), 'link', block, context)
+            stack.extend((child, block, context) for child in reversed(children))
     else:
         html = content.get('html') or markdown.markdown(content.get('md') or '')
-        for link in BeautifulSoup(html, 'html.parser').find_all('a', href=True):
-            add(link['href'], 'link', None, (link.parent or link).get_text())
+        soup = BeautifulSoup(html, 'html.parser')
+        contexts = {}
+        # Children first, so nested text is only joined once.
+        for tag in [*reversed(soup.find_all()), soup]:
+            text = ''.join(contexts[id(c)] if id(c) in contexts else c.get_text() for c in tag.contents)
+            contexts[id(tag)] = text[:MAX_LINK_CONTEXT_LENGTH]
+        for link in soup.find_all('a', href=True):
+            add(link['href'], 'link', None, contexts[id(link.parent)])
     return links
 
 
@@ -1267,7 +1275,15 @@ class NoteTable:
         async with get_async_db_context(db) as db:
             readable = self._has_permission(db, select(Note.id), filter, permission='read')
             stmt = (
-                select(NoteLink, Note.title, Note.data)
+                select(
+                    NoteLink.source_note_id,
+                    NoteLink.source_page_id,
+                    NoteLink.source_block_id,
+                    NoteLink.target_page_id,
+                    NoteLink.target_block_id,
+                    NoteLink.kind,
+                    func.substr(NoteLink.context, 1, MAX_LINK_CONTEXT_LENGTH).label('context'),
+                )
                 .join(Note, Note.id == NoteLink.source_note_id)
                 .where(NoteLink.target_note_id == note_id, NoteLink.source_note_id.in_(readable))
                 .order_by(Note.updated_at.desc(), NoteLink.created_at)
@@ -1280,9 +1296,18 @@ class NoteTable:
                 if pages[0]['id'] == page_id:
                     targets.append(NoteLink.target_page_id.is_(None))
                 stmt = stmt.where(or_(*targets))
+            links = (await db.execute(stmt)).all()
+            notes = await db.execute(
+                select(Note.id, func.substr(Note.title, 1, MAX_LINK_CONTEXT_LENGTH), Note.data).where(
+                    Note.id.in_(stmt.with_only_columns(NoteLink.source_note_id).order_by(None))
+                )
+            )
+            sources = {id: (title, page_paths(normalize_pages(data, title)['pages'])) for id, title, data in notes}
             rows = []
-            for link, title, data in (await db.execute(stmt)).all():
-                paths = page_paths(normalize_pages(data, title)['pages'])
+            for link in links:
+                if link.source_note_id not in sources:
+                    continue
+                title, paths = sources[link.source_note_id]
                 rows.append(
                     {
                         'note_id': link.source_note_id,
