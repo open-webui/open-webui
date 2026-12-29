@@ -395,6 +395,16 @@ async def dispatch_notification_event(app: Any, event: Any) -> None:
     if event.event not in VALID_EVENTS:
         return
 
+    if event.event == CALENDAR_ALERT_EVENT:
+        from open_webui.internal.db import get_async_db
+        from open_webui.utils.inbox import eligible_recipients
+
+        async with get_async_db() as db:
+            if not await eligible_recipients(
+                {event.data['user_id']: event.event}, 'calendar', event.data['calendar_id'], None, db
+            ):
+                return
+
     # Tether delivery is independent of webhooks and of whether a WebUI page is loaded.
     if event.event in {CHAT_FINISHED_EVENT, CHAT_FAILED_EVENT, CALENDAR_ALERT_EVENT}:
         from open_webui.utils.tether import notify

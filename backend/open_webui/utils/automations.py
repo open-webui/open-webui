@@ -1115,7 +1115,7 @@ async def _check_calendar_alerts(app) -> None:
             ):
                 continue
             time_str = f'in {minutes_until} min' if minutes_until > 0 else 'now'
-            from open_webui.utils.inbox import consume_event
+            from open_webui.utils.inbox import consume_event, eligible_recipients
             from open_webui.models.notifications import emit_changes
 
             alert_event = build_event(
@@ -1141,6 +1141,11 @@ async def _check_calendar_alerts(app) -> None:
             await db.commit()
             await emit_changes(recipients)
             await publish_event(request, alert_event)
+            # Whoever made the event may have lost access to the calendar since.
+            if not await eligible_recipients(
+                {event.user_id: alert_event.event}, 'calendar', event.calendar_id, None, db
+            ):
+                continue
 
         await sio.emit(
             'events',
