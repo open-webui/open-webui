@@ -2359,15 +2359,12 @@ class WebhookMessageForm(BaseModel):
     content: str
 
 
-@router.post('/webhooks/{webhook_id}/{token}')
-async def post_webhook_message(
+async def require_webhook(
     request: Request,
     webhook_id: str,
     token: str,
-    form_data: WebhookMessageForm,
     db: AsyncSession = Depends(get_async_session),
-):
-    """Public endpoint to post messages via webhook. No authentication required."""
+) -> ChannelWebhookModel:
     await check_channels_access(request)
 
     # Validate webhook
@@ -2377,7 +2374,18 @@ async def post_webhook_message(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=ERROR_MESSAGES.INVALID_URL,
         )
+    return webhook
 
+
+@router.post('/webhooks/{webhook_id}/{token}')
+async def post_webhook_message(
+    request: Request,
+    webhook_id: str,
+    form_data: WebhookMessageForm,
+    webhook: ChannelWebhookModel = Depends(require_webhook),
+    db: AsyncSession = Depends(get_async_session),
+):
+    """Public endpoint to post messages via webhook. No authentication required."""
     channel = await Channels.get_channel_by_id(webhook.channel_id, db=db)
     if not channel:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
