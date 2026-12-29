@@ -31,7 +31,12 @@ self.onmessage = ({ data }) => {
 				throw new Error();
 			}
 			self.postMessage({ id: data.id, result });
-		} catch {
+		} catch (error) {
+			// The session still works after it refused another member's packet.
+			if (typeof error === 'string' && ['add', 'process'].includes(data.method)) {
+				self.postMessage({ id: data.id });
+				return;
+			}
 			// Fail closed; do not serialize library exceptions or input into logs.
 			self.postMessage({ id: data.id, error: true });
 			session?.free();

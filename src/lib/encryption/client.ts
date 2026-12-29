@@ -290,7 +290,12 @@ export class Conversation {
 		this.view = event;
 		const bindings = JSON.stringify(event.bindings);
 		if (event.kind === 'candidate') {
-			const added = JSON.parse(await this.crypto('add', event.packet, event.sender, bindings));
+			const packet = await this.crypto('add', event.packet, event.sender, bindings);
+			if (!packet) {
+				this.view = await this.send('packet', { kind: 'reject', target: event.sender });
+				return;
+			}
+			const added = JSON.parse(packet);
 			this.view = await this.send('packet', {
 				kind: 'admit',
 				target: event.sender,
@@ -310,7 +315,13 @@ export class Conversation {
 				await this.members();
 			}
 		} else if (event.kind === 'mls') {
-			const result = JSON.parse(await this.crypto('process', event.packet, event.sender, bindings));
+			const processed = await this.crypto('process', event.packet, event.sender, bindings);
+			if (!processed) {
+				// Nothing can be read after a missed key change, and only the host makes those.
+				if (event.sender === event.host) throw new Error();
+				return;
+			}
+			const result = JSON.parse(processed);
 			if (result.kind === 'application') await this.application(result.sender, result.text);
 			else if (result.kind === 'proposal' && this.participation === event.host) {
 				const packet = await this.crypto('commit_updates');
@@ -335,16 +346,21 @@ export class Conversation {
 		});
 	}
 	private async application(sender: Identity, text: string) {
-		const data = JSON.parse(text);
+		let data;
+		try {
+			data = JSON.parse(text);
+		} catch {
+			return;
+		}
 		if (
-			data.session !== this.view?.session ||
+			data?.session !== this.view?.session ||
 			data.channel !== this.channel ||
 			typeof data.id !== 'string' ||
 			!/^[a-f0-9-]{36}$/.test(data.id)
 		)
-			throw new Error();
+			return;
 		if (data.type === 'typing') {
-			if (typeof data.typing !== 'boolean') throw new Error();
+			if (typeof data.typing !== 'boolean') return;
 			const id = sender.participation;
 			if (
 				id === this.participation ||
@@ -375,7 +391,7 @@ export class Conversation {
 				new TextEncoder().encode(data.text).length > 16384 ||
 				this.messageIds.has(data.id)
 			)
-				throw new Error();
+				return;
 			this.messageIds.add(data.id);
 			this.removeTyping(sender.participation);
 			// MLS rejects replay; the bounded ID set additionally rejects repeated app envelopes.
@@ -399,7 +415,7 @@ export class Conversation {
 				})
 			);
 			await this.send('packet', { kind: 'mls', packet });
-		} else throw new Error();
+		}
 	}
 	private removeTyping(id: string) {
 		clearTimeout(this.typingTimers.get(id));
