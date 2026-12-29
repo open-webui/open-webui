@@ -23,7 +23,7 @@ import pycrdt as Y
 from open_webui.env import FRONTEND_BUILD_DIR
 from open_webui.models.canvases import CANVAS_MAPS, Canvases, CanvasModel, normalize_canvas_data, strokes_of
 from open_webui.tools.visualizations import MAX_HTML_BYTES
-from open_webui.utils.validate import IMAGE_FORMATS
+from open_webui.utils.validate import open_image
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 from starlette.datastructures import Headers
 
@@ -1750,7 +1750,7 @@ def draw_canvas(nodes: dict, edges: dict, refs: dict, images: dict, ids: list[st
             continue
         (px, py), (qx, qy) = at([seen[:2], seen[2:]])
         try:
-            with Image.open(io.BytesIO(images[id]), formats=IMAGE_FORMATS) as picture:
+            with open_image(images[id]) as picture:
                 picture = ImageOps.exif_transpose(picture).convert('RGBA')
             across, down = picture.width / (x1 - x0), picture.height / (y1 - y0)
             part = ((seen[0] - x0) * across, (seen[1] - y0) * down, (seen[2] - x0) * across, (seen[3] - y0) * down)

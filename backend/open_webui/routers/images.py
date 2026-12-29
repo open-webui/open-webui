@@ -58,7 +58,7 @@ from open_webui.utils.images.connections import (
 )
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.session_pool import get_session
-from open_webui.utils.validate import IMAGE_FORMATS
+from open_webui.utils.validate import open_image
 from PIL import Image, ImageOps
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -124,7 +124,7 @@ def normalize_openai_edit_image_data_url(data_url: str) -> str:
 
     try:
         image_bytes = base64.b64decode(encoded)
-        with Image.open(io.BytesIO(image_bytes), formats=IMAGE_FORMATS) as image:
+        with open_image(image_bytes) as image:
             orientation = image.getexif().get(274)
             needs_normalization = (
                 mime_type == 'image/mpo'
@@ -158,9 +158,9 @@ def get_masked_image(image_url: str, mask_url: str, painted: bool = True) -> str
     A *painted* mask (the image editor's) is opaque over that area; otherwise the mask is in
     OpenAI's format, already transparent there.
     """
-    with Image.open(io.BytesIO(base64.b64decode(image_url.split(',', 1)[1])), formats=IMAGE_FORMATS) as image:
+    with open_image(base64.b64decode(image_url.split(',', 1)[1])) as image:
         image = ImageOps.exif_transpose(image).convert('RGB')
-    with Image.open(io.BytesIO(base64.b64decode(mask_url.split(',', 1)[1])), formats=IMAGE_FORMATS) as mask:
+    with open_image(base64.b64decode(mask_url.split(',', 1)[1])) as mask:
         alpha = mask.convert('RGBA').getchannel('A').resize(image.size)
         image.putalpha(ImageOps.invert(alpha) if painted else alpha)
     output = io.BytesIO()
@@ -1059,7 +1059,10 @@ async def image_edits(
         masked_image = None
         if mask:
             first_image = form_data.image if isinstance(form_data.image, str) else form_data.image[0]
-            masked_image = await asyncio.to_thread(get_masked_image, first_image, mask, not form_data.mask)
+            try:
+                masked_image = await asyncio.to_thread(get_masked_image, first_image, mask, not form_data.mask)
+            except ValueError as e:
+                raise HTTPException(status_code=400, detail=ERROR_MESSAGES.DEFAULT(str(e)))
         if original:
             form_data.image = [original, *([form_data.image] if isinstance(form_data.image, str) else form_data.image)]
             form_data.prompt += (

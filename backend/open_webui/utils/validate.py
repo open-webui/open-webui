@@ -5,6 +5,7 @@ import re
 from urllib.parse import urlparse
 
 from open_webui.env import (
+    IMAGE_MAX_PIXELS,
     PROFILE_IMAGE_ALLOWED_MIME_TYPES,
     PROFILE_IMAGE_MAX_DATA_URI_SIZE,
 )
@@ -96,11 +97,25 @@ def validate_image_url(url: str, *, file_only: bool = False) -> str:
     )
 
 
-IMAGE_FORMATS = ('PNG', 'JPEG', 'WEBP', 'GIF', 'BMP', 'TIFF', 'AVIF', 'ICO')
+# Formats that state their real size.
+IMAGE_FORMATS = ('PNG', 'JPEG', 'WEBP', 'GIF', 'BMP')
 
 BACKGROUND_IMAGE_MAX_BYTES = 5 * 1024 * 1024
 BACKGROUND_IMAGE_MAX_PIXELS = 25_000_000
 BACKGROUND_IMAGE_MIME_TYPES = {'PNG': 'image/png', 'JPEG': 'image/jpeg', 'WEBP': 'image/webp', 'GIF': 'image/gif'}
+
+
+def open_image(data: bytes) -> Image.Image:
+    """Open an image to decode it: only IMAGE_FORMATS, at most IMAGE_MAX_PIXELS."""
+    try:
+        image = Image.open(io.BytesIO(data), formats=IMAGE_FORMATS)
+        if image.width * image.height <= IMAGE_MAX_PIXELS:
+            return image
+    except Image.UnidentifiedImageError as error:
+        raise ValueError('Image must be a valid PNG, JPEG, WebP, GIF, or BMP file.') from error
+    except Image.DecompressionBombError:
+        pass
+    raise ValueError(f'Image must be at most {IMAGE_MAX_PIXELS / 1_000_000:g} megapixels.')
 
 
 def validate_background_image(data: bytes) -> str:
