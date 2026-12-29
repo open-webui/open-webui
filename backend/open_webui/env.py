@@ -837,6 +837,13 @@ if WEBUI_AUTH and WEBUI_SECRET_KEY == '':
     )
 
 ENABLE_COMPRESSION_MIDDLEWARE = os.getenv('ENABLE_COMPRESSION_MIDDLEWARE', 'True').lower() == 'true'
+# Comma-separated: gzip, brotli, zstd. Peak memory per open download is roughly
+# 0.3 MB for gzip, 5 MB for zstd and 35 MB for brotli.
+COMPRESSION_MIDDLEWARE_ENCODINGS = frozenset(
+    encoding.strip().lower()
+    for encoding in os.getenv('COMPRESSION_MIDDLEWARE_ENCODINGS', 'gzip').split(',')
+    if encoding.strip()
+)
 
 # Admin Account Runtime Creation
 

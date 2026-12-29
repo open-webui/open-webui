@@ -91,6 +91,7 @@ from open_webui.env import (
     AUDIT_LOG_LEVEL,
     BYPASS_MODEL_ACCESS_CONTROL,
     CHANGELOG,
+    COMPRESSION_MIDDLEWARE_ENCODINGS,
     DEPLOYMENT_ID,
     ENABLE_AUDIT_ANONYMOUS_REQUESTS,
     ENABLE_AUDIT_GET_REQUESTS,
@@ -784,8 +785,12 @@ if audit_level != AuditLevel.NONE:
     )
 
 if ENABLE_COMPRESSION_MIDDLEWARE:
-    # Brotli takes up to 35 MB of memory per open download, zstd 5 MB and gzip 0.3 MB.
-    app.add_middleware(CompressMiddleware, zstd=False, brotli=False)
+    app.add_middleware(
+        CompressMiddleware,
+        gzip='gzip' in COMPRESSION_MIDDLEWARE_ENCODINGS,
+        brotli='brotli' in COMPRESSION_MIDDLEWARE_ENCODINGS,
+        zstd='zstd' in COMPRESSION_MIDDLEWARE_ENCODINGS,
+    )
 
 
 # Use pure ASGI middleware to avoid BaseHTTPMiddleware cancellation of in-flight DB work.
