@@ -21,7 +21,7 @@ def apply_jiter_request_json() -> None:
     async def request_json(self) -> Any:
         if not hasattr(self, '_json'):
             body = await self.body()
-            if len(body) > ANONYMOUS_JSON_MAX_BYTES and not getattr(self.state, 'auth_type', None):
+            if len(body) > ANONYMOUS_JSON_MAX_BYTES and getattr(self.state, 'auth_type', None) != 'scim':
                 await get_verified_user(await get_current_user(self, None, None, await bearer_security(self)))
             self._json = JSONCodec.loads(body)
         return self._json

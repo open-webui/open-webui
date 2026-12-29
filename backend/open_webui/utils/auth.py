@@ -8,6 +8,7 @@ import logging
 import os
 import time
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from threading import Lock
 from time import monotonic
@@ -18,6 +19,8 @@ import jwt
 import requests
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from fastapi import BackgroundTasks, Depends, HTTPException, Request, Response, status
+from fastapi.dependencies.models import Dependant
+from fastapi.routing import APIRoute
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from open_webui.constants import ERROR_MESSAGES
 from open_webui.env import (
@@ -681,6 +684,37 @@ async def get_admin_user(user=Depends(get_current_user)):
             detail=ERROR_MESSAGES.ACCESS_PROHIBITED,
         )
     return user
+
+
+def depends_on(dependant: Dependant, call: Callable) -> bool:
+    return dependant.call is call or any(depends_on(entry, call) for entry in dependant.dependencies)
+
+
+def apply_login_before_body() -> None:
+    """FastAPI reads a body before it checks the login, so routes with a body check the login here first."""
+    get_route_handler = APIRoute.get_route_handler
+
+    def get_login_route_handler(self) -> Callable:
+        handler = get_route_handler(self)
+        if not self.body_field or not depends_on(self.dependant, get_current_user):
+            return handler
+        role_checks = [check for check in (get_verified_user, get_admin_user) if depends_on(self.dependant, check)]
+
+        async def handle(request: Request) -> Response:
+            try:
+                user = await get_current_user(request, None, None, await bearer_security(request))
+                for check_role in role_checks:
+                    await check_role(user)
+            except HTTPException:
+                # Read the rest, or a proxy still sending it answers 502
+                while (await request.receive()).get('more_body'):
+                    pass
+                raise
+            return await handler(request)
+
+        return handle
+
+    APIRoute.get_route_handler = get_login_route_handler
 
 
 async def create_admin_user(email: str, password: str, name: str = 'Admin'):

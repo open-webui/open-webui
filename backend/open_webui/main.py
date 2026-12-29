@@ -251,6 +251,7 @@ from open_webui.utils.actions import chat_action as chat_action_handler
 from open_webui.utils.asgi_middleware import AppHTTPMiddleware, BrowserCORSMiddleware
 from open_webui.utils.audit import AuditLevel, AuditLoggingMiddleware, set_audit_model
 from open_webui.utils.auth import (
+    apply_login_before_body,
     create_admin_user,
     decode_token,
     get_admin_user,
@@ -618,6 +619,8 @@ async def lifespan(app: FastAPI):
 
 # Request-body parsing, with jiter when ENABLE_JITER is set; responses keep starlette's and FastAPI's own encoders.
 apply_jiter_request_json()
+
+apply_login_before_body()
 
 # LICENSE covers this Open WebUI API metadata identifier.
 # Do not alter, remove, obscure, or replace it except as LICENSE permits:
