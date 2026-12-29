@@ -517,6 +517,7 @@ async def get_image_data(data: str, headers=None, trusted_base_url: str | None =
                     data,
                     headers=headers,
                     ssl=AIOHTTP_CLIENT_SESSION_SSL,
+                    trace_request_ctx={'allow_other_hosts': True},
                 ) as r,
             ):
                 r.raise_for_status()

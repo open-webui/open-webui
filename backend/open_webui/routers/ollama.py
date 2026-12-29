@@ -267,6 +267,8 @@ async def verify_connection(
                 raise Exception(detail)
 
             return await r.json(loads=JSONCodec.loads)
+    except aiohttp.RedirectClientError as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
     except aiohttp.ClientError as exc:
         log.exception(f'Client error: {exc}')
         raise HTTPException(status_code=500, detail=ERROR_MESSAGES.SERVER_CONNECTION_ERROR)
@@ -1644,6 +1646,7 @@ async def download_file_stream(
                 file_url,
                 headers=headers,
                 ssl=AIOHTTP_CLIENT_SESSION_SSL,
+                trace_request_ctx={'allow_other_hosts': True},
                 timeout=get_client_timeout(stream=True),
             ) as response:
                 if response.status == 416 and current_size > 0:

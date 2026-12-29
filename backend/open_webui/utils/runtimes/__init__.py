@@ -349,6 +349,7 @@ async def huggingface_variants(repo: str, stem: str = '') -> list[dict]:
         f'{CATALOG_URL}/v1/huggingface/models/{repo}' + (f'/quants/{stem}' if stem else ''),
         headers={'User-Agent': f'open-webui/{VERSION}'},
         timeout=aiohttp.ClientTimeout(total=30),
+        trace_request_ctx={'allow_other_hosts': True},
     ) as response:
         if response.status in (401, 404):
             raise MachineError('No public repository with that name on Hugging Face.')

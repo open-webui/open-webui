@@ -26,12 +26,14 @@ via ``close_session()``.
 import logging
 import os
 import socket
+from types import SimpleNamespace
 from typing import Optional
 
 import aiohttp
 from aiohttp.abc import AbstractResolver
 from aiohttp.resolver import DefaultResolver
 from open_webui.env import (
+    AIOHTTP_CLIENT_ALLOW_REDIRECTS,
     AIOHTTP_CLIENT_STREAM_IDLE_TIMEOUT,
     AIOHTTP_CLIENT_TIMEOUT,
     AIOHTTP_POOL_CONNECTIONS,
@@ -40,6 +42,7 @@ from open_webui.env import (
 )
 from open_webui.utils.aws import sign_aws_request
 from open_webui.utils.misc import stream_chunks_handler
+from yarl import URL
 
 log = logging.getLogger(__name__)
 
@@ -91,6 +94,30 @@ def get_client_timeout(stream: bool = False) -> aiohttp.ClientTimeout:
     return _CLIENT_STREAM_TIMEOUT if stream else _CLIENT_TIMEOUT
 
 
+async def block_redirects_to_other_hosts(
+    session: aiohttp.ClientSession, context: SimpleNamespace, params: aiohttp.TraceRequestRedirectParams
+) -> None:
+    """Stop before aiohttp follows a redirect to another host or from https to http."""
+    location = params.response.headers.get('Location') or params.response.headers.get('URI')
+    if AIOHTTP_CLIENT_ALLOW_REDIRECTS or not location:
+        return
+
+    try:
+        origin = params.url.origin()
+        redirect_origin = params.url.join(URL(location)).origin()
+    except ValueError:
+        return  # aiohttp rejects a malformed address itself
+
+    allow_other_hosts = (context.trace_request_ctx or {}).get('allow_other_hosts')
+    is_other_host = redirect_origin.host != origin.host
+    is_downgrade = origin.scheme in ('https', 'wss') and redirect_origin.scheme == 'http'
+    if is_downgrade or (is_other_host and not allow_other_hosts):
+        params.response.close()
+        raise aiohttp.RedirectClientError(
+            f'Redirect from {origin} to {redirect_origin} blocked, AIOHTTP_CLIENT_ALLOW_REDIRECTS is false'
+        )
+
+
 async def get_session() -> aiohttp.ClientSession:
     """Return the shared aiohttp ClientSession, creating it lazily."""
     global _session
@@ -110,12 +137,15 @@ async def get_session() -> aiohttp.ClientSession:
             connector_kwargs['limit_per_host'] = 0  # aiohttp: 0 = unlimited
         connector = aiohttp.TCPConnector(**connector_kwargs)
         timeout = get_client_timeout()
+        redirect_trace = aiohttp.TraceConfig()
+        redirect_trace.on_request_redirect.append(block_redirects_to_other_hosts)
         _session = aiohttp.ClientSession(
             connector=connector,
             timeout=timeout,
             trust_env=True,
             cookie_jar=aiohttp.DummyCookieJar(),
             middlewares=(sign_aws_request,),
+            trace_configs=[redirect_trace],
         )
         log.info(
             'Created shared aiohttp session pool (limit=%s, per_host=%s, dns_ttl=%d)',
