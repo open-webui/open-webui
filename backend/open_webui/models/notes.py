@@ -620,6 +620,23 @@ def merge_note_meta(meta: dict | None, changes: dict | None) -> dict:
     return merged
 
 
+def get_note_properties(meta: dict | None) -> dict[str, dict]:
+    """The note's properties without the malformed ones."""
+    properties = (meta or {}).get('properties')
+    if not isinstance(properties, dict):
+        return {}
+    return {
+        name: value
+        for name, value in properties.items()
+        if isinstance(value, dict) and value.get('type') in PROPERTY_TYPES
+    }
+
+
+def get_note_aliases(meta: dict | None) -> list[str]:
+    aliases = get_note_properties(meta).get('aliases', {}).get('value')
+    return [alias for alias in aliases if isinstance(alias, str)] if isinstance(aliases, list) else []
+
+
 # Forms
 
 
@@ -1311,10 +1328,8 @@ class NoteTable:
                             for page in normalize_pages(data, title)['pages']
                         ],
                         'tags': [tag['name'] for tag in tags.get(id, [])],
-                        'aliases': (((meta or {}).get('properties') or {}).get('aliases') or {}).get('value') or [],
-                        'property_types': {
-                            name: value.get('type') for name, value in ((meta or {}).get('properties') or {}).items()
-                        },
+                        'aliases': get_note_aliases(meta),
+                        'property_types': {name: value['type'] for name, value in get_note_properties(meta).items()},
                     }
                     for id, title, data, meta in notes
                 ],
