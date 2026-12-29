@@ -68,6 +68,24 @@ async def get_history(prompt_id, base_url, api_key):
         return await r.json()
 
 
+async def cancel_prompt(prompt_id: str, base_url: str, api_key: str) -> None:
+    """Cancel a running or queued ComfyUI prompt."""
+    headers = {**default_headers}
+    if api_key:
+        headers['Authorization'] = f'Bearer {api_key}'
+    try:
+        session = await get_session()
+        async with session.post(
+            f'{base_url}/api/jobs/{prompt_id}/cancel',
+            headers=headers,
+            ssl=AIOHTTP_CLIENT_SESSION_SSL,
+            timeout=aiohttp.ClientTimeout(total=5),
+        ) as r:
+            r.raise_for_status()
+    except Exception as e:
+        log.warning('Could not cancel ComfyUI prompt %s: %s', prompt_id, e)
+
+
 async def _ws_run_prompt(ws, workflow, client_id, base_url, api_key) -> dict:
     """Queue a prompt, wait on *ws* for ComfyUI to finish executing it, and return its history entry.
 
@@ -75,17 +93,21 @@ async def _ws_run_prompt(ws, workflow, client_id, base_url, api_key) -> dict:
     """
     prompt_id = (await queue_prompt(workflow, client_id, base_url, api_key))['prompt_id']
 
-    async for msg in ws:
-        if msg.type == aiohttp.WSMsgType.TEXT:
-            message = JSONCodec.loads(msg.data)
-            if message['type'] == 'executing':
-                data = message['data']
-                if data['node'] is None and data['prompt_id'] == prompt_id:
-                    break  # Execution is done
-        elif msg.type in (aiohttp.WSMsgType.CLOSED, aiohttp.WSMsgType.ERROR):
-            log.error(f'WebSocket closed unexpectedly: {msg.type}')
-            break
-        # binary messages (previews) are silently skipped
+    try:
+        async for msg in ws:
+            if msg.type == aiohttp.WSMsgType.TEXT:
+                message = JSONCodec.loads(msg.data)
+                if message['type'] == 'executing':
+                    data = message['data']
+                    if data['node'] is None and data['prompt_id'] == prompt_id:
+                        break  # Execution is done
+            elif msg.type in (aiohttp.WSMsgType.CLOSED, aiohttp.WSMsgType.ERROR):
+                log.error(f'WebSocket closed unexpectedly: {msg.type}')
+                break
+            # binary messages (previews) are silently skipped
+    except asyncio.CancelledError:
+        await asyncio.shield(cancel_prompt(prompt_id, base_url, api_key))
+        raise
 
     history = (await get_history(prompt_id, base_url, api_key))[prompt_id]
     status = history.get('status', {})
