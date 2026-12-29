@@ -78,11 +78,13 @@ export class AudioQueue {
 	}
 
 	next() {
-		this.current = this.queue.shift() ?? null;
+		const url = this.queue.shift() ?? null;
 
-		if (this.current) {
-			const url = this.current;
+		if (url) {
+			const finished = this.current;
+			this.current = url;
 			this.audio.src = url;
+			this.#revoke(finished);
 			this.audio.muted = false;
 			this.audio.play().catch((error) => {
 				if (this.current !== url) return;
@@ -114,6 +116,12 @@ export class AudioQueue {
 		document.removeEventListener('keydown', this._onGesture, true);
 	}
 
+	#revoke(url: string | null) {
+		if (url?.startsWith('blob:')) {
+			URL.revokeObjectURL(url);
+		}
+	}
+
 	/**
 	 * Pause audio and clear queue without firing onStopped.
 	 * Callers that need the callback should invoke it themselves.
@@ -123,6 +131,10 @@ export class AudioQueue {
 		this.audio.currentTime = 0;
 		this.audio.removeAttribute('src');
 		this.audio.load();
+		this.#revoke(this.current);
+		for (const url of this.queue) {
+			this.#revoke(url);
+		}
 		this.queue = [];
 		this.current = null;
 	}

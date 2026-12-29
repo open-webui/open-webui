@@ -585,7 +585,8 @@
 		if ($voiceCall) {
 			return new Promise((resolve) => {
 				const audioElement = callAudioElement;
-				if (!audioElement) {
+				const { signal } = audioAbortController;
+				if (!audioElement || signal.aborted) {
 					resolve(null);
 					return;
 				}
@@ -597,6 +598,7 @@
 					}
 
 					settled = true;
+					signal.removeEventListener('abort', finish);
 					resetAvatarPlayback();
 					audioElement.onplaying = null;
 					audioElement.onwaiting = null;
@@ -607,6 +609,7 @@
 					await new Promise((r) => setTimeout(r, 100));
 					resolve(e);
 				};
+				signal.addEventListener('abort', finish, { once: true });
 
 				audioElement.src = audio.src;
 				// stopAllAudio mutes it; unmuting after play() outside a gesture makes WebKit pause it
@@ -651,6 +654,7 @@
 			audioElement.pause();
 			audioElement.currentTime = 0;
 		}
+		clearAudioCache();
 	};
 
 	let audioAbortController = new AbortController();
@@ -659,8 +663,27 @@
 	const audioCache = new Map();
 	const emojiCache = new Map();
 
+	const clearAudioCache = () => {
+		if (callAudioElement) {
+			callAudioElement.removeAttribute('src');
+			callAudioElement.load();
+		}
+		for (const audio of audioCache.values()) {
+			if (audio instanceof HTMLAudioElement && audio.src) {
+				const src = audio.src;
+				audio.removeAttribute('src');
+				audio.load();
+				URL.revokeObjectURL(src);
+			}
+		}
+		audioCache.clear();
+	};
+
 	const fetchAudio = async (content) => {
+		const { signal } = audioAbortController;
+		if (destroyed || signal.aborted) return;
 		const id = currentMessageId;
+		const isStale = () => destroyed || signal.aborted || audioCache.has(content);
 
 		if (!audioCache.has(content) && !failedMessages[id]) {
 			try {
@@ -672,6 +695,7 @@
 							return null;
 						}
 					);
+					if (isStale()) return;
 					if (emoji) {
 						emojiCache.set(content, emoji);
 					}
@@ -688,6 +712,10 @@
 							toast.error(`${error}`);
 						});
 
+					if (isStale()) {
+						if (url) URL.revokeObjectURL(url);
+						return;
+					}
 					if (url) {
 						audioCache.set(content, new Audio(url));
 					}
@@ -703,8 +731,11 @@
 						}
 					);
 
+					if (isStale()) return;
+
 					if (res) {
 						const blob = await res.blob();
+						if (isStale()) return;
 						const blobUrl = URL.createObjectURL(blob);
 						audioCache.set(content, new Audio(blobUrl));
 					}
@@ -768,6 +799,8 @@
 			} else if (finishedMessages[id] && messages[id] && messages[id].length === 0) {
 				// If the message is finished and there are no more messages to process, break the loop
 				assistantSpeaking = false;
+				audioAbortController.abort();
+				clearAudioCache();
 				break;
 			} else {
 				// No messages to process, sleep for a bit

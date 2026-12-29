@@ -333,6 +333,11 @@
 				}
 			}, 100);
 		} else {
+			const queue = $audioQueue;
+			if (!queue) {
+				speaking = false;
+				return;
+			}
 			$audioQueue.setId(`${message.id}`);
 			$audioQueue.setPlaybackRate($settings.audio?.tts?.playbackRate ?? 1);
 			let synthesizing = true;
@@ -364,6 +369,8 @@
 			const voiceId = getVoiceId();
 			console.debug('Prepared message content for TTS', messageContentParts, 'voice:', voiceId);
 
+			const isStopped = () => signal.aborted || !speaking || $audioQueue !== queue;
+
 			if ($settings.audio?.tts?.engine === 'browser-kokoro') {
 				if (!$TTSWorker) {
 					await TTSWorker.set(
@@ -376,8 +383,7 @@
 				}
 
 				for (const [, sentence] of messageContentParts.entries()) {
-					if (signal.aborted) return;
-					if (!speaking) break;
+					if (isStopped()) break;
 
 					const url = await $TTSWorker
 						.generate({ text: sentence, voice: voiceId })
@@ -388,17 +394,19 @@
 							loadingSpeech = false;
 						});
 
-					if (signal.aborted) return;
+					if (isStopped()) {
+						if (url) URL.revokeObjectURL(url);
+						break;
+					}
 
-					if (url && speaking) {
+					if (url) {
 						$audioQueue.enqueue(url);
 						loadingSpeech = false;
 					}
 				}
 			} else {
 				for (const [, sentence] of messageContentParts.entries()) {
-					if (signal.aborted) return;
-					if (!speaking) break;
+					if (isStopped()) break;
 
 					const res = await synthesizeOpenAISpeech(getAccessToken(), voiceId, sentence).catch(
 						(error) => {
@@ -409,10 +417,11 @@
 						}
 					);
 
-					if (signal.aborted) return;
+					if (isStopped()) break;
 
-					if (res && speaking) {
+					if (res) {
 						const blob = await res.blob();
+						if (isStopped()) break;
 						const url = URL.createObjectURL(blob);
 						$audioQueue.enqueue(url);
 						loadingSpeech = false;
@@ -420,6 +429,10 @@
 				}
 			}
 
+			if (!signal.aborted && isStopped()) {
+				speaking = false;
+				loadingSpeech = false;
+			}
 			synthesizing = false;
 		}
 	};
@@ -727,6 +740,7 @@
 	});
 
 	onDestroy(() => {
+		speakAbort?.abort();
 		clearInterval(getVoicesLoop);
 
 		if (buttonsContainerElement) {
