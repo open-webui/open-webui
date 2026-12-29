@@ -420,13 +420,13 @@ def tool_result_content(tool_result: Any) -> str:
 
 
 def append_to_text_field(item: dict, key: str, value: str) -> None:
-    # Default: keep the existing field intact until concatenation succeeds.
+    # Fallback: keep the existing field intact until concatenation succeeds.
     # Non-string values and str subclasses also use this path to preserve errors.
     if not ENABLE_CHAT_RESPONSE_STREAM_INPLACE_APPEND or type(item[key]) is not str or type(value) is not str:
         item[key] += value
         return
 
-    # Opt-in: dropping the dict's reference lets CPython extend an unshared str
+    # Dropping the dict's reference lets CPython extend an unshared str
     # in place. Only a host that is already out of memory can leave the field empty.
     text = item[key]
     item[key] = ''
