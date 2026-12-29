@@ -288,7 +288,10 @@
 		}
 
 		await tick();
-		const file = blobToFile(audioBlob, 'recording.wav');
+		const ext = audioBlob.type.startsWith('audio/')
+			? audioBlob.type.split('/')[1].split(';')[0] || 'webm'
+			: 'webm';
+		const file = blobToFile(audioBlob, `recording.${ext}`);
 
 		const res = await transcribeAudio(
 			getAccessToken(),
@@ -316,6 +319,7 @@
 
 			// deep copy the audioChunks array
 			const _audioChunks = audioChunks.slice(0);
+			const mimeType = _audioChunks[0]?.type || mediaRecorder?.mimeType || 'audio/webm';
 
 			audioChunks = [];
 			mediaRecorder = false;
@@ -339,7 +343,7 @@
 					];
 				}
 
-				const audioBlob = new Blob(_audioChunks, { type: 'audio/wav' });
+				const audioBlob = new Blob(_audioChunks, { type: mimeType });
 				await transcribeHandler(audioBlob);
 
 				confirmed = false;
@@ -375,8 +379,19 @@
 				}
 			}
 
+			const mimeType = [
+				'audio/webm; codecs=opus',
+				'audio/webm',
+				'audio/ogg; codecs=opus',
+				'audio/mp4',
+				'audio/wav'
+			].find((type) => MediaRecorder.isTypeSupported(type));
+
 			// hardware track muting disabled to prevent backend translation errors with malformed WebM files
-			mediaRecorder = new MediaRecorder(analyseAudio(audioStream));
+			mediaRecorder = new MediaRecorder(
+				analyseAudio(audioStream),
+				mimeType ? { mimeType } : undefined
+			);
 
 			mediaRecorder.onstart = () => {
 				console.log('Recording started');
