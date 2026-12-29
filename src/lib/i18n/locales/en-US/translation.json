@@ -346,7 +346,7 @@
 	"Allow": "Allow",
 	"Allow {{device}} to sign in as {{email}}?": "Allow {{device}} to sign in as {{email}}?",
 	"Allow {{NAME}}?": "Allow {{NAME}}?",
-	"Allow browser notifications for completed responses.": "Allow browser notifications for completed responses.",
+	"Allow browser notifications for completed responses and approval requests.": "Allow browser notifications for completed responses and approval requests.",
 	"Allow Call": "Allow Call",
 	"Allow Chat Controls": "Allow Chat Controls",
 	"Allow Chat Delete": "Allow Chat Delete",

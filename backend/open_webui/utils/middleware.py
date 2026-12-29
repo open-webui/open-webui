@@ -179,7 +179,7 @@ from open_webui.utils.machines import (
     save_tool_result_to_machine,
     upload_files_to_machine,
 )
-from open_webui.utils.tool_approval import complete_tool_call, pending_tool_calls
+from open_webui.utils.tool_approval import complete_tool_call, pending_tool_calls, publish_tool_approval_event
 from open_webui.utils.tool_permissions import (
     ToolApprovalRequired,
     get_tool_permissions_auto_config,
@@ -3872,6 +3872,7 @@ async def resume_tool_calls(request, form_data, user, model, metadata, message) 
                 target['status'] = 'pending'
             if event_emitter:
                 await event_emitter({'type': 'chat:completion', 'data': {'done': False, 'output': output}})
+            await publish_tool_approval_event(request, user, metadata)
             return True
         except BaseException:
             item['status'] = 'incomplete'
@@ -3908,14 +3909,15 @@ async def resume_tool_calls(request, form_data, user, model, metadata, message) 
         if metadata.get('params', {}).get('tool_approval_mode') not in {'full', 'auto'} and not any(
             entry.get('approved') is True for entry in pending
         ):
+            await publish_tool_approval_event(request, user, metadata, question=pending[0].get('name') == 'ask_user')
             return True
 
 
-async def pause_for_tool_approval(chat_id: str, message_id: str, output: list[dict], form_data: dict, metadata: dict):
+async def pause_for_tool_approval(request, user, output: list[dict], metadata: dict):
     result_call_ids = {
         item.get('call_id') for item in output if item.get('type') == 'function_call_output' and item.get('call_id')
     }
-    has_pending_approval = False
+    pending = None
     for item in output:
         if item.get('type') == 'function_call' and not item.get('call_id') and item.get('id'):
             item['call_id'] = item['id']
@@ -3926,15 +3928,15 @@ async def pause_for_tool_approval(chat_id: str, message_id: str, output: list[di
             and item.get('call_id') not in result_call_ids
             and item.get('status') != 'rejected'
         ):
-            if not has_pending_approval:
+            if pending is None:
                 item['status'] = 'pending'
-                has_pending_approval = True
+                pending = item
             elif item.get('status') in {'in_progress', 'completed'}:
                 item['status'] = 'queued'
 
-    await Chats.upsert_message_to_chat_by_id_and_message_id(
-        chat_id,
-        message_id,
+    chat = await Chats.upsert_message_to_chat_by_id_and_message_id(
+        metadata['chat_id'],
+        metadata['message_id'],
         {
             'done': False,
             'output': output,
@@ -3956,6 +3958,10 @@ async def pause_for_tool_approval(chat_id: str, message_id: str, output: list[di
     event_emitter = await get_event_emitter(metadata, update_db=False)
     if event_emitter:
         await event_emitter({'type': 'chat:active', 'data': {'active': True}})
+    if chat and pending and not pending.get('approved'):
+        await publish_tool_approval_event(
+            request, user, metadata, question=pending.get('name') == 'ask_user', title=chat.title
+        )
 
 
 def get_response_data(response):
@@ -5236,9 +5242,7 @@ async def streaming_chat_response_handler(response, ctx):
             async def pause_response():
                 # Save the paused reply, then drop its live copy so a reload shows the saved one.
                 if is_saved_chat_id(metadata.get('chat_id')) and metadata.get('message_id'):
-                    await pause_for_tool_approval(
-                        metadata['chat_id'], metadata['message_id'], full_output(), form_data, metadata
-                    )
+                    await pause_for_tool_approval(request, user, full_output(), metadata)
                 await clear_response_stream(request.app.state.redis, response_stream_run_id)
                 await event_emitter({'type': 'chat:completion', 'data': {'output': full_output()}})
 

@@ -93,6 +93,7 @@ from open_webui.env import (
     ENABLE_AUDIT_ANONYMOUS_REQUESTS,
     ENABLE_AUDIT_GET_REQUESTS,
     ENABLE_BEARER_SESSIONS,
+    ENABLE_EXPO_PUSH,
     ENABLE_COMPRESSION_MIDDLEWARE,
     ENABLE_CUSTOM_MODEL_FALLBACK,
     ENABLE_EASTER_EGGS,
@@ -2034,7 +2035,7 @@ async def resolve_chat_message_tool_call(
     form_data: ResolveToolCallForm,
     user=Depends(get_verified_user),
 ):
-    resolution = await resolve_tool_call_output(id, message_id, form_data, user)
+    resolution = await resolve_tool_call_output(request, id, message_id, form_data, user)
     if resolution['resume'] is None:
         return {'status': True, 'chat_id': id, 'message_id': message_id, 'run_ids': []}
     request.state.tool_approval_resume = (id, message_id, resolution['resume'])
@@ -2578,6 +2579,7 @@ async def get_app_config(request: Request):
                     'enable_notes': config.get('notes.enable'),
                     'enable_comments': config.get('comments.enable'),
                     'enable_notifications': config.get('notifications.enable'),
+                    'enable_expo_push': ENABLE_EXPO_PUSH and config.get('notifications.enable'),
                     'enable_context_compaction': config.get('chat.context_compaction.enable'),
                     'enable_tool_permissions': config.get('chat.tool_permissions.enable'),
                     'enable_tool_permissions_auto': bool(

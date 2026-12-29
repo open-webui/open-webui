@@ -7,13 +7,16 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import and_, func, or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from open_webui.internal.db import get_async_session
 from open_webui.models.notifications import Notification, emit_changes
 from open_webui.utils.inbox import hydrate, visible_clause
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from open_webui.constants import ERROR_MESSAGES
+from open_webui.env import ENABLE_EXPO_PUSH
+from open_webui.models.auth_sessions import AuthSession
 from open_webui.models.config import Config
 from open_webui.utils.access_control import has_permission
 from open_webui.utils.auth import get_verified_user
@@ -35,6 +38,60 @@ log = logging.getLogger(__name__)
 async def _check_notifications_enabled():
     if not await Config.get('notifications.enable'):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
+
+
+class PushRegistration(BaseModel):
+    token: str = Field(max_length=256, pattern=r'^(Expo|Exponent)PushToken\[[A-Za-z0-9_-]+\]$')
+    registration_id: UUID
+
+
+@router.put('/push')
+@router.delete('/push')
+async def set_push_registration(
+    request: Request,
+    form_data: PushRegistration | None = None,
+    user=Depends(get_verified_user),
+    db: AsyncSession = Depends(get_async_session),
+):
+    claims = getattr(request.state, 'claims', None) or {}
+    if request.state.auth_type != 'jwt' or claims.get('typ') != 'session' or not claims.get('sid'):
+        raise HTTPException(403, 'A native session is required.')
+
+    token = registration_id = None
+    if request.method == 'PUT':
+        if not ENABLE_EXPO_PUSH:
+            raise HTTPException(404, ERROR_MESSAGES.NOT_FOUND)
+        await _check_notifications_enabled()
+        if not form_data:
+            raise HTTPException(422, 'A push registration is required.')
+        token, registration_id = form_data.token, str(form_data.registration_id)
+        # A token can survive sign-out and reinstallation. Move it in the same transaction.
+        await db.execute(
+            update(AuthSession)
+            .where(AuthSession.expo_push_token == token, AuthSession.id != claims['sid'])
+            .values(expo_push_token=None, push_registration_id=None)
+        )
+
+    try:
+        result = await db.execute(
+            update(AuthSession)
+            .where(
+                AuthSession.id == claims['sid'],
+                AuthSession.user_id == user.id,
+                AuthSession.refresh_token_id.is_not(None),
+                AuthSession.expires_at > int(time.time()),
+                AuthSession.data['type'].as_string().is_(None),
+            )
+            .values(expo_push_token=token, push_registration_id=registration_id)
+        )
+        if result.rowcount != 1:
+            await db.rollback()
+            raise HTTPException(403, 'A native session is required.')
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(409, 'Push registration changed. Try again.') from None
+    return {'ok': True}
 
 
 async def inbox_page(user, cursor=None, limit=20, clause=None, *, db):

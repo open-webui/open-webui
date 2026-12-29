@@ -1,9 +1,13 @@
+import logging
 from typing import Any, Literal
+from urllib.parse import quote
 from uuid import uuid4
 
-from fastapi import HTTPException, status
+from fastapi import HTTPException, Request, status
 from pydantic import BaseModel
 
+from open_webui.events import EVENTS, publish_event
+from open_webui.utils.chat_id import is_saved_chat_id
 from open_webui.utils.machines import machine_id_of
 from open_webui.constants import ERROR_MESSAGES
 from open_webui.models.chats import Chats
@@ -11,6 +15,8 @@ from open_webui.models.config import Config
 from open_webui.models.users import Users
 from open_webui.socket.main import get_event_emitter
 from open_webui.utils.json_codec import JSONCodec
+
+log = logging.getLogger(__name__)
 
 
 class ResolveToolCallForm(BaseModel):
@@ -29,6 +35,44 @@ def pending_tool_calls(output):
         and (item.get('call_id') or item.get('id')) not in result_ids
         and item.get('status') in {'pending', 'queued', 'requires_approval', 'in_progress'}
     ]
+
+
+async def publish_tool_approval_event(request: Request, user, metadata: dict, *, question=False, title=None):
+    """Notify the person who can resolve the call, once it is saved and actionable."""
+    chat_id = metadata.get('chat_id')
+    if not is_saved_chat_id(chat_id) or any(metadata.get(key) for key in ('internal', 'subagent', 'automation_id')):
+        return
+
+    try:
+        title = title or await Chats.get_chat_title_by_id(chat_id)
+        if not title:
+            return
+        webui_url = (await Config.get('webui.url') or '').rstrip('/')
+        message = 'Waiting for your answer' if question else 'Waiting for approval'
+        # Never copy tool arguments, questions or provider output into a notification.
+        await publish_event(
+            request,
+            EVENTS.CHAT_APPROVAL_REQUESTED,
+            actor=user,
+            subject_id=chat_id,
+            subject_type='chat',
+            data={
+                'user_id': user.id,
+                'chat_id': chat_id,
+                'message_id': metadata.get('message_id'),
+                'question': question,
+                'title': title,
+                'url': f'{webui_url}/c/{quote(chat_id, safe="")}',
+                'message': message,
+            },
+            message=message,
+        )
+        emitter = await get_event_emitter(metadata, update_db=False)
+        if emitter:
+            await emitter({'type': 'chat:approval', 'data': {'title': title, 'question': question}})
+    except Exception:
+        # Notification delivery must never fail the paused reply.
+        log.exception('Failed to publish approval request for chat %s', chat_id)
 
 
 def tool_continuation():
@@ -65,6 +109,7 @@ async def complete_tool_call(chat_id, message_id, call, result):
 
 
 async def resolve_tool_call_output(
+    request: Request,
     chat_id: str,
     message_id: str,
     form_data: ResolveToolCallForm,
@@ -77,6 +122,7 @@ async def resolve_tool_call_output(
             detail=ERROR_MESSAGES.ACCESS_PROHIBITED,
         )
 
+    notify_next = False
     async with Chats.edit_message_output(chat_id, message_id) as message:
         if not message:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
@@ -192,23 +238,24 @@ async def resolve_tool_call_output(
                 output.append(tool_continuation())
                 resume = 'model'
             else:
+                promoted = pending[0]['status'] == 'queued'
                 pending[0]['status'] = 'pending'
                 mode = ((chat.chat or {}).get('params') or {}).get('tool_approval_mode') or (
                     (message.get('meta') or {}).get('params') or {}
                 ).get('tool_approval_mode')
                 if mode == 'auto':
                     resume = 'tools'
+                elif promoted and not pending[0].get('approved'):
+                    notify_next = True
 
-    event_emitter = await get_event_emitter(
-        {
-            'user_id': user.id,
-            'chat_id': chat_id,
-            'message_id': message_id,
-        },
-        update_db=False,
-    )
+    metadata = {'user_id': user.id, 'chat_id': chat_id, 'message_id': message_id}
+    event_emitter = await get_event_emitter(metadata, update_db=False)
     if event_emitter:
         await event_emitter({'type': 'chat:completion', 'data': {'output': output}})
+    if notify_next and (chat.meta or {}).get('type') != 'subagent':
+        await publish_tool_approval_event(
+            request, user, metadata, question=pending[0].get('name') == 'ask_user', title=chat.title
+        )
 
     return {'chat': chat, 'output': output, 'resume': resume}
 

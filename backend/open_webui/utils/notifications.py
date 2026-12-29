@@ -7,7 +7,13 @@ import time
 from typing import Any
 from urllib.parse import urlparse, quote
 
+import aiohttp
+from sqlalchemy import select, update
+
+from open_webui.env import ENABLE_EXPO_PUSH, EXPO_ACCESS_TOKEN
 from open_webui.events import EVENT_DEFINITIONS_BY_NAME, LEGACY_EVENT_NAMES, NOTIFICATION_EVENTS
+from open_webui.internal.db import get_async_db
+from open_webui.models.auth_sessions import AuthSession
 from open_webui.models.config import Config
 from open_webui.models.users import UserModel, Users
 from open_webui.retrieval.web.utils import validate_url
@@ -15,13 +21,17 @@ from open_webui.utils.auth import get_verified_user_by_id
 from open_webui.utils.webhook import post_webhook
 
 
-VALID_EVENTS = set(NOTIFICATION_EVENTS)
-LEGACY_EVENTS = {'chat.response_completed', 'chat.response_failed'}
-VALID_DELIVERY = {'away', 'always'}
 CHAT_FINISHED_EVENT = 'chat.response_completed'
 CHAT_FAILED_EVENT = 'chat.response_failed'
+CHAT_APPROVAL_EVENT = 'chat.approval_requested'
 CHANNEL_MESSAGE_EVENT = 'channel.message_posted'
 CALENDAR_ALERT_EVENT = 'calendar.alert_triggered'
+
+VALID_EVENTS = set(NOTIFICATION_EVENTS)
+LEGACY_EVENTS = {CHAT_FINISHED_EVENT, CHAT_FAILED_EVENT}
+# Migrating an old webhook must not subscribe it to approval requests.
+MIGRATED_EVENTS = VALID_EVENTS - {CHAT_APPROVAL_EVENT}
+VALID_DELIVERY = {'away', 'always'}
 
 DEFAULT_TARGET_ID = 'webhook'
 DESCRIPTION_DEFAULT = object()
@@ -113,7 +123,7 @@ async def _notifications_for_user(user: UserModel) -> dict[str, Any]:
                     'id': DEFAULT_TARGET_ID,
                     'type': 'webhook',
                     'enabled': True,
-                    'events': sorted(VALID_EVENTS),
+                    'events': sorted(MIGRATED_EVENTS),
                     'delivery': 'away',
                     'config': {'url': legacy_url},
                 }
@@ -139,7 +149,7 @@ async def _notifications_for_user(user: UserModel) -> dict[str, Any]:
                     and str((target.get('config') or {}).get('url') or '').strip() == legacy_url
                     and set(target.get('events') or []) == LEGACY_EVENTS
                 ):
-                    target['events'] = sorted(VALID_EVENTS)
+                    target['events'] = sorted(MIGRATED_EVENTS)
                     changed = True
             notifications['legacy_notification_events_migrated'] = True
             if changed:
@@ -271,7 +281,7 @@ async def _send_webhook(
 def _notification_webhook_content(event: Any) -> tuple[str, str, dict[str, Any], str | None]:
     data = event.data or {}
 
-    if event.event == CHAT_FINISHED_EVENT:
+    if event.event in {CHAT_FINISHED_EVENT, CHAT_APPROVAL_EVENT}:
         title = str(data.get('title') or event.message or 'Chat finished')
         content = str(data.get('message') or '')
         url = str(data.get('url') or '')
@@ -280,7 +290,7 @@ def _notification_webhook_content(event: Any) -> tuple[str, str, dict[str, Any],
             f'**{title}**',
             body,
             {
-                'action': 'chat',
+                'action': 'chat_approval' if event.event == CHAT_APPROVAL_EVENT else 'chat',
                 'message': content,
                 'title': title,
                 'url': url,
@@ -391,12 +401,78 @@ async def notify_target(
     return {'ok': True, 'target_id': item.get('id')}
 
 
+async def send_approval_push(event: Any) -> None:
+    data = event.data or {}
+    user_id, chat_id = data.get('user_id'), data.get('chat_id')
+    if not user_id or not chat_id or not await Config.get('notifications.enable'):
+        return
+
+    async with get_async_db() as db:
+        devices = (
+            await db.execute(
+                select(AuthSession.expo_push_token, AuthSession.push_registration_id).where(
+                    AuthSession.user_id == user_id,
+                    AuthSession.refresh_token_id.is_not(None),
+                    AuthSession.expires_at > int(time.time()),
+                    AuthSession.expo_push_token.is_not(None),
+                    AuthSession.push_registration_id.is_not(None),
+                )
+            )
+        ).all()
+    if not devices or not await get_verified_user_by_id(user_id):
+        return
+
+    # One project per Expo request. A server may have clients from different builds.
+    headers = {'Authorization': f'Bearer {EXPO_ACCESS_TOKEN}'} if EXPO_ACCESS_TOKEN else {}
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10), headers=headers) as client:
+        for token, registration_id in devices:
+            # Only the routing identifiers and a fixed message may leave the server.
+            payload = {
+                'to': token,
+                'title': 'Open WebUI',
+                'body': 'Waiting for your answer' if data.get('question') else 'Waiting for approval',
+                'channelId': 'approvals',
+                'sound': 'default',
+                'ttl': 300,
+                'data': {'type': event.event, 'chatId': chat_id, 'registrationId': registration_id},
+            }
+            try:
+                async with client.post(
+                    'https://exp.host/--/api/v2/push/send', json=payload, allow_redirects=False
+                ) as response:
+                    if response.status != 200:
+                        log.warning('Expo rejected approval notification (HTTP %s)', response.status)
+                        continue
+                    ticket = (await response.json()).get('data') or {}
+                if isinstance(ticket, list):
+                    ticket = ticket[0]
+                if ticket.get('status') == 'ok':
+                    continue
+                if (ticket.get('details') or {}).get('error') == 'DeviceNotRegistered':
+                    # A token may have rotated or moved to a new session during delivery.
+                    async with get_async_db() as db:
+                        await db.execute(
+                            update(AuthSession)
+                            .where(
+                                AuthSession.expo_push_token == token,
+                                AuthSession.push_registration_id == registration_id,
+                            )
+                            .values(expo_push_token=None, push_registration_id=None)
+                        )
+                        await db.commit()
+                else:
+                    log.warning('Expo did not accept approval notification')
+            except Exception as exc:
+                # Provider responses and database exceptions can contain push tokens.
+                log.warning('Expo approval notification failed (%s)', type(exc).__name__)
+
+
 async def dispatch_notification_event(app: Any, event: Any) -> None:
     if event.event not in VALID_EVENTS:
         return
 
     # Tether delivery is independent of webhooks and of whether a WebUI page is loaded.
-    if event.event in {CHAT_FINISHED_EVENT, CHAT_FAILED_EVENT, CALENDAR_ALERT_EVENT}:
+    if event.event in {CHAT_FINISHED_EVENT, CHAT_FAILED_EVENT, CHAT_APPROVAL_EVENT, CALENDAR_ALERT_EVENT}:
         from open_webui.utils.tether import notify
 
         data = event.data or {}
@@ -410,6 +486,12 @@ async def dispatch_notification_event(app: Any, event: Any) -> None:
                 await notify(data.get('user_id'), event.id, f'{title} / Open WebUI', body, path)
             except Exception:
                 log.exception('Tether notification delivery failed for event %s', event.id)
+
+    if event.event == CHAT_APPROVAL_EVENT and ENABLE_EXPO_PUSH:
+        try:
+            await send_approval_push(event)
+        except Exception as exc:
+            log.warning('Mobile notification delivery failed (%s)', type(exc).__name__)
 
     if not await Config.get('ui.enable_user_webhooks'):
         return

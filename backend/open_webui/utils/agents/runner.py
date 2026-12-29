@@ -157,7 +157,7 @@ async def run(request, form_data, user, metadata, model):
         else:
             # The agent can't continue from an earlier turn: start a new conversation from the transcript.
             previous = {key: value for key, value in previous.items() if key != 'session_id'}
-    output = Output(metadata, user, transport.raise_if_failed, form_data)
+    output = Output(request, metadata, user, transport.raise_if_failed, form_data)
     output.state = {
         # A fork is a new native conversation, which records its own id once the agent reports it.
         **{

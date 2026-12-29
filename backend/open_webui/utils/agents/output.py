@@ -12,6 +12,7 @@ from open_webui.runs import append_response_stream, clear_response_stream, save_
 from open_webui.utils.auth import create_token
 from open_webui.utils.misc import sanitize_data_for_db
 from open_webui.utils.redis import get_redis_client
+from open_webui.utils.tool_approval import publish_tool_approval_event
 from open_webui.utils.tool_permissions import requires_tool_approval
 from redis.asyncio import Redis
 
@@ -19,7 +20,8 @@ from redis.asyncio import Redis
 class Output:
     """Use WebUI's persisted output cards; each item keeps the provider's own event in provider_data."""
 
-    def __init__(self, metadata, user, check_connection, form_data):
+    def __init__(self, request, metadata, user, check_connection, form_data):
+        self.request = request
         self.metadata, self.user = metadata, user
         self.form_data = form_data
         self.check_connection = check_connection
@@ -293,6 +295,7 @@ class Output:
         pending = resolution is None
         if resolution is None:
             await self.flush(force=True, persist=True)
+            await publish_tool_approval_event(self.request, self.user, self.metadata, question=name == 'ask_user')
         deadline = time.monotonic() + timeout if timeout is not None else None
         # Persisted resolutions work across workers and survive browser refreshes.
         while True:

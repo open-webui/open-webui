@@ -257,6 +257,11 @@ class EventDefinitions(BaseModel):
     CHAT_RESPONSE_FAILED: EventDefinition = EventDefinition(
         name='chat.response_failed', description='A chat response failed.', message='Chat failed'
     )
+    CHAT_APPROVAL_REQUESTED: EventDefinition = EventDefinition(
+        name='chat.approval_requested',
+        description='A chat is waiting for a tool approval or an answer.',
+        message='Waiting for approval',
+    )
     CHAT_IMPORTED: EventDefinition = EventDefinition(
         name='chat.imported', description='A chat was imported.', message='Chat imported'
     )
@@ -800,6 +805,7 @@ EVENT_CATALOG_SET = set(EVENT_CATALOG)
 NOTIFICATION_EVENTS = (
     EVENTS.CHAT_RESPONSE_COMPLETED.name,
     EVENTS.CHAT_RESPONSE_FAILED.name,
+    EVENTS.CHAT_APPROVAL_REQUESTED.name,
     EVENTS.CHANNEL_MESSAGE_POSTED.name,
     EVENTS.CALENDAR_ALERT_TRIGGERED.name,
     EVENTS.AUTOMATION_RUN_FAILED.name,

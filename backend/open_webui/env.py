@@ -1249,6 +1249,10 @@ PIP_PACKAGE_INDEX_OPTIONS = os.getenv('PIP_PACKAGE_INDEX_OPTIONS', '').split()
 
 ENABLE_VERSION_UPDATE_CHECK = os.getenv('ENABLE_VERSION_UPDATE_CHECK', 'true').lower() == 'true'
 OFFLINE_MODE = os.getenv('OFFLINE_MODE', 'false').lower() == 'true'
+ENABLE_EXPO_PUSH = (
+    not OFFLINE_MODE and ENABLE_BEARER_SESSIONS and os.getenv('ENABLE_EXPO_PUSH', 'false').lower() == 'true'
+)
+EXPO_ACCESS_TOKEN = os.getenv('EXPO_ACCESS_TOKEN', '')
 
 if OFFLINE_MODE:
     os.environ['HF_HUB_OFFLINE'] = '1'

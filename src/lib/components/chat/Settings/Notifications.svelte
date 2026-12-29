@@ -62,6 +62,10 @@
 			event: 'chat.response_failed',
 			label: 'Chat failed',
 			description: 'A chat run failed.'
+		},
+		{
+			event: 'chat.approval_requested',
+			label: 'Waiting for approval'
 		}
 	];
 	let loadingTargets = false;
@@ -237,7 +241,7 @@
 				/>
 			</UserSettingRow>
 			<p class="-mt-0.5 text-[0.6875rem] text-base-500 dark:text-base-400">
-				{$i18n.t('Allow browser notifications for completed responses.')}
+				{$i18n.t('Allow browser notifications for completed responses and approval requests.')}
 			</p>
 
 			<UserSettingRow

@@ -602,9 +602,15 @@
 
 		// Only these events act below. Stream chunks return here, before the
 		// focus check and checkVisibility(), which forces a style recalculation.
+		const approval = type === 'chat:approval';
 		if (
 			event?.internal ||
-			!((type === 'chat:completion' && data?.done) || type === 'chat:title' || type === 'chat:tags')
+			!(
+				approval ||
+				(type === 'chat:completion' && data?.done) ||
+				type === 'chat:title' ||
+				type === 'chat:tags'
+			)
 		) {
 			return;
 		}
@@ -626,13 +632,17 @@
 			.querySelector(`[data-chat-id="${CSS.escape(event.chat_id)}"]`)
 			?.checkVisibility();
 		if ((!isVisible && !$temporaryChat) || isInBackground) {
-			if (type === 'chat:completion') {
+			if (approval || type === 'chat:completion') {
 				const { done, content, output, title, has_upcoming_reply } = data;
 				const displayTitle = title || $i18n.t('New Chat');
-				const contentPreview = cleanText(removeAllDetails(getOutputText(output) || content || ''));
+				const contentPreview = approval
+					? data.question
+						? $i18n.t('Waiting for your answer')
+						: $i18n.t('Waiting for approval')
+					: cleanText(removeAllDetails(getOutputText(output) || content || ''));
 
 				// Another reply follows, e.g. once a subagent reports back.
-				if (done && !has_upcoming_reply) {
+				if (approval || (done && !has_upcoming_reply)) {
 					if (
 						($settings?.notificationSound ?? true) &&
 						($settings?.notificationSoundAlways ?? false) &&

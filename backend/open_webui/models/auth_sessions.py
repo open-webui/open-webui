@@ -14,6 +14,9 @@ class AuthSession(Base):
     id = Column(Text, primary_key=True)
     user_id = Column(Text, nullable=True)
     refresh_token_id = Column(Text, nullable=True)
+    # Kept out of AuthSessionModel, client-visible session lists and refresh rotations.
+    expo_push_token = Column(Text, nullable=True)
+    push_registration_id = Column(Text, nullable=True)
     data = Column(JSON, nullable=False)
     created_at = Column(BigInteger, nullable=False)
     updated_at = Column(BigInteger, nullable=False)
@@ -22,6 +25,7 @@ class AuthSession(Base):
     __table_args__ = (
         Index('idx_auth_session_user', 'user_id'),
         Index('idx_auth_session_expires', 'expires_at'),
+        Index('idx_auth_session_expo_push_token', 'expo_push_token', unique=True),
     )
 
 
