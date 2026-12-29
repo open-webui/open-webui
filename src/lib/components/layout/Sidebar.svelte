@@ -886,16 +886,12 @@
 		initChatList();
 	};
 
-	const pinDropHandler = async ({ type, id, item }) => {
+	const pinDropHandler = async ({ type, id }) => {
 		if (type === 'folder' || type === 'note') {
 			if (!isPinned($pins, type, id)) await togglePin(getAccessToken(), type, id);
 		} else if (type === 'chat') {
 			const chat = await getChatById(getAccessToken(), id).catch(() => null);
-			if (!chat) {
-				if (item) await importChatHandler([item], true);
-				return;
-			}
-			if (chat.pinned) return;
+			if (!chat || chat.pinned) return;
 
 			const res = await toggleChatPinnedStatusById(getAccessToken(), id).catch((error) => {
 				toast.error(`${error}`);
@@ -2075,7 +2071,7 @@
 												}}
 										onAddLabel={$i18n.t('New Folder')}
 										on:drop={async (e) => {
-											const { type, id, item } = e.detail;
+											const { type, id } = e.detail;
 
 											if (type === 'folder') {
 												// Dropped on the section itself: top level, outside any section of yours.
@@ -2256,29 +2252,12 @@
 											importChatHandler(e.detail);
 										}}
 										on:drop={async (e) => {
-											const { type, id, item } = e.detail;
+											const { type, id } = e.detail;
 
 											if (type === 'chat') {
 												let chat = await getChatById(getAccessToken(), id).catch((error) => {
 													return null;
 												});
-												if (!chat && item) {
-													if (!canImportChats) {
-														toast.error($i18n.t('Access prohibited'));
-														return;
-													}
-
-													chat = await importChats(getAccessToken(), [
-														{
-															chat: item.chat,
-															meta: item?.meta ?? {},
-															pinned: false,
-															folder_id: null,
-															created_at: item?.created_at ?? null,
-															updated_at: item?.updated_at ?? null
-														}
-													]);
-												}
 
 												if (chat) {
 													console.log(chat);
