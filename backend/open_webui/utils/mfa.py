@@ -27,6 +27,7 @@ from open_webui.utils.rate_limit import RateLimiter
 from pydantic import BaseModel, StrictBool, ValidationError
 from sqlalchemy import select, update
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 CHALLENGE_SECONDS = 300
 LIMIT_SECONDS = 900
@@ -44,8 +45,8 @@ class MfaConfigForm(BaseModel):
     MFA_ALLOW_TRUSTED_HEADER_BYPASS: StrictBool = False
 
 
-async def get_mfa_config() -> MfaConfigForm:
-    values = await Config.get_many(*MFA_CONFIG_KEYS.values())
+async def get_mfa_config(db: AsyncSession | None = None) -> MfaConfigForm:
+    values = await Config.get_many(*MFA_CONFIG_KEYS.values(), db=db)
     return MfaConfigForm(
         **{field: values[key] for field, key in MFA_CONFIG_KEYS.items() if values.get(key) is not None}
     )

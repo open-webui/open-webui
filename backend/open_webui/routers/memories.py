@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import logging
 from typing import Literal
 
@@ -12,7 +11,6 @@ from open_webui.models.config import Config
 from open_webui.models.memories import Memories, MemoryModel, MemoryUserResponse
 from open_webui.models.users import UserModel, Users
 from open_webui.retrieval.vector.async_client import ASYNC_VECTOR_DB_CLIENT
-from open_webui.retrieval.vector.main import SearchResult
 from open_webui.routers.folders import check_folder_read_access
 from open_webui.utils.access_control import has_permission
 from open_webui.utils.access_control.folders import has_folder_access, has_folder_write_access
@@ -26,6 +24,7 @@ from open_webui.utils.memory import (
     memory_vector_text,
     read_memory_path_rows,
     search_memory_rows,
+    search_memory_vectors,
     validate_memory_operations,
 )
 from pydantic import BaseModel
@@ -401,51 +400,8 @@ async def query_memory(
     )
     if not memories:
         raise HTTPException(status_code=404, detail='No memories found for user')
-    visible_ids = {memory.id for memory in memories}
-    # Folder memories are in the collections of whoever added them.
-    sources = {(memory.user_id, memory.folder_id) for memory in memories}
 
-    vector = await request.app.state.EMBEDDING_FUNCTION(
-        form_data.content, prefix=await Config.get('rag.embedding_query_prefix'), user=user
-    )
-
-    results = await asyncio.gather(
-        *(
-            ASYNC_VECTOR_DB_CLIENT.search(
-                collection_name=f'user-memory-{memory_user_id}',
-                vectors=[vector],
-                filter={'folder_id': folder_id} if folder_id else None,
-                limit=form_data.k,
-            )
-            for memory_user_id, folder_id in sources
-        ),
-        return_exceptions=True,
-    )
-
-    # Apply the RAG relevance threshold; top-K results can include unrelated memories.
-    relevance_threshold = await Config.get('rag.relevance_threshold', 0.0)
-    matches = {}
-    for result in results:
-        if isinstance(result, HTTPException):
-            raise result
-        if isinstance(result, Exception):
-            log.error(f'Memory search failed: {result}')
-            continue
-        if not result or not result.ids or not result.ids[0]:
-            continue
-        for id, document, metadata, score in zip(
-            result.ids[0], result.documents[0], result.metadatas[0], result.distances[0]
-        ):
-            if id in visible_ids and (relevance_threshold <= 0.0 or score >= relevance_threshold):
-                matches[id] = (document, metadata, score)
-
-    ranked = sorted(matches.items(), key=lambda match: match[1][2], reverse=True)
-    return SearchResult(
-        ids=[[id for id, _ in ranked]],
-        documents=[[document for _, (document, _, _) in ranked]],
-        metadatas=[[metadata for _, (_, metadata, _) in ranked]],
-        distances=[[score for _, (_, _, score) in ranked]],
-    )
+    return await search_memory_vectors(request, form_data.content, memories, user, limit=form_data.k)
 
 
 @router.post('/search', response_model=list[MemoryModel])
