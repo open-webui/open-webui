@@ -298,6 +298,9 @@ export function visualizationRuntime(safeCut: (source: string) => number) {
 					)) {
 						appendScript(scripts[Number(placeholder.dataset.owuiScript)], placeholder);
 					}
+					// The frame loaded before this HTML arrived.
+					document.dispatchEvent(new Event('DOMContentLoaded', { bubbles: true }));
+					window.dispatchEvent(new Event('load'));
 				}
 				initialized = true;
 				initializing = false;
