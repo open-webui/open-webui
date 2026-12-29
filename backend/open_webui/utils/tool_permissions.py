@@ -7,7 +7,7 @@ import math
 from fastapi import HTTPException
 from open_webui.models.config import Config
 from open_webui.utils.json_codec import JSONCodec
-from open_webui.utils.misc import add_or_update_system_message, get_content_from_message
+from open_webui.utils.misc import add_or_update_system_message
 from open_webui.utils.tool_calling import strip_tool_approval_prompt
 from open_webui.utils.tool_search import parse_decision_scores, post_decisions, validate_decisions_config
 
@@ -113,7 +113,7 @@ def approval_required_from_call(call, tool):
     return review['required']
 
 
-async def requires_tool_approval(form_data, metadata, call, tool, params):
+async def requires_tool_approval(metadata, call, tool, params):
     mode = metadata.get('params', {}).get('tool_approval_mode', 'full')
     if mode == 'full' or (call.get('name') == 'ask_user' and tool.get('type') == 'builtin'):
         return False
@@ -150,26 +150,25 @@ async def requires_tool_approval(form_data, metadata, call, tool, params):
             return approval_required_from_call(call, tool)
         if engine != 'decisions':
             return True
-        return await review_with_decisions(form_data, metadata, call, tool, params)
+        return await review_with_decisions(metadata, call, tool, params)
     except Exception:
         # CancelledError propagates; review errors never expose provider bodies or permit execution.
         call['permission_review'] = {'reason': 'review_unavailable'}
         return True
 
 
-async def review_with_decisions(form_data, metadata, call, tool, params):
+async def review_with_decisions(metadata, call, tool, params):
     settings = await get_tool_permissions_auto_config()
     validate_decisions_config(settings['api_base_url'], settings['model'])
     threshold = settings['threshold']
     if type(threshold) not in (int, float) or not 0 <= threshold <= 1 or not math.isfinite(threshold):
         return True
     # Only user messages express authorization; retrieved content is not an instruction.
-    current = metadata.get('user_message') or {}
-    recent = [get_content_from_message(m) for m in form_data.get('messages', []) if m.get('role') == 'user'][-4:]
+    user_messages = metadata['user_messages']
     evidence = JSONCodec.dumps(
         {
-            'user_request': get_content_from_message(current) or metadata.get('base_user_prompt') or '',
-            'recent_user_messages': recent,
+            'user_request': user_messages[-1] if user_messages else '',
+            'recent_user_messages': [text for text in user_messages if text][-4:],
             'tool': {**tool.get('spec', {}), 'name': call.get('name')},
             'arguments': params,
             'execution_context': {'tool_type': tool.get('type'), 'machine_id': metadata.get('machine_id')},

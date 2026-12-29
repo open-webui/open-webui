@@ -19,9 +19,8 @@ from redis.asyncio import Redis
 class Output:
     """Use WebUI's persisted output cards; each item keeps the provider's own event in provider_data."""
 
-    def __init__(self, metadata, user, check_connection, form_data):
+    def __init__(self, metadata, user, check_connection):
         self.metadata, self.user = metadata, user
-        self.form_data = form_data
         self.check_connection = check_connection
         self.items = []
         self.state = {}
@@ -275,7 +274,6 @@ class Output:
         resolution = None
         # Questions need an answer even when tool execution has Full access.
         if name != 'ask_user' and not await requires_tool_approval(
-            self.form_data,
             self.metadata,
             item,
             {

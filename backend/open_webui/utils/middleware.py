@@ -2222,6 +2222,10 @@ async def get_resolved_image_parts(parts: list, user: Optional[UserModel]) -> li
     return resolved_parts
 
 
+def is_own_message(message: dict, user: UserModel) -> bool:
+    return (message.get('meta') or {}).get('internal') is not True and message.get('user_id') == user.id
+
+
 async def apply_message_user_access(messages: list[dict], user: UserModel) -> None:
     """Strip user_id, resolve other users' images with their access and drop their files."""
     other_messages = []
@@ -2605,6 +2609,9 @@ async def process_chat_payload(request, form_data, user, metadata, model):
                         ]
                         metadata['media_file_ids'].extend(f['id'] for f in media_files)
 
+            for message in db_messages:
+                if message.get('role') == 'user' and not is_own_message(message, user):
+                    message['is_other_message'] = True
             # Needs the authors, which the next call removes.
             mentioned_skill_ids = await get_mentioned_skill_ids(db_messages, user)
             await apply_message_user_access(db_messages, user)
@@ -2836,6 +2843,13 @@ async def process_chat_payload(request, form_data, user, metadata, model):
             )
         except Exception as e:
             raise Exception(f'{e}')
+
+    # The approval review reads the user's own texts only: before file text is added, empty for other messages.
+    metadata['user_messages'] = [
+        '' if message.pop('is_other_message', False) else get_content_from_message(message) or ''
+        for message in form_data['messages']
+        if message.get('role') == 'user'
+    ]
 
     features = form_data.pop('features', None) or {}
     extra_params['__features__'] = features
@@ -3710,7 +3724,7 @@ async def execute_tool_call(form_data, metadata, event_caller, tool_call, histor
             )
             return params, error, tool, tool_type
         params = {key: value for key, value in params.items() if key in allowed_params}
-    requires_approval = await requires_tool_approval(form_data, metadata, tool_call, tool, params)
+    requires_approval = await requires_tool_approval(metadata, tool_call, tool, params)
     if (
         requires_approval
         and is_saved_chat_id(metadata.get('chat_id'))
