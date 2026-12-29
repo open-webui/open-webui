@@ -906,7 +906,7 @@
 			.catch(() => (canCreateMachine = false));
 	$: showMachineSelector =
 		$config?.features?.enable_tool_servers &&
-		(hasMachines || (!folderSelector && (canCreateMachine || !!$selectedMachineId)));
+		(hasMachines || !!$selectedMachineId || (!folderSelector && canCreateMachine));
 
 	let canCreateSkill: boolean = false;
 	$: canCreateSkill = selectedModelIds.every(
