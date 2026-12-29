@@ -16,7 +16,6 @@ UNDECLARED_LICENSES = {
     'azure-search-documents': 'MIT',
     'google-crc32c': 'Apache-2.0',
     'pgvector': 'MIT',
-    'playwright': 'Apache-2.0',
     'sentencepiece': 'Apache-2.0',
 }
 

@@ -931,7 +931,7 @@
  },
  {
   "name": "playwright",
-  "version": "1.60.0",
+  "version": "1.66.1",
   "license": "Apache-2.0",
   "url": "https://pypi.org/project/playwright/"
  },
@@ -1072,12 +1072,6 @@
   "version": "2.16.2",
   "license": "MIT",
   "url": "https://pypi.org/project/pydantic-settings/"
- },
- {
-  "name": "pyee",
-  "version": "13.0.1",
-  "license": "MIT License",
-  "url": "https://pypi.org/project/pyee/"
  },
  {
   "name": "Pygments",
