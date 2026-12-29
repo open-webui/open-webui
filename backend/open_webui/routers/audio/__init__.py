@@ -47,6 +47,7 @@ from open_webui.env import (
     AIOHTTP_CLIENT_TIMEOUT,
     AIOHTTP_CLIENT_TIMEOUT_MODEL_LIST,
     AIOHTTP_FILE_STREAM_CHUNK_SIZE,
+    AUDIO_INPUT_MAX_SECONDS,
     BYPASS_PYDUB_PREPROCESSING,
     DEVICE_TYPE,
     ENABLE_FORWARD_USER_INFO_HEADERS,
@@ -258,7 +259,10 @@ def convert_audio_to_wav(audio_data: bytes) -> bytes:
         output_path = os.path.join(temp_dir, 'audio.wav')
         # cache: lets ffmpeg seek in piped MP4 recordings that keep their index at the end
         input_args = ['-read_ahead_limit', '-1', '-i', 'cache:pipe:0']
-        run_ffmpeg(*input_args, '-vn', '-ar', '16000', '-ac', '1', '-f', 'wav', output_path, audio_data=audio_data)
+        output_args = ['-vn', '-ar', '16000', '-ac', '1', '-f', 'wav', output_path]
+        run_ffmpeg(*input_args, '-t', str(AUDIO_INPUT_MAX_SECONDS + 2), *output_args, audio_data=audio_data)
+        if os.path.getsize(output_path) > (AUDIO_INPUT_MAX_SECONDS + 1) * 16000 * 2:
+            raise ValueError(f'audio is longer than {AUDIO_INPUT_MAX_SECONDS} seconds')
         return Path(output_path).read_bytes()
 
 
