@@ -60,6 +60,18 @@ class ResponseStream(httpx2.AsyncByteStream):
         await self.response.close()
 
 
+class MCPResponse(httpx2.Response):
+    async def aread(self) -> bytes:
+        if not hasattr(self, '_content'):
+            body = bytearray()
+            async for data in self.aiter_bytes():
+                body.extend(data)
+                if len(body) > MAX_MESSAGE:
+                    raise httpx2.StreamError('MCP message too large')
+            self._content = bytes(body)
+        return self._content
+
+
 class MCPRelayClient(RelayClient):
     def __init__(self, target):
         super().__init__(target.user_id, target.service)
@@ -97,7 +109,7 @@ class TetherHTTPTransport(httpx2.AsyncBaseTransport):
             )
         except RelayInterrupted as error:
             raise httpx2.ReadError(str(error), request=request) from error
-        return httpx2.Response(response.status, headers=dict(response.headers), stream=ResponseStream(response))
+        return MCPResponse(response.status, headers=dict(response.headers), stream=ResponseStream(response))
 
     async def aclose(self):
         await self.relay.close()
@@ -180,7 +192,7 @@ async def tether_transport(user_id, device_id, service, transport):
             transport=TetherHTTPTransport(target), timeout=httpx2.Timeout(30, read=300)
         ) as http:
             async with streamable_http_client(
-                'http://tether.invalid/', http_client=http, max_sse_event_size=None
+                'http://tether.invalid/', http_client=http, max_sse_event_size=MAX_MESSAGE
             ) as streams:
                 yield streams
     else:
