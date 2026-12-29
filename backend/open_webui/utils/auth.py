@@ -432,6 +432,10 @@ def _request_token(request: Request, auth_token: HTTPAuthorizationCredentials | 
     return token.credentials if token else None
 
 
+class TrustedUserMismatch(HTTPException):
+    """A conflicting proxy identity must not be treated as a missing OAuth session."""
+
+
 async def get_current_user(
     request: Request,
     response: Response,
@@ -502,7 +506,7 @@ async def get_current_user(
                 if WEBUI_AUTH_TRUSTED_EMAIL_HEADER:
                     trusted_email = request.headers.get(WEBUI_AUTH_TRUSTED_EMAIL_HEADER, '').lower()
                     if trusted_email and user.email != trusted_email:
-                        raise HTTPException(
+                        raise TrustedUserMismatch(
                             status_code=status.HTTP_401_UNAUTHORIZED,
                             detail='User mismatch. Please sign in again.',
                         )
@@ -518,9 +522,9 @@ async def get_current_user(
                         current_span.set_attribute('client.user.role', user.role)
                         current_span.set_attribute('client.auth.type', 'jwt')
 
-                # Refresh the user's last active timestamp
-                # Fire-and-forget via asyncio.create_task to avoid blocking
-                asyncio.create_task(Users.update_last_active_by_id(user.id))
+                # Passive session lookups (e.g. socket reconnects) are not user activity.
+                if response is not None:
+                    asyncio.create_task(Users.update_last_active_by_id(user.id))
 
             # Scope-backed, so outer middleware (audit) can reuse the resolved user
             request.state.user = user
@@ -532,19 +536,12 @@ async def get_current_user(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail=ERROR_MESSAGES.UNAUTHORIZED,
             )
-    except Exception as e:
-        # Delete the token cookie
-        if request.cookies.get('token'):
-            response.delete_cookie('token')
-
-        if request.cookies.get('oauth_id_token'):
-            response.delete_cookie('oauth_id_token')
-
-        # Delete OAuth session if present
-        if request.cookies.get('oauth_session_id'):
-            response.delete_cookie('oauth_session_id')
-
-        raise e
+    except Exception:
+        if response is not None:
+            for name in ('token', 'oauth_id_token', 'oauth_session_id'):
+                if request.cookies.get(name):
+                    response.delete_cookie(name)
+        raise
 
 
 def check_api_key_endpoint(request, config_values):
@@ -660,21 +657,15 @@ async def get_optional_verified_user(
     background_tasks: BackgroundTasks = None,
     auth_token: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_security)] = None,
 ) -> UserModel | None:
-    """FastAPI injects a response for full authentication. Request-only lookups leave the session untouched."""
+    """Direct callers have no FastAPI dependency injection or response to modify."""
+    if response is None and auth_token is None:
+        auth_token = get_http_authorization_cred(request.headers.get('Authorization'))
+
     try:
-        if response is not None:
-            user = await get_current_user(request, response, background_tasks, auth_token)
-        else:
-            auth_token = get_http_authorization_cred(request.headers.get('Authorization'))
-            token = _request_token(request, auth_token)
-            if not token:
-                return None
-            if not token.startswith('sk-'):
-                return await get_verified_user_by_token(
-                    token, via_cookie=auth_token is None and 'token' in request.cookies
-                )
-            user = await get_current_user_by_api_key(request, token)
-    except HTTPException:
+        user = await get_current_user(request, response, background_tasks, auth_token)
+    except HTTPException as exc:
+        if response is None and isinstance(exc, TrustedUserMismatch):
+            raise
         return None
 
     return user if is_verified_user(user) else None
