@@ -60,7 +60,7 @@
 	import { beforeNavigate } from '$app/navigation';
 	import { updated } from '$app/state';
 
-	import i18n, { initI18n, getLanguages, changeLanguage } from '$lib/i18n';
+	import i18n, { initI18n, preloadI18n, getLanguages, changeLanguage } from '$lib/i18n';
 
 	import '../tailwind.css';
 	import '../app.css';
@@ -978,6 +978,7 @@
 	};
 
 	onMount(async () => {
+		preloadI18n();
 		const originalFetch = window.fetch.bind(window);
 		stopSession = watchSession();
 		stopTether = await initializeTether(originalFetch);
