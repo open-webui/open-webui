@@ -8,7 +8,7 @@
 	import Modal from '$lib/components/common/Modal.svelte';
 	import Drawer from '$lib/components/common/Drawer.svelte';
 	import ResizableSidePanel from '$lib/components/common/ResizableSidePanel.svelte';
-	import CommentsPanel, { type CommentsRequest } from './CommentsPanel.svelte';
+	import type { CommentsRequest } from './CommentsPanel.svelte';
 
 	export let children: import('svelte').Snippet | undefined = undefined;
 	export let view: CommentsRequest | null = null;
@@ -71,42 +71,44 @@
 
 {#snippet panel()}
 	{#if view && enabled}
-		{#key `${$user.id}:${view.resource_type}:${view.resource_id}:${view.comment_id ?? ''}`}
-			{#if modal}
-				<Modal
-					show={true}
-					size="md"
-					ariaLabel={$i18n.t('Comments')}
-					className="bg-base-0 dark:bg-base-900 rounded-3xl overflow-hidden"
-					onRequestClose={() => (view = null)}
-				>
-					<div class="h-[min(70dvh,40rem)]">
-						<CommentsPanel bind:view {modal} onClose={() => (view = null)} />
-					</div>
-				</Modal>
-			{:else if $mobile}
-				<Drawer show={true} ariaLabel={$i18n.t('Comments')} onClose={() => (view = null)}>
-					<div class="h-dvh"><CommentsPanel bind:view onClose={() => (view = null)} /></div>
-				</Drawer>
-			{:else}
-				<ResizableSidePanel
-					open={true}
-					width={350}
-					minWidth={300}
-					maxWidth={640}
-					minSiblingWidth={400}
-					resizerId="comments-resizer"
-					portalTarget="workspace-layout"
-					storageKey="comments-panel-width"
-					className="h-full min-h-0"
-					onClose={() => (view = null)}
-				>
-					<aside aria-label={$i18n.t('Comments')} class="h-full w-full">
-						<CommentsPanel bind:view onClose={() => (view = null)} />
-					</aside>
-				</ResizableSidePanel>
-			{/if}
-		{/key}
+		{#await import('./CommentsPanel.svelte') then { default: CommentsPanel }}
+			{#key `${$user.id}:${view.resource_type}:${view.resource_id}:${view.comment_id ?? ''}`}
+				{#if modal}
+					<Modal
+						show={true}
+						size="md"
+						ariaLabel={$i18n.t('Comments')}
+						className="bg-base-0 dark:bg-base-900 rounded-3xl overflow-hidden"
+						onRequestClose={() => (view = null)}
+					>
+						<div class="h-[min(70dvh,40rem)]">
+							<CommentsPanel bind:view {modal} onClose={() => (view = null)} />
+						</div>
+					</Modal>
+				{:else if $mobile}
+					<Drawer show={true} ariaLabel={$i18n.t('Comments')} onClose={() => (view = null)}>
+						<div class="h-dvh"><CommentsPanel bind:view onClose={() => (view = null)} /></div>
+					</Drawer>
+				{:else}
+					<ResizableSidePanel
+						open={true}
+						width={350}
+						minWidth={300}
+						maxWidth={640}
+						minSiblingWidth={400}
+						resizerId="comments-resizer"
+						portalTarget="workspace-layout"
+						storageKey="comments-panel-width"
+						className="h-full min-h-0"
+						onClose={() => (view = null)}
+					>
+						<aside aria-label={$i18n.t('Comments')} class="h-full w-full">
+							<CommentsPanel bind:view onClose={() => (view = null)} />
+						</aside>
+					</ResizableSidePanel>
+				{/if}
+			{/key}
+		{/await}
 	{/if}
 {/snippet}
 
