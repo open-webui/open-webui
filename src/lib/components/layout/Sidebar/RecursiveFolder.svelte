@@ -68,12 +68,7 @@
 		createNewFolder,
 		markFolderChatsReadById
 	} from '$lib/apis/folders';
-	import {
-		getChatById,
-		getChatsByFolderId,
-		updateChatFolderIdById,
-		importChats
-	} from '$lib/apis/chats';
+	import { getChatById, getChatsByFolderId, updateChatFolderIdById } from '$lib/apis/chats';
 
 	import ChevronDown from './icons/ChevronDown.svelte';
 	import ChevronRight from './icons/ChevronRight.svelte';
@@ -365,7 +360,7 @@
 							const data = JSON.parse(dataTransfer);
 							console.log(data);
 
-							const { type, id, item } = data;
+							const { type, id } = data;
 
 							if (type === 'section') {
 								draggedOver = false;
@@ -414,26 +409,6 @@
 								let chat = await getChatById(getAccessToken(), id).catch((error) => {
 									return null;
 								});
-								if (!chat && item) {
-									if (!($user?.role === 'admin' || ($user?.permissions?.chat?.import ?? true))) {
-										toast.error($i18n.t('Access prohibited'));
-										return;
-									}
-
-									chat = await importChats(getAccessToken(), [
-										{
-											chat: item.chat,
-											meta: item?.meta ?? {},
-											pinned: false,
-											folder_id: null,
-											created_at: item?.created_at ?? null,
-											updated_at: item?.updated_at ?? null
-										}
-									]).catch((error) => {
-										toast.error(`${error}`);
-										return null;
-									});
-								}
 
 								if (chat && chat.folder_id !== folderId) {
 									// Move the chat
