@@ -1790,7 +1790,11 @@ class OAuthManager(OAuthSessionRefresher):
                 elif isinstance(claim_data, int):
                     oauth_roles = [str(claim_data)]
 
-            if token_claims is not None and not oauth_roles and oauth_allowed_roles and '*' not in oauth_allowed_roles:
+            if (
+                token_claims is not None
+                and not oauth_roles
+                and (user.role == 'admin' or '*' not in oauth_allowed_roles)
+            ):
                 log.warning('Token exchange denied: no readable roles claim in userinfo or the token')
                 raise HTTPException(status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
 
