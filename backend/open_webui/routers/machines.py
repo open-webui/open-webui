@@ -689,6 +689,7 @@ async def _proxy_machine(server_id, path, request, user, *, context, browser_aut
             (key, value)
             for key, value in upstream_response.headers.items()
             if key.lower() not in STRIPPED_RESPONSE_HEADERS
+            and (key.lower() != 'set-cookie' or connection.get('forward_cookies', False))
         )
         filtered_headers.update(MACHINE_PROXY_HEADERS)
         # Machine files share our origin; without this, an HTML page's scripts could act as the user.
