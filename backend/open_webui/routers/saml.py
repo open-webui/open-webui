@@ -10,7 +10,9 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from onelogin.saml2.auth import OneLogin_Saml2_Auth
 from onelogin.saml2.constants import OneLogin_Saml2_Constants
 from onelogin.saml2.idp_metadata_parser import OneLogin_Saml2_IdPMetadataParser
+from onelogin.saml2.response import OneLogin_Saml2_Response
 from onelogin.saml2.settings import OneLogin_Saml2_Settings
+from onelogin.saml2.xml_utils import OneLogin_Saml2_XML
 from open_webui.constants import ERROR_MESSAGES
 from open_webui.env import REDIS_KEY_PREFIX
 from open_webui.internal.db import get_async_session
@@ -21,6 +23,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.responses import HTMLResponse, RedirectResponse
 
 log = logging.getLogger(__name__)
+
+# The enveloped-signature and canonicalization transforms, the only ones a SAML signature needs
+ALLOWED_TRANSFORMS = {
+    'http://www.w3.org/2000/09/xmldsig#enveloped-signature',
+    'http://www.w3.org/2001/10/xml-exc-c14n#',
+    'http://www.w3.org/2001/10/xml-exc-c14n#WithComments',
+    'http://www.w3.org/TR/2001/REC-xml-c14n-20010315',
+    'http://www.w3.org/TR/2001/REC-xml-c14n-20010315#WithComments',
+    'http://www.w3.org/2006/12/xml-c14n11',
+    'http://www.w3.org/2006/12/xml-c14n11#WithComments',
+}
 
 
 async def check_oauth_enabled():
@@ -66,7 +79,38 @@ async def get_saml_settings(request: Request, idp: bool = True) -> dict:
     return OneLogin_Saml2_IdPMetadataParser.merge_settings(settings, idp_settings)
 
 
-def get_saml_auth(settings: dict, post_data: dict | None = None) -> OneLogin_Saml2_Auth:
+class SAMLResponse(OneLogin_Saml2_Response):
+    """Rejects XML processing instructions that xmlsec would run before it authenticates the response."""
+
+    def _decrypt_assertion(self, xml):
+        # Runs on construction, ahead of every other check. Key references can point anywhere in the document.
+        if OneLogin_Saml2_XML.query(xml, '//xenc:CipherReference'):
+            raise ValueError('Unsupported cipher reference')
+        self.check_transforms(xml)
+        return super()._decrypt_assertion(xml)
+
+    def process_signed_elements(self):
+        # Sees the decrypted assertion too: anyone can encrypt one with the public SP certificate
+        for signature in self._query('//ds:Signature'):
+            if len(OneLogin_Saml2_XML.query(signature, './/ds:Reference')) != 1:
+                raise ValueError('Signature must have exactly one reference')
+            if len(OneLogin_Saml2_XML.query(signature, './/ds:Transform')) > 2:
+                raise ValueError('Signature has too many transforms')
+            self.check_transforms(signature)
+        return super().process_signed_elements()
+
+    @staticmethod
+    def check_transforms(xml):
+        for transform in OneLogin_Saml2_XML.query(xml, './/ds:Transform'):
+            if transform.get('Algorithm') not in ALLOWED_TRANSFORMS:
+                raise ValueError('Unsupported transform')
+
+
+class SAMLAuth(OneLogin_Saml2_Auth):
+    response_class = SAMLResponse
+
+
+def get_saml_auth(settings: dict, post_data: dict | None = None) -> SAMLAuth:
     # Describe the request as the ACS URL the IdP was told to post to, so the response's
     # Destination check holds behind a reverse proxy.
     acs_url = urllib.parse.urlparse(settings['sp']['assertionConsumerService']['url'])
@@ -77,7 +121,7 @@ def get_saml_auth(settings: dict, post_data: dict | None = None) -> OneLogin_Sam
         'get_data': {},
         'post_data': post_data or {},
     }
-    return OneLogin_Saml2_Auth(request_data, settings)
+    return SAMLAuth(request_data, settings)
 
 
 async def mark_assertion_used(request: Request, assertion_id: str, not_on_or_after: int) -> bool:
@@ -120,7 +164,7 @@ async def saml_acs(request: Request, response: Response, db: AsyncSession = Depe
     try:
         post_data = dict(await request.form())
         auth = get_saml_auth(await get_saml_settings(request), post_data)
-        auth.process_response()
+        await asyncio.to_thread(auth.process_response)
         error = auth.get_last_error_reason() or ', '.join(auth.get_errors())
     except Exception as e:
         return await get_error_redirect(request, str(e) or type(e).__name__)
