@@ -3,9 +3,12 @@ import csv
 import logging
 import os
 import re
+import subprocess
 import sys
 import time
 import zipfile
+from contextlib import nullcontext
+from typing import Any
 
 import ftfy
 import requests
@@ -107,31 +110,40 @@ known_source_ext = [
 ]
 
 
+EXCEL_TIMEOUT_SECONDS: int = 90
+_excel_semaphore: asyncio.Semaphore = asyncio.Semaphore(1)
+
+
 class ExcelLoader:
     def __init__(self, file_path):
         self.file_path = file_path
 
     def load(self) -> list[Document]:
-        import pandas as pd
         from msoffcrypto import OfficeFile
 
         with open(self.file_path, 'rb') as file:
             try:
                 is_encrypted = OfficeFile(file).is_encrypted()
             except Exception:
-                # Not an Office file or too damaged to tell; pandas reports why.
+                # Not an Office file or too damaged to tell; reading it fails below.
                 is_encrypted = False
         if is_encrypted:
             raise ValueError('XLSX file is password protected.')
 
-        text_parts = []
-        xls = pd.ExcelFile(self.file_path, engine='calamine')
-        for sheet_name in xls.sheet_names:
-            df = pd.read_excel(xls, sheet_name=sheet_name)
-            text_parts.append(f'Sheet: {sheet_name}\n{df.to_string(index=False)}')
+        try:
+            result = subprocess.run(
+                [sys.executable, '-P', os.path.join(os.path.dirname(__file__), 'excel_worker.py'), self.file_path],
+                # OpenBLAS reserves memory for every CPU core.
+                env={**os.environ, 'OPENBLAS_NUM_THREADS': '1'},
+                stdout=subprocess.PIPE,
+                timeout=EXCEL_TIMEOUT_SECONDS,
+                check=True,
+            )
+        except subprocess.SubprocessError as e:
+            raise ValueError('Spreadsheet is too large or could not be read') from e
         return [
             Document(
-                page_content='\n\n'.join(text_parts),
+                page_content=result.stdout.decode(),
                 metadata={'source': self.file_path},
             )
         ]
@@ -363,7 +375,9 @@ class Loader:
         self.metadata = {}
 
     def load(self, filename: str, file_content_type: str, file_path: str) -> list[Document]:
-        loader = self._get_loader(filename, file_content_type, file_path)
+        return self._load_documents(self._get_loader(filename, file_content_type, file_path))
+
+    def _load_documents(self, loader: Any) -> list[Document]:
         docs = loader.load()
         # ftfy's auto mode unescapes entities on every line before the first literal '<', rewriting the document.
         return [
@@ -378,7 +392,7 @@ class Loader:
 
     async def aload(self, filename: str, file_content_type: str, file_path: str) -> list[Document]:
         """
-        Async wrapper around `load`.
+        Async version of `load`.
 
         Document loaders dispatched by `_get_loader` are synchronous and CPU/IO-bound.
         Calling `load` directly from an async handler would block the event
@@ -392,7 +406,9 @@ class Loader:
                 self.config['rag.external_document_loader_headers'], self.user
             )
 
-        return await asyncio.to_thread(self.load, filename, file_content_type, file_path)
+        loader = await asyncio.to_thread(self._get_loader, filename, file_content_type, file_path)
+        async with _excel_semaphore if isinstance(loader, ExcelLoader) else nullcontext():
+            return await asyncio.to_thread(self._load_documents, loader)
 
     def _is_text_file(self, file_ext: str, file_content_type: str) -> bool:
         return file_ext in known_source_ext or (
