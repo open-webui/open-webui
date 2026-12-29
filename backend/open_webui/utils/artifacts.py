@@ -275,7 +275,14 @@ async def apply_operations(artifact_id: str, files: list[dict], operations: list
                     for name in matched:
                         del result[name]
             except (ValueError, ValidationError) as e:
-                reason = e.errors()[0]['msg'] if isinstance(e, ValidationError) else str(e)
+                reason = (
+                    '; '.join(
+                        f'{field}: {error["msg"]}' if (field := '.'.join(map(str, error['loc']))) else error['msg']
+                        for error in e.errors(include_input=False)
+                    )
+                    if isinstance(e, ValidationError)
+                    else str(e)
+                )
                 raise ArtifactOperationError(f'Operation {index}: {reason}') from e
 
         if 'index.html' not in result:
