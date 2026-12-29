@@ -3,6 +3,7 @@
 import asyncio
 import html
 import logging
+import re
 import time
 import urllib.parse
 
@@ -86,6 +87,12 @@ class SAMLResponse(OneLogin_Saml2_Response):
         # Runs on construction, ahead of every other check. Key references can point anywhere in the document.
         if OneLogin_Saml2_XML.query(xml, '//xenc:CipherReference'):
             raise ValueError('Unsupported cipher reference')
+        key_references = OneLogin_Saml2_XML.query(xml, '//ds:RetrievalMethod | //*[local-name()="KeyInfoReference"]')
+        if len(key_references) > 10:
+            raise ValueError('Too many key references')
+        for key_reference in key_references:
+            if not re.fullmatch(r'#[\w.-]+', key_reference.get('URI', '')) or len(key_reference):
+                raise ValueError('Unsupported key reference')
         self.check_transforms(xml)
         return super()._decrypt_assertion(xml)
 
