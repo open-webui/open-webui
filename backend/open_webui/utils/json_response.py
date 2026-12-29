@@ -6,10 +6,9 @@ from typing import Any
 
 from starlette.requests import Request
 
+from open_webui.env import ANONYMOUS_JSON_MAX_BYTES
 from open_webui.utils.auth import bearer_security, get_current_user, get_verified_user
 from open_webui.utils.json_codec import JSONCodec
-
-ANONYMOUS_JSON_MAX_BYTES = 1024 * 1024
 
 
 def apply_jiter_request_json() -> None:

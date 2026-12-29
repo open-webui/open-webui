@@ -1050,6 +1050,10 @@ PROFILE_IMAGE_ALLOWED_MIME_TYPES = frozenset(
 _profile_image_max_data_uri_size = os.getenv('PROFILE_IMAGE_MAX_DATA_URI_SIZE', '').strip()
 PROFILE_IMAGE_MAX_DATA_URI_SIZE = int(_profile_image_max_data_uri_size) if _profile_image_max_data_uri_size else None
 
+# Largest JSON request body (bytes) parsed before the login is checked. Larger bodies need a
+# valid login, so public endpoints such as sign-in and channel webhooks reject them.
+ANONYMOUS_JSON_MAX_BYTES = int(os.getenv('ANONYMOUS_JSON_MAX_BYTES') or 1024 * 1024)
+
 # Forward Headers
 
 ENABLE_FORWARD_USER_INFO_HEADERS = os.getenv('ENABLE_FORWARD_USER_INFO_HEADERS', 'False').lower() == 'true'
