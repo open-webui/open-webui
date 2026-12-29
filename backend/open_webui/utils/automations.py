@@ -32,6 +32,7 @@ from fastapi import HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials
 from open_webui.utils.machines import automation_machine_of, machine_id_of
 from open_webui.constants import ERROR_MESSAGES
+from open_webui.env import BYPASS_MODEL_ACCESS_CONTROL
 from open_webui.events import EVENTS, build_event, publish_event
 from open_webui.internal.db import get_async_db
 from open_webui.models.automations import AutomationCodeResult, AutomationModel, AutomationRuns, Automations
@@ -43,7 +44,7 @@ from open_webui.models.messages import MessageForm
 from open_webui.models.users import Users
 from open_webui.utils.auth import create_token, get_verified_user_by_id, is_verified_user
 from open_webui.utils.misc import parse_duration
-from open_webui.utils.models import get_all_models
+from open_webui.utils.models import check_model_access, get_all_models
 from open_webui.utils.recurrence import (
     _resolve_tz,
     next_n_runs_ns,
@@ -883,6 +884,8 @@ async def execute_automation_code(
             builtins = {}
             if source['type'] == 'builtin':
                 model = getattr(request.app.state, 'MODELS', {}).get(action['model_id'])
+                if model and user.role == 'user' and not BYPASS_MODEL_ACCESS_CONTROL:
+                    await check_model_access(user, model)
                 builtins = await get_automation_builtins(request, extra_params, model)
             return await call_tool_source(request, user, source, arguments, extra_params, builtins)
         if not machine.get('server_id'):
