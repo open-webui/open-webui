@@ -1610,12 +1610,14 @@ class OAuthManager(OAuthSessionRefresher):
                 return None
 
             # SSO integrations may consume the ID token as well as the access token.
+            refresh_window_seconds = 300
             expires_at = session.expires_at
             id_token = session.token.get('id_token')
             if id_token and expires_at is not None:
                 try:
                     exp = jwt.decode(id_token, options={'verify_signature': False}).get('exp')
-                    if exp is not None:
+                    # Avoid looping refreshes on a carried-over ID token the provider does not renew.
+                    if exp is not None and int(exp) > session.updated_at + refresh_window_seconds:
                         expires_at = min(expires_at, int(exp))
                 except Exception as e:
                     log.debug('Could not read exp from id_token: %s', e)
@@ -1623,7 +1625,7 @@ class OAuthManager(OAuthSessionRefresher):
             if (
                 force_refresh
                 or expires_at is None
-                or datetime.now() + timedelta(minutes=5) >= datetime.fromtimestamp(expires_at)
+                or datetime.now() + timedelta(seconds=refresh_window_seconds) >= datetime.fromtimestamp(expires_at)
             ):
                 log.debug('Token refresh needed for user %s, provider %s', user_id, session.provider)
                 refreshed_token = await self._refresh_token(session)
@@ -1732,6 +1734,8 @@ class OAuthManager(OAuthSessionRefresher):
                         # Merge with existing token data (preserve refresh_token if not provided)
                         if 'refresh_token' not in new_token_data:
                             new_token_data['refresh_token'] = token_data['refresh_token']
+                        if not new_token_data.get('id_token') and token_data.get('id_token'):
+                            new_token_data['id_token'] = token_data['id_token']
 
                         _normalize_token_expiry(new_token_data)
 
