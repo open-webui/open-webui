@@ -54,6 +54,13 @@
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 	const getDetailTitle = (detailToken: OutputDetailToken): any => detailToken.summary;
 	const getDetailAttributes = (detailToken: OutputDetailToken): any => detailToken.attributes;
+	const getDetailContent = (detailToken: OutputDetailToken): string =>
+		detailToken.attributes?.type === 'reasoning'
+			? detailToken.text
+					.split('\n')
+					.map((line) => (line.startsWith('>') ? line : `> ${line}`))
+					.join('\n')
+			: detailToken.text;
 	const stepsTitle: any = '';
 	let resolvingCallId = '';
 
@@ -228,7 +235,7 @@
 										id={`${id}-${displayItem.id}-${detailIndex}-detail`}
 										{chatId}
 										{messageId}
-										content={detailToken.text}
+										content={getDetailContent(detailToken)}
 										done={done || detailToken.attributes?.done === 'true'}
 										{allowEmbeds}
 										{save}
@@ -361,7 +368,7 @@
 							id={`${id}-${displayItem.id}-detail`}
 							{chatId}
 							{messageId}
-							content={detailToken.text}
+							content={getDetailContent(detailToken)}
 							done={done || detailToken.attributes?.done === 'true'}
 							{allowEmbeds}
 							{save}

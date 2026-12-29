@@ -2028,7 +2028,7 @@
 		}
 		if ((!currentId || follow) && incoming.currentId && next[incoming.currentId]) {
 			history.currentId = incoming.currentId;
-			autoScrollToBottom();
+			if (shouldAutoScrollResponse()) scrollToBottom();
 		}
 		history = history;
 	};
@@ -2270,7 +2270,7 @@
 						history.messages[data.checkpoint_message_id].contextSummaryReplyId =
 							data.context_summary_reply_id;
 					}
-					autoScrollToBottom();
+					if (shouldAutoScrollResponse()) scrollToBottom();
 				} else if (type === 'chat:active') {
 					if (!data?.active) {
 						runIds = null;
@@ -2320,7 +2320,9 @@
 					}
 				} else if (type === 'chat:message:delta' || type === 'message') {
 					message.content += data.content;
-					return updateStreamingMessage(message);
+					updateStreamingMessage(message);
+					onHistoryChange(history);
+					return;
 				} else if (type === 'chat:message' || type === 'replace') {
 					message.content = data.content;
 				} else if (type === 'chat:message:voice') {
@@ -2768,6 +2770,10 @@
 				chatId.set('');
 				chatTitle.set('');
 
+				pendingScrollTick = false;
+				cancelAnimationFrame(scrollRAF);
+				clearTimeout(contentsRAF);
+
 				window.removeEventListener('message', onMessageHandler);
 				$socket?.off('events', chatEventHandler);
 				$socket?.off('connect', handleSocketConnect);
@@ -3013,12 +3019,15 @@
 	const onHistoryChange = (history) => {
 		if (history) {
 			bridge?.update();
-			clearTimeout(contentsRAF);
-			contentsRAF = setTimeout(() => {
-				getContents();
-				contentsRAF = null;
-			}, 0);
+			if (!contentsRAF) {
+				contentsRAF = setTimeout(() => {
+					contentsRAF = null;
+					getContents();
+				}, 250);
+			}
 		} else {
+			clearTimeout(contentsRAF);
+			contentsRAF = null;
 			previews.set([]);
 		}
 	};
@@ -4141,15 +4150,26 @@
 
 	let scrollRAF = null;
 	let contentsRAF = null;
+	let pendingScrollTick: boolean = false;
 	const autoScrollToBottom = () => {
-		if (!shouldAutoScrollResponse()) return;
+		if (!shouldAutoScrollResponse() || pendingScrollTick) return;
 
-		if (!scrollRAF) {
-			scrollRAF = requestAnimationFrame(async () => {
+		pendingScrollTick = true;
+		// Queue after Svelte flushes so this rAF runs behind child Markdown/Messages rAF updates.
+		tick().then(() => {
+			if (!pendingScrollTick) return;
+			pendingScrollTick = false;
+			if (!shouldAutoScrollResponse()) return;
+			cancelAnimationFrame(scrollRAF);
+			scrollRAF = requestAnimationFrame(() => {
 				scrollRAF = null;
-				if (shouldAutoScrollResponse()) await scrollToBottom();
+				if (!shouldAutoScrollResponse() || !messagesContainerElement) return;
+				const { scrollHeight, scrollTop, clientHeight } = messagesContainerElement;
+				if (scrollHeight - scrollTop <= clientHeight + 1) return;
+				messagesContainerElement.scrollTop = scrollHeight;
+				lastScrollTop = messagesContainerElement.scrollTop;
 			});
-		}
+		});
 	};
 
 	let processingQueueChats = new Set<string>();
@@ -4572,7 +4592,6 @@
 		getMessageStore(history.messages[message.id])?.update((current) =>
 			Object.assign(current, message)
 		);
-		onHistoryChange(history);
 	};
 
 	const responseCompletionEventHandler = (data, message) => {
@@ -4592,7 +4611,11 @@
 			message.content = getOutputText(message.output) || message.content;
 		}
 
-		if (data?.type?.endsWith('.delta')) return updateStreamingMessage(message);
+		if (data?.type?.endsWith('.delta')) {
+			updateStreamingMessage(message);
+			if (data.type === 'response.output_text.delta') onHistoryChange(history);
+			return;
+		}
 		history.messages[message.id] = message;
 	};
 

@@ -394,14 +394,10 @@ function buildReasoningToken(item: OutputItem, isLastItem: boolean) {
 	if (isDone && !reasoningText.trim()) {
 		return null;
 	}
-	const text = reasoningText
-		.split('\n')
-		.map((line) => (line.startsWith('>') ? line : `> ${line}`))
-		.join('\n');
 
 	return {
 		summary: isDone ? `Thought for ${duration || 0} seconds` : 'Thinking...',
-		text,
+		text: reasoningText,
 		attributes: {
 			type: 'reasoning',
 			done: isDone ? 'true' : 'false',
