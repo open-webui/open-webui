@@ -291,7 +291,6 @@ export type MachineServer = {
 	template_id?: string;
 	scope?: 'user' | 'chat' | 'model' | null;
 	id: string;
-	url: string;
 	name: string;
 	config?: {
 		chat_uploads?: 'default' | 'filesystem';

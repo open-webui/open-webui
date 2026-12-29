@@ -476,7 +476,6 @@ async def list_machines(request: Request, user=Depends(get_verified_user)):
     return [
         {
             'id': connection.get('id', ''),
-            'url': '' if connection.get('owner_id') else connection.get('url', ''),
             'name': connection.get('name', ''),
             'template_id': connection.get('template_id'),
             'scope': connection.get('scope'),
