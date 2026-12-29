@@ -4279,7 +4279,7 @@
 	"settings.admin.documents.reindex.label": "Neu indizieren",
 	"settings.admin.documents.reindexVectors.description": "Erstellt die Vektoren für Erinnerungen, Wissen und Dateien mit dem aktuellen Embedding-Modell neu.",
 	"settings.admin.documents.reindexVectors.label": "Vektoren neu indizieren",
-	"settings.admin.documents.relevanceThreshold.description": "Gibt nur Dokumente zurück, deren Score mindestens diesem Wert entspricht.",
+	"settings.admin.documents.relevanceThreshold.description": "Gibt nur Dokumente zurück, deren Score mindestens diesem Wert entspricht. Negative Schwellenwerte sind zulässig, wenn der Reranker Rohwerte außerhalb des Bereichs von 0 bis 1 liefert.",
 	"settings.admin.documents.relevanceThreshold.label": "Relevanzschwelle",
 	"settings.admin.documents.rerankingBatchSize.description": "Anzahl der Ergebnisse, die pro Reranking-Batch verarbeitet werden.",
 	"settings.admin.documents.rerankingBatchSize.label": "Reranking-Batch-Größe",
