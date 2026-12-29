@@ -18,6 +18,7 @@
 
 	export let title = '';
 	export let message = '';
+	export let markdown = false;
 
 	export let cancelLabel: string | undefined = undefined;
 	export let confirmLabel: string | undefined = undefined;
@@ -100,6 +101,9 @@
 	};
 
 	const confirmHandler = async () => {
+		// A fullscreen embed hides the dialog, but keys still reach it.
+		if (document.fullscreenElement?.matches('iframe')) return;
+
 		show = false;
 		await tick();
 		await onConfirm();
@@ -201,11 +205,15 @@
 
 				<slot>
 					<div class=" text-sm text-base-500 flex-1">
-						{#if message !== ''}
-							{@const html = DOMPurify.sanitize(marked.parse(message, { async: false }))}
-							{@html html}
-						{:else}
+						{#if message === ''}
 							{$i18n.t('This action cannot be undone. Do you wish to continue?')}
+						{:else if markdown}
+							{@html DOMPurify.sanitize(marked.parse(message, { async: false }), {
+								FORBID_TAGS: ['style', 'form'],
+								FORBID_ATTR: ['style', 'class']
+							})}
+						{:else}
+							{message}
 						{/if}
 
 						{#if input}
@@ -252,6 +260,7 @@
 							primaryAction
 								? 'bg-base-900 text-base-0 hover:bg-base-1000 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0'
 								: 'bg-base-100 hover:bg-base-100/70 text-base-800 dark:bg-base-850 dark:hover:bg-base-850/60 dark:text-base-0'}"
+							class:confirm={action === 'confirm'}
 							on:click={action === 'confirm' ? confirmHandler : cancelHandler}
 							type="button"
 						>
@@ -267,18 +276,15 @@
 {/if}
 
 <style>
-	.modal-content {
-		animation: scaleUp 0.1s ease-out forwards;
+	/* Rapid clicks meant for an embed must not confirm a dialog that just appeared. */
+	.confirm {
+		animation: ignore-clicks 500ms;
 	}
 
-	@keyframes scaleUp {
-		from {
-			transform: scale(0.985);
-			opacity: 0;
-		}
+	@keyframes ignore-clicks {
+		from,
 		to {
-			transform: scale(1);
-			opacity: 1;
+			pointer-events: none;
 		}
 	}
 </style>

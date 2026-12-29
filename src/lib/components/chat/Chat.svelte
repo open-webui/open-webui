@@ -363,6 +363,8 @@
 	let userScrolled: boolean = false;
 	$: isNearTop = lastScrollTop <= 100;
 
+	let showEmbedConfirmation = false;
+	let embedPrompt = '';
 	let showEventConfirmation = false;
 	let pendingUrlActions: { urls: string[]; call: boolean } | null = null;
 	let eventConfirmationTitle = '';
@@ -2490,6 +2492,13 @@
 		}
 	};
 
+	const confirmEmbedPrompt = (text: unknown) => {
+		// Never replace or cover a dialog the user is already reading.
+		if (typeof text !== 'string' || showEmbedConfirmation || showEventConfirmation) return;
+		embedPrompt = text;
+		showEmbedConfirmation = true;
+	};
+
 	const onMessageHandler = async (event: {
 		origin: string;
 		source: unknown;
@@ -2531,17 +2540,7 @@
 					await tick();
 					submitHandler(prompt);
 				} else {
-					eventConfirmationInput = false;
-					eventConfirmationTitle = $i18n.t('Confirm Prompt from Embed');
-					eventConfirmationMessage = prompt;
-					eventInteractionId = null;
-					eventCallback = async (confirmed: boolean) => {
-						if (confirmed) {
-							await tick();
-							submitHandler(prompt);
-						}
-					};
-					showEventConfirmation = true;
+					confirmEmbedPrompt(prompt);
 				}
 			}
 		}
@@ -2565,17 +2564,7 @@
 					await tick();
 					submitHandler(event.data.text);
 				} else {
-					eventConfirmationInput = false;
-					eventConfirmationTitle = $i18n.t('Confirm Prompt from Embed');
-					eventConfirmationMessage = event.data.text;
-					eventInteractionId = null;
-					eventCallback = async (confirmed: boolean) => {
-						if (confirmed) {
-							await tick();
-							submitHandler(event.data.text);
-						}
-					};
-					showEventConfirmation = true;
+					confirmEmbedPrompt(event.data.text);
 				}
 			}
 		}
@@ -6919,6 +6908,7 @@
 
 <WebSearchConfirmDialog
 	bind:show={showWebSearchConfirm}
+	markdown
 	title={$i18n.t('Use Web Search?')}
 	message={($config?.features?.web_search_confirmation_content ?? '').trim() !== ''
 		? ($config?.features?.web_search_confirmation_content ?? '')
@@ -6949,7 +6939,18 @@
 </DeleteConfirmDialog>
 
 <EventConfirmDialog
+	bind:show={showEmbedConfirmation}
+	title={$i18n.t('Confirm Prompt from Embed')}
+	on:confirm={() => submitHandler(embedPrompt)}
+>
+	<div class="text-sm text-base-500 max-h-60 overflow-auto whitespace-pre-wrap break-words">
+		{embedPrompt}
+	</div>
+</EventConfirmDialog>
+
+<EventConfirmDialog
 	bind:show={showEventConfirmation}
+	markdown
 	title={eventConfirmationTitle}
 	message={eventConfirmationMessage}
 	input={eventConfirmationInput}

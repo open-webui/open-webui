@@ -893,8 +893,8 @@
 <ConfirmDialog
 	bind:show={showDeleteConfirm}
 	title={$i18n.t('Delete Model')}
-	message={$i18n.t('Are you sure you want to delete **{{modelName}}**?', {
-		modelName: deleteModelTarget?.name ?? deleteModelTarget?.id ?? ''
+	message={$i18n.t('Are you sure you want to delete "{{NAME}}"?', {
+		NAME: deleteModelTarget?.name ?? deleteModelTarget?.id ?? ''
 	})}
 	on:confirm={() => {
 		confirmDeleteModel();
