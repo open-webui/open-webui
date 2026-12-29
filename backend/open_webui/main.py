@@ -3360,6 +3360,8 @@ async def serve_cache_file(
     mime, _ = mimetypes.guess_type(file_path)
     inline_safe = mime and mime.split('/', 1)[0] in {'image', 'audio', 'video'}
     headers = {'X-Content-Type-Options': 'nosniff'}
+    if mime == 'image/svg+xml':
+        headers['Content-Security-Policy'] = 'sandbox'
     if not inline_safe:
         headers['Content-Disposition'] = f'attachment; filename="{os.path.basename(file_path)}"'
     return FileResponse(file_path, headers=headers)
