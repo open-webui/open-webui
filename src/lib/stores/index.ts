@@ -611,7 +611,7 @@ type Config = {
 	user_count?: number;
 	status: boolean;
 	name: string;
-	version: string;
+	version?: string;
 	default_locale: string;
 	i18n?: I18nOverrides;
 	default_models: string;

@@ -95,7 +95,7 @@ from open_webui.models.oauth_sessions import OAuthSessions
 from open_webui.models.users import Users
 from open_webui.retrieval.web.utils import assert_identity_encoding, get_ssrf_safe_session, validate_url
 from open_webui.utils.auth import (
-    get_optional_verified_user_from_request,
+    get_optional_verified_user,
     get_password_hash,
     get_verified_user_by_id,
     is_recent_auth,
@@ -1453,7 +1453,7 @@ class OAuthClientManager(OAuthSessionRefresher):
                     detail='OAuth callback user is not authorized',
                 )
 
-            request_user = await get_optional_verified_user_from_request(request)
+            request_user = await get_optional_verified_user(request)
             if request_user and request_user.id != user_id:
                 raise HTTPException(
                     status_code=status.HTTP_401_UNAUTHORIZED,

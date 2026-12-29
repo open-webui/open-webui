@@ -655,7 +655,7 @@ async def get_verified_user_by_id(user_id: str | None):
     return user
 
 
-async def get_optional_verified_user_from_request(request: Request):
+async def get_optional_verified_user(request: Request):
     token = None
     auth_token = get_http_authorization_cred(request.headers.get('Authorization'))
     if auth_token:

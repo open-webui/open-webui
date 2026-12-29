@@ -1129,6 +1129,7 @@ export const getVersion = async (token: string) => {
 	let error = null;
 
 	const res = await fetch(`${WEBUI_BASE_URL}/api/version`, {
+		credentials: 'include',
 		method: 'GET',
 		headers: {
 			'Content-Type': 'application/json',
