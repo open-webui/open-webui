@@ -3321,7 +3321,6 @@
 	});
 	beforeNavigate(({ to }) => {
 		if (!loading && !$temporaryChat) void saveDraft(getChatInputDraft(), getDraftChatId(), false);
-		bridge?.end();
 		// Another chat may open in a tab beside this one, which then stays mounted.
 		if (to?.route.id === '/(app)/c/[id]' && to.params?.id !== $chatId) endCall();
 		pendingUrlActions = null;
