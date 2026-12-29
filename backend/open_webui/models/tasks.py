@@ -59,16 +59,18 @@ HISTORY_GRACE_SECONDS = 3 * 60
 def task_statuses(folder_meta: dict | None) -> list[dict]:
     """The folder's statuses in order, or the default workflow when it has none."""
     statuses = []
+    seen = set()
     for item in (folder_meta or {}).get('statuses') or []:
         if (
             isinstance(item, dict)
             and isinstance(item.get('id'), str)
             and 0 < len(item['id']) <= 64
             and item['id'] != 'none'
-            and all(status['id'] != item['id'] for status in statuses)
+            and item['id'] not in seen
         ):
             glyph = item.get('glyph') if item.get('glyph') in STATUS_GLYPHS else None
             statuses.append({**item, 'glyph': glyph})
+            seen.add(item['id'])
     return statuses or DEFAULT_TASK_STATUSES
 
 

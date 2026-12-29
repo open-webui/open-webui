@@ -375,7 +375,7 @@ class FilesTable:
 
             pattern = self._glob_to_like_pattern(filename)
             if pattern != '%':
-                stmt = stmt.filter(File.filename.ilike(pattern, escape='\\'))
+                stmt = stmt.filter(func.substr(File.filename, 1, 255).ilike(pattern, escape='\\'))
 
             result = await db.execute(stmt.order_by(File.created_at.desc(), File.id.desc()).offset(skip).limit(limit))
             return [FileModel.model_validate(file) for file in result.all()]

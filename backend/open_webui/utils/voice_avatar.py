@@ -178,6 +178,8 @@ def validate_voice_animation(data: bytes) -> None:
             if view.get('buffer', 0) != 0 or offset < 0 or length <= 0 or offset + length > binary_size:
                 raise ValueError('Invalid animation buffer.')
         accessors = model.get('accessors', [])
+        if any(not accessor['count'] > 0 for accessor in accessors):
+            raise ValueError('Invalid animation accessor.')
         if sum(a.get('count', 0) for a in accessors) > 500_000:
             raise ValueError('Animation has too many keyframes.')
         values = []
