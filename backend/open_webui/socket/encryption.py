@@ -178,14 +178,20 @@ class Relay:
         for sid, sequence in targets:
             await self.sio.emit('encryption:event', {**event, **self.view(state), 'sequence': sequence}, to=sid)
 
+    async def end(self, state, member):
+        self.local.pop(member['sid'], None)
+        await self.sio.emit(
+            'encryption:event',
+            {'kind': 'ended', 'channel': state['channel'], 'session': state['session']},
+            to=member['sid'],
+        )
+
     async def close(self, channel, state):
         await self.registry.save(channel, None)
         if state:
             for p in state['members'].values():
-                self.local.pop(p['sid'], None)
-                await self.sio.emit(
-                    'encryption:event', {'kind': 'ended', 'channel': channel, 'session': state['session']}, to=p['sid']
-                )
+                if not p.get('left'):
+                    await self.end(state, p)
         await self.invite(None, channel)
 
     async def eligible_users(self, user_ids):
@@ -220,14 +226,31 @@ class Relay:
         stale = [
             pid
             for pid, p in state['members'].items()
-            if p['seen'] < time.time() - 45 or p['user'] not in active or p['user'] not in eligible
+            if p['seen'] < time.time() - 45
+            or (not p.get('left') and (p['user'] not in active or p['user'] not in eligible))
         ]
         if state['host'] in stale:
             await self.close(state['channel'], state)
             return None
         if stale:
-            await self.remove(state, *stale)
+            await self.leave(state, *stale)
         return state
+
+    async def leave(self, state, *pids):
+        # The host may already be admitting a bound member, so its answer removes them.
+        waiting = {
+            pid: p
+            for pid, p in state['members'].items()
+            if pid in pids and p['key'] and not p['admitted'] and not p.get('left')
+        }
+        if waiting:
+            for p in waiting.values():
+                p['left'] = True
+                p['seen'] = time.time()
+            await self.registry.save(state['channel'], state)
+            for p in waiting.values():
+                await self.end(state, p)
+        await self.remove(state, *(pid for pid in pids if pid not in waiting))
 
     async def remove(self, state, *pids):
         if state['host'] in pids:
@@ -236,12 +259,8 @@ class Relay:
         # Exclude every revoked recipient before any departure event is forwarded.
         removed = [(pid, state['members'].pop(pid)) for pid in pids]
         for pid, p in removed:
-            self.local.pop(p['sid'], None)
-            await self.sio.emit(
-                'encryption:event',
-                {'kind': 'ended', 'channel': state['channel'], 'session': state['session']},
-                to=p['sid'],
-            )
+            if not p.get('left'):
+                await self.end(state, p)
             await self.deliver(
                 state,
                 [i for i, m in state['members'].items() if m['admitted']],
@@ -322,6 +341,12 @@ class Relay:
 
     async def forward(self, state, pid, member, data):
         require(member['key'] and member['admitted'])
+        if data.get('kind') == 'reject':
+            require(pid == state['host'])
+            joining = state['members'].get(data.get('target'))
+            if joining and not joining['admitted']:
+                await self.remove(state, data['target'])
+            return
         body = packet(data.get('packet'))
         if data.get('kind') == 'admit':
             require(pid == state['host'])
@@ -332,7 +357,10 @@ class Relay:
             existing = [i for i, p in state['members'].items() if i != pid and p['admitted']]
             joining['admitted'] = True
             await self.deliver(state, existing, {'kind': 'mls', 'sender': pid, 'packet': body})
-            await self.deliver(state, [target], {'kind': 'welcome', 'sender': pid, 'packet': welcome})
+            if joining.get('left'):
+                await self.remove(state, target)
+            else:
+                await self.deliver(state, [target], {'kind': 'welcome', 'sender': pid, 'packet': welcome})
         else:
             require(data.get('kind') == 'mls')
             recipients = [i for i, p in state['members'].items() if i != pid and p['admitted']]
@@ -371,10 +399,10 @@ class Relay:
                 pid = data.get('participation')
                 require(isinstance(pid, str))
                 member = state['members'].get(pid)
-                require(member and member['sid'] == sid and member['user'] == user.id)
+                require(member and not member.get('left') and member['sid'] == sid and member['user'] == user.id)
                 member['seen'] = time.time()
                 if action == 'leave':
-                    await self.remove(state, pid)
+                    await self.leave(state, pid)
                     return {'ok': True}
                 if action == 'bind':
                     await self.bind(state, pid, member, data)
@@ -409,8 +437,8 @@ class Relay:
             async with self.registry.transaction(channel) as state:
                 if state:
                     for pid, p in list(state['members'].items()):
-                        if p['sid'] == sid:
-                            await self.remove(state, pid)
+                        if p['sid'] == sid and not p.get('left'):
+                            await self.leave(state, pid)
                             break
         except Exception:
             await self.fail_local(channel)
