@@ -5,6 +5,7 @@ import {
 	findBlock,
 	noteHref,
 	parseNoteHref,
+	savedTitle,
 	type NoteDirectory,
 	type NoteTarget
 } from '$lib/components/notes/links';
@@ -53,14 +54,22 @@ export default Node.create<{
 	},
 
 	addAttributes() {
-		return { noteId: { default: null }, pageId: { default: null }, blockId: { default: null } };
+		return {
+			noteId: { default: null },
+			pageId: { default: null },
+			blockId: { default: null },
+			title: { default: null }
+		};
 	},
 
 	parseHTML() {
 		return [
 			{
 				tag: 'div[data-type="note-embed"]',
-				getAttrs: (element) => parseNoteHref(element.getAttribute('data-href')) ?? false
+				getAttrs: (element) => {
+					const target = parseNoteHref(element.getAttribute('data-href'));
+					return target ? { ...target, title: target.blockId ? null : element.textContent } : false;
+				}
 			}
 		];
 	},
@@ -68,8 +77,13 @@ export default Node.create<{
 	renderHTML({ node }) {
 		const href = noteHref(node.attrs as NoteTarget);
 		const title =
-			this.options.directory?.title(node.attrs as NoteTarget, this.options.currentNoteId()) || href;
-		return ['div', { 'data-type': 'note-embed', 'data-href': href }, ['a', { href }, title]];
+			savedTitle(this.options.directory, node.attrs as NoteTarget, this.options.currentNoteId()) ||
+			href;
+		return [
+			'div',
+			{ 'data-type': 'note-embed', 'data-href': href },
+			['a', { href }, String(title)]
+		];
 	},
 
 	addNodeView() {
@@ -88,7 +102,7 @@ export default Node.create<{
 				const directory = this.options.directory;
 				const title = directory?.title(attrs, this.options.currentNoteId());
 				header.href = noteHref(attrs);
-				header.textContent = title || attrs.noteId;
+				header.textContent = title || attrs.title || attrs.noteId;
 				dom.classList.toggle('unresolved', title === null);
 				const note = directory?.get(attrs.noteId);
 				const page = note
@@ -112,6 +126,13 @@ export default Node.create<{
 					);
 					const serializer = DOMSerializer.fromSchema(editor.schema);
 					for (const child of content) body.append(serializer.serializeNode(child));
+					for (const link of body.querySelectorAll(
+						'a[data-type="note-link"]:not([data-label]), [data-type="note-embed"] a'
+					)) {
+						const target = parseNoteHref(link.getAttribute('href'));
+						const current = target && directory?.title(target, this.options.currentNoteId());
+						if (current) link.textContent = current;
+					}
 				} catch {
 					body.textContent = '';
 				}

@@ -43,8 +43,11 @@
 	let draggedId: string | null = null;
 	let dropTarget: { id: string; position: 'before' | 'after' } | null = null;
 
-	const onDragStart = (event: DragEvent, item: PinnedItem) => {
-		event.dataTransfer?.setData('text/plain', JSON.stringify({ type: item.type, id: item.id }));
+	const onDragStart = (event: DragEvent, item: Exclude<PinnedItem, { type: 'chat' }>) => {
+		event.dataTransfer?.setData(
+			'text/plain',
+			JSON.stringify({ type: item.type, id: item.id, title: item.title })
+		);
 		event.dataTransfer?.setData('application/x-open-webui-drag', '');
 	};
 

@@ -1307,7 +1307,12 @@
 								const pos = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
 								if (noteLink && pos !== undefined && editable) {
 									event.preventDefault();
-									view.dispatch(view.state.tr.insert(pos, noteLink.create({ noteId: data.id })));
+									view.dispatch(
+										view.state.tr.insert(
+											pos,
+											noteLink.create({ noteId: data.id, title: data.title })
+										)
+									);
 								}
 								return true;
 							}
