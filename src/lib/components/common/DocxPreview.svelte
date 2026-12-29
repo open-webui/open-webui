@@ -1,7 +1,8 @@
 <script lang="ts">
+	import { v4 as uuidv4 } from 'uuid';
 	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import type { Readable } from 'svelte/store';
-	import { sanitizeDocument } from '$lib/utils';
+	import { cssRules, sanitizeDocument } from '$lib/utils';
 	import { clampDocumentTargetPage } from '$lib/utils/documentPreview';
 
 	import Spinner from './Spinner.svelte';
@@ -84,7 +85,6 @@
 
 	let outerContainer: HTMLDivElement;
 	let containerEl: HTMLDivElement;
-	let styleEl: HTMLDivElement;
 	let fallbackHtml = '';
 	let error = false;
 	let loading = false;
@@ -101,7 +101,6 @@
 	const clearPreview = () => {
 		if (containerEl) containerEl.innerHTML = '';
 		anchors.clear();
-		if (styleEl) styleEl.innerHTML = '';
 		fallbackHtml = '';
 		error = false;
 	};
@@ -189,7 +188,7 @@
 		clearPreview();
 		zoomLevel = 1;
 
-		if (!arrayBuffer || !containerEl || !styleEl) return;
+		if (!arrayBuffer || !containerEl) return;
 
 		loading = true;
 		await tick();
@@ -197,14 +196,14 @@
 		try {
 			const { renderAsync } = await import('docx-preview');
 			const body = document.createElement('div');
-			const styles = document.createElement('div');
 
 			if (currentRender !== renderId) return;
 
-			await renderAsync(arrayBuffer.slice(0), body, styles, {
+			await renderAsync(arrayBuffer.slice(0), body, body, {
 				renderComments: reviewComments !== null,
 				breakPages: true,
 				className: 'docx',
+				ignoreFonts: true,
 				ignoreLastRenderedPageBreak: false,
 				inWrapper: true,
 				// the renderer would otherwise inline a document-supplied HTML part into a same-origin frame
@@ -216,8 +215,14 @@
 				useBase64URL: true
 			});
 			if (currentRender !== renderId) return;
-			containerEl.replaceChildren(...Array.from(body.childNodes));
-			styleEl.replaceChildren(...Array.from(styles.childNodes));
+			// Equal sheets of two files clash in Chromium, and rules in a nested scope get out in Safari.
+			const scopeClass = `docx-${uuidv4()}`;
+			body.classList.add(scopeClass);
+			for (const style of body.querySelectorAll('style')) {
+				const css = cssRules(style.textContent).filter((rule) => !rule.includes('@scope'));
+				style.textContent = `@scope (.${scopeClass}) {:where(:scope) {${css.join('')}}}`;
+			}
+			containerEl.replaceChildren(body);
 			// The shared panel replaces the renderer's hover popovers and global highlight.
 			if (reviewComments) {
 				containerEl
@@ -284,7 +289,6 @@
 	class="relative min-h-full bg-transparent [&_.docx-wrapper]:flex [&_.docx-wrapper]:flex-col [&_.docx-wrapper]:items-center [&_.docx-wrapper]:!bg-transparent [&_.docx-wrapper]:pt-4 [&_.docx-wrapper]:pb-14 [&_.docx-wrapper>section.docx]:!mx-auto [&_.docx-wrapper>section.docx]:!mt-0 [&_.docx-wrapper>section.docx]:!mb-1 [&_.docx-wrapper>section.docx]:!bg-base-0 [&_.docx-wrapper>section.docx]:!shadow-[0_1px_4px_rgba(0,0,0,0.18)] [&_.docx-wrapper>section.docx]:[zoom:var(--docx-scale)] {className}"
 	style="--docx-scale: {docxScale};"
 >
-	<div bind:this={styleEl}></div>
 	<div class="sr-only" aria-live="polite" aria-atomic="true">
 		{error ? $i18n.t('Failed to load DOCX file. Please try downloading it instead.') : ''}
 	</div>
@@ -313,7 +317,7 @@
 	{:else}
 		<div
 			bind:this={outerContainer}
-			class="h-full overflow-auto overscroll-contain"
+			class="h-full overflow-auto overscroll-contain contain-paint"
 			on:wheel|nonpassive={handleWheel}
 		>
 			<div bind:this={containerEl} style="position: relative;"></div>
