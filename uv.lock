@@ -2869,7 +2869,7 @@ requires-dist = [
     { name = "pypdf", specifier = "==6.21.4" },
     { name = "python-calamine", specifier = "==0.10.0" },
     { name = "python-multipart", specifier = "==0.0.37" },
-    { name = "python-socketio", specifier = "==5.16.2" },
+    { name = "python-socketio", specifier = "==5.20.0" },
     { name = "python3-saml", specifier = "==1.16.0" },
     { name = "qdrant-client", marker = "extra == 'all'", specifier = "==1.20.0" },
     { name = "qrcode", specifier = "==8.2" },
@@ -4262,14 +4262,14 @@ wheels = [
 
 [[package]]
 name = "python-engineio"
-version = "4.13.2"
+version = "4.16.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "simple-websocket" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/fa/6d/4384c2723adad93a3d6de4297e6d9c8b93be7f778a407f34f6ee0b2bea3e/python_engineio-4.13.2.tar.gz", hash = "sha256:a7732e99cfb7db6ed1aee31f18d7f73bbae086a92f31dee019bc646155d9684e", size = 79639, upload-time = "2026-05-21T21:45:07.578Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/df/8d/9c6494b50d5e8c0175fd48739919caa59b59aefe767626756efa1085b67c/python_engineio-4.16.1.tar.gz", hash = "sha256:e660612f445d0a7dc379f7191c010ba0e8eba0536d6cd5f062b71a0471b3f0de", size = 83949, upload-time = "2026-12-26T11:41:11.156Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b7/28/180bfc5c95e83d40cb2abce512684ccad44e4819ec899fc36cb404a19061/python_engineio-4.13.2-py3-none-any.whl", hash = "sha256:8c101cd170e400dc4e970cd523325cde22df8fc25140953f379327055d701a6b", size = 59993, upload-time = "2026-05-21T21:45:06.162Z" },
+    { url = "https://files.pythonhosted.org/packages/1d/4c/9c3988b6c9b3829d279adb65edb40482730320db64c3de7d22bb901a8f20/python_engineio-4.16.1-py3-none-any.whl", hash = "sha256:19294e869a77ae6c982943807c5216b806e5fc1e46ec5420607ff4b564897e71", size = 60814, upload-time = "2026-12-26T11:41:09.959Z" },
 ]
 
 [[package]]
@@ -4283,15 +4283,15 @@ wheels = [
 
 [[package]]
 name = "python-socketio"
-version = "5.16.2"
+version = "5.20.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "bidict" },
     { name = "python-engineio" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/07/dd/6fd4112b941f7d39b8171b6ba17902609bd8fa2059c3812a3c29dade13e7/python_socketio-5.16.2.tar.gz", hash = "sha256:ad88c228d921646efa436c0a0df217e364ef30ec072df4041484e54d49c15989", size = 128011, upload-time = "2026-05-21T22:03:44.418Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/76/32/d21f690e28c97805b2aff6696793487640b63d20170b927558cf8908dc08/python_socketio-5.20.0.tar.gz", hash = "sha256:095733dc7d6812ca26befdcaba3972c54c882675fd2bfc428cc6e66bbbe38194", size = 134993, upload-time = "2026-12-14T12:08:10.198Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/72/dc/0decaf5da92a7a969374474025787102d811d42aed1d32191fa338620e15/python_socketio-5.16.2-py3-none-any.whl", hash = "sha256:bef2da3374fd533aed4297f57b4f6512b52aa51604cb0da2165f401291c5ca20", size = 82137, upload-time = "2026-05-21T22:03:42.616Z" },
+    { url = "https://files.pythonhosted.org/packages/c5/02/c94d4e98410f548120c5a02f92e5a2833adaf582de73b887b8cb7c50567b/python_socketio-5.20.0-py3-none-any.whl", hash = "sha256:e4237184d9c0b528583f78efac9192c4597b9e8aba9c516a546635241dc4e73c", size = 83996, upload-time = "2026-12-14T12:08:09.012Z" },
 ]
 
 [[package]]

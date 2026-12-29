@@ -2,7 +2,7 @@
 
 import asyncio
 
-from redis.exceptions import NoPermissionError
+from redis.exceptions import NoPermissionError, RedisError
 from socketio import AsyncRedisManager
 
 
@@ -32,14 +32,14 @@ class AsyncRedisRoomChannelManager(AsyncRedisManager):
         self._subscription_queue.put_nowait(ready)
         await ready.wait()
 
-    async def connect(self, eio_sid, namespace):
-        sid = await super().connect(eio_sid, namespace)
+    async def pre_connect(self, eio_sid: str, namespace: str) -> str | None:
+        sid = await super().pre_connect(eio_sid, namespace)
         if sid is not None:
             await self._wait_for_rooms()
         return sid
 
     async def enter_room(self, sid, namespace, room, eio_sid=None):
-        local = self.is_connected(sid, namespace)
+        local = self.is_connected(sid, namespace) or self.is_pre_connected(sid, namespace)
         await super().enter_room(sid, namespace, room, eio_sid=eio_sid)
         if local and room is not None:
             await self._wait_for_rooms()
@@ -49,13 +49,12 @@ class AsyncRedisRoomChannelManager(AsyncRedisManager):
             channel = self._room_channel(data['namespace'], data['room'])
         else:
             channel = self.channel
-        _, error = self._get_redis_module_and_error()
         for retries_left in range(1, -1, -1):  # 2 attempts
             try:
                 if not self.connected:
                     self._redis_connect()
                 return await self.redis.publish(channel, self.json.dumps(data))
-            except error as exc:
+            except RedisError as exc:
                 if isinstance(exc, NoPermissionError):
                     self._get_logger().error(
                         'Redis denied publishing: %s. Check PUBLISH permission and channel ACLs '
@@ -131,7 +130,6 @@ class AsyncRedisRoomChannelManager(AsyncRedisManager):
             await pubsub.aclose()
 
     async def _redis_listen_with_retries(self):
-        _, error = self._get_redis_module_and_error()
         retry_sleep = 1
         while True:
             try:
@@ -140,7 +138,7 @@ class AsyncRedisRoomChannelManager(AsyncRedisManager):
                 retry_sleep = 1
                 async for message in self._listen_to_rooms(self.pubsub):
                     yield message
-            except error as exc:
+            except RedisError as exc:
                 if isinstance(exc, NoPermissionError):
                     self._get_logger().error(
                         'Redis denied subscribing: %s. Check SUBSCRIBE/UNSUBSCRIBE/PING permissions and channel ACLs '
