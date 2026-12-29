@@ -195,7 +195,7 @@
 		bridge.onrequestdisplaymode = async () => ({ mode: 'inline' });
 		bridge.onsizechange = ({ height }) => {
 			if (height !== undefined && Number.isFinite(height))
-				iframe.style.height = `${Math.max(100, Math.min(10000, height))}px`;
+				iframe.style.height = `${Math.max(0, Math.min(10000, height))}px`;
 		};
 		bridge.oninitialized = () => {
 			initialized = true;
