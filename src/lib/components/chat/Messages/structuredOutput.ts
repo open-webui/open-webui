@@ -136,7 +136,9 @@ const OPENAI_TOOL_NAMES: Record<string, string> = {
 	computer_call: 'Computer Use'
 };
 
-function getTextFromParts(parts: OutputContentPart[] = []): string {
+function getTextFromParts(parts?: OutputContentPart[] | string): string {
+	if (typeof parts === 'string') return parts;
+	if (!Array.isArray(parts)) return '';
 	return parts
 		.map((part) => {
 			if (part?.text === undefined || part?.text === null) {
@@ -175,15 +177,10 @@ function getReasoningText(item: OutputItem): string {
 }
 
 export function getToolResultText(item?: OutputItem): string {
-	return (item?.output ?? [])
-		.filter((part) => part?.type !== 'input_image')
-		.map((part) => {
-			if (part?.text === undefined || part?.text === null) {
-				return '';
-			}
-			return typeof part.text === 'string' ? part.text : String(part.text);
-		})
-		.join('');
+	const output = item?.output;
+	return getTextFromParts(
+		Array.isArray(output) ? output.filter((part) => part?.type !== 'input_image') : output
+	);
 }
 
 function parseJSONStringValue(value: unknown): unknown {

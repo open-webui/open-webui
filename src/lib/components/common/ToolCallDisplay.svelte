@@ -584,7 +584,7 @@
 					{#if file.startsWith('data:image/')}
 						<Image id={`${componentId}-tool-call-result-${idx}`} src={file} alt="Image" />
 					{/if}
-				{:else if typeof file === 'object'}
+				{:else if typeof file === 'object' && file !== null}
 					{#if (file.type === 'image' || (file?.content_type ?? '').startsWith('image/')) && file.url}
 						<Image id={`${componentId}-tool-call-result-${idx}`} src={file.url} alt="Image" />
 					{/if}

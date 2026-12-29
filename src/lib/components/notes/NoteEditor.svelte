@@ -56,6 +56,7 @@
 		resolveDefaultModelIds,
 		compressImage,
 		copyToClipboard,
+		decodeString,
 		convertHeicToJpeg,
 		isHeicImage
 	} from '$lib/utils';
@@ -317,7 +318,7 @@
 		revealedBlock !== `${activePageId}${$pageUrl.hash}`
 	) {
 		revealedBlock = `${activePageId}${$pageUrl.hash}`;
-		tick().then(() => revealBlock(decodeURIComponent($pageUrl.hash.slice(1))));
+		tick().then(() => revealBlock(decodeString($pageUrl.hash.slice(1))));
 	}
 
 	let previewTarget: { target: NoteTarget; element: HTMLElement } | null = null;

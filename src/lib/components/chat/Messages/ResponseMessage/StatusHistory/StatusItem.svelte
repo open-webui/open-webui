@@ -60,7 +60,7 @@
 				</div>
 
 				<div class=" flex gap-1 flex-wrap mt-2">
-					{#each status.queries as query, idx (query)}
+					{#each status.queries as query}
 						<div
 							class="bg-base-50 dark:bg-base-850 flex rounded-lg py-1 px-2 items-center gap-1 text-xs"
 						>
@@ -86,7 +86,7 @@
 				</div>
 
 				<div class=" flex gap-1 flex-wrap mt-2">
-					{#each status.queries as query, idx (query)}
+					{#each status.queries as query}
 						<div
 							class="bg-base-50 dark:bg-base-850 flex rounded-lg py-1 px-2 items-center gap-1 text-xs"
 						>

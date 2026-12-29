@@ -2,6 +2,7 @@ import { getAccessToken } from '$lib/stores/session';
 import { writable } from 'svelte/store';
 
 import { getNoteById, type NotePage } from '$lib/apis/notes';
+import { decodeString } from '$lib/utils';
 
 /** A link target: a note, one of its pages, or one block in a page. */
 export type NoteTarget = {
@@ -31,7 +32,7 @@ export const parseNoteHref = (href: string | null | undefined): NoteTarget | nul
 	return {
 		noteId: match[1],
 		pageId: url.searchParams.get('page'),
-		blockId: url.hash ? decodeURIComponent(url.hash.slice(1)) : null
+		blockId: url.hash ? decodeString(url.hash.slice(1)) : null
 	};
 };
 

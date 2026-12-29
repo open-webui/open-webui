@@ -604,7 +604,9 @@
 
 		if (history?.messages && history?.currentId) {
 			let currentId = history.currentId;
-			while (currentId) {
+			const seen = new Set<string>();
+			while (currentId && !seen.has(currentId)) {
+				seen.add(currentId);
 				const msg = history.messages[currentId];
 				if (!msg) break;
 				if (msg.role === 'assistant' && msg.model && (!model || msg.model === model)) {

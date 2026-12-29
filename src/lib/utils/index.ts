@@ -566,7 +566,7 @@ export const needsDateSeparator = (
 	!dayjs(sentAt).isSame(previousSentAt, 'day') ||
 	sentAt - (previousEndedAt ?? previousSentAt) > 60 * 60 * 1000;
 
-const messageTimestampDate = (inputDate) => {
+export const messageTimestampDate = (inputDate) => {
 	const date = new Date(inputDate < 1_000_000_000_000 ? inputDate * 1000 : inputDate);
 	return Number.isNaN(date.getTime()) ? null : date;
 };

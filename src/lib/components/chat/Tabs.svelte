@@ -121,6 +121,7 @@
 	import { fileIconName } from './FileNav/fileIcon';
 	import QuickOpen from './Tabs/QuickOpen.svelte';
 	import MachinePicker, { type MachineOption } from './Tabs/MachinePicker.svelte';
+	import { decodeString } from '$lib/utils';
 	import { machineIdOf, selectMachine } from '$lib/utils/machines';
 	import { terminalIconName } from '$lib/utils/terminal';
 	import VoiceNote from './Tabs/VoiceNote.svelte';
@@ -893,9 +894,7 @@
 			id: `${chat ? 'chat' : 'page'}:${uuidv4()}`,
 			kind: chat ? 'chat' : 'page',
 			href: url.pathname + url.search + url.hash,
-			chatId: url.pathname.startsWith('/c/')
-				? decodeURIComponent(url.pathname.slice(3))
-				: undefined,
+			chatId: url.pathname.startsWith('/c/') ? decodeString(url.pathname.slice(3)) : undefined,
 			initialDraft: chat ? (url.searchParams.get('q') ?? '') : undefined,
 			label: request.label || $i18n.t(chat ? 'Chat' : 'Loading...')
 		};

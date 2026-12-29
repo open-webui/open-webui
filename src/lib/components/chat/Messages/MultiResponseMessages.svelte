@@ -23,6 +23,7 @@
 	import {
 		formatMessageTimestamp,
 		formatMessageTimestampFull,
+		messageTimestampDate,
 		getDeepestChildId
 	} from '$lib/utils';
 	import { getChatContext } from '$lib/components/chat/context';
@@ -459,7 +460,7 @@
 											placement="bottom"
 										>
 											<time
-												datetime={new Date(message.timestamp * 1000).toISOString()}
+												datetime={messageTimestampDate(message.timestamp * 1000)?.toISOString()}
 												class="hover-reveal ms-1 shrink-0 whitespace-nowrap text-[0.6875rem] tabular-nums text-base-400 dark:text-base-600 select-none"
 											>
 												{formatMessageTimestamp(message.timestamp * 1000, $i18n.language)}

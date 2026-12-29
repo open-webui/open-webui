@@ -3,6 +3,7 @@
 	import { writable } from 'svelte/store';
 	import { goto } from '$app/navigation';
 	import { canUseArtifacts, canUseCanvas, config, user, WEBUI_NAME } from '$lib/stores';
+	import { decodeString } from '$lib/utils';
 	import { type PageContext } from '$lib/utils/page';
 	import { pageTabKey } from './tabs';
 	import Spinner from '$lib/components/common/Spinner.svelte';
@@ -120,9 +121,7 @@
 	$: path = $url.pathname.replace(/\/$/, '');
 	$: parts = path.split('/');
 	$: inFolder = parts[1] === 'automations' && parts[2] === 'folders';
-	$: id = decodeURIComponent(
-		parts[1] === 'workspace' || inFolder ? (parts[3] ?? '') : (parts[2] ?? '')
-	);
+	$: id = decodeString(parts[1] === 'workspace' || inFolder ? (parts[3] ?? '') : (parts[2] ?? ''));
 	$: route =
 		path in pages
 			? path
