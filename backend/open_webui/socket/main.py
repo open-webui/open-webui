@@ -750,6 +750,11 @@ async def join_user_channels(sid: str, user_id: str, role: str) -> None:
         log.debug('channels=%r', channels)
         for channel in channels:
             await sio.enter_room(sid, f'channel:{channel.id}')
+        # Access may have changed during the join.
+        channel_ids = {channel.id for channel in await Channels.get_channels_by_user_id(user_id)}
+        for channel in channels:
+            if channel.id not in channel_ids:
+                await sio.leave_room(sid, f'channel:{channel.id}')
 
 
 @sio.event
