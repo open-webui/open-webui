@@ -784,7 +784,8 @@ if audit_level != AuditLevel.NONE:
     )
 
 if ENABLE_COMPRESSION_MIDDLEWARE:
-    app.add_middleware(CompressMiddleware)
+    # Brotli takes up to 35 MB of memory per open download, zstd 5 MB and gzip 0.3 MB.
+    app.add_middleware(CompressMiddleware, zstd=False, brotli=False)
 
 
 # Use pure ASGI middleware to avoid BaseHTTPMiddleware cancellation of in-flight DB work.
