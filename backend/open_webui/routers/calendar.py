@@ -37,6 +37,7 @@ from open_webui.utils.calendar import (
     caldav_discover,
     caldav_save_event,
     encrypt_password,
+    expand_events,
     expand_recurring_event,
     fetch_ics,
     ical_events,
@@ -47,12 +48,11 @@ from open_webui.utils.calendar import (
     refresh_subscribed_calendar,
 )
 from open_webui.utils.recurrence import (
-    RecurrenceEvaluationTimeout,
     evaluate_recurrence,
     next_run_ns,
     schedule_start_ns,
 )
-from pydantic import BaseModel
+from pydantic import BaseModel, TypeAdapter
 
 log = logging.getLogger(__name__)
 
@@ -392,26 +392,7 @@ async def get_events(
     )
 
     # Expand recurring stored events
-    expanded = []
-    for event in events:
-        event_dict = event.model_dump()
-        if event_dict.get('rrule'):
-            try:
-                # An imported event repeats in its own timezone.
-                instances = await evaluate_recurrence(
-                    expand_recurring_event,
-                    event_dict,
-                    start_ns,
-                    end_ns,
-                    (event.data or {}).get('tzid') or user.timezone,
-                )
-            except RecurrenceEvaluationTimeout:
-                log.warning(f'Timed out expanding RRULE for event {event.id}: {event.rrule}')
-                instances = [event_dict]
-            for inst in instances:
-                expanded.append(CalendarEventUserResponse(**{**inst, 'user': event.user}))
-        else:
-            expanded.append(event)
+    expanded = await expand_events(events, start_ns, end_ns, user.timezone)
 
     # 2. Virtual automation events (Scheduled Tasks calendar)
     if await _user_has_automations(request, user) and (
@@ -511,7 +492,7 @@ async def get_events(
         except Exception as e:
             log.warning(f'Failed to compute automation events: {e}', exc_info=True)
 
-    return [e.model_dump() if hasattr(e, 'model_dump') else e for e in expanded]
+    return Response(TypeAdapter(list).dump_json(expanded), media_type='application/json')
 
 
 @router.post('/events/create', response_model=CalendarEventModel)

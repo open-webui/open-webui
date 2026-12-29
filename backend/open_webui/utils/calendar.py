@@ -25,9 +25,11 @@ from cryptography.fernet import Fernet, InvalidToken
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from dateutil.rrule import rrulestr
-from open_webui.utils.recurrence import _resolve_tz
+from open_webui.utils.recurrence import RecurrenceEvaluationTimeout, _resolve_tz, evaluate_recurrence
 
 log = logging.getLogger(__name__)
+
+MAX_EXPANDED_OCCURRENCES = 200_000
 
 
 def expand_recurring_event(
@@ -96,6 +98,33 @@ def expand_recurring_event(
                 break
 
     return instances
+
+
+async def expand_events(events: list, start_ns: int, end_ns: int, tz: str | None) -> list[dict]:
+    """List each event once per occurrence in the range. Repeating events share MAX_EXPANDED_OCCURRENCES evenly."""
+    recurring_count = sum(1 for event in events if event.rrule)
+    max_instances = max(1, min(5000, MAX_EXPANDED_OCCURRENCES // max(recurring_count, 1)))
+    expanded = []
+    for event in events:
+        event_dict = event.model_dump()
+        if not event.rrule:
+            expanded.append(event_dict)
+            continue
+        try:
+            # An imported event repeats in its own timezone.
+            instances = await evaluate_recurrence(
+                expand_recurring_event,
+                event_dict,
+                start_ns,
+                end_ns,
+                (event.data or {}).get('tzid') or tz,
+                max_instances,
+            )
+        except RecurrenceEvaluationTimeout:
+            log.warning(f'Timed out expanding RRULE for event {event.id}: {event.rrule}')
+            instances = [event_dict]
+        expanded.extend(instances)
+    return expanded
 
 
 def ns_from_date(year: int, month: int, day: int, tz: str | None = None) -> int:
