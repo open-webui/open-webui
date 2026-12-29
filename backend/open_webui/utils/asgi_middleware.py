@@ -179,9 +179,9 @@ class AppHTTPMiddleware:
         if query_params.get('transport', [''])[0] != 'websocket':
             return False
 
-        headers = _scope_headers(scope)
-        upgrade = headers.get('upgrade', '').lower()
-        connection_tokens = [token.strip() for token in headers.get('connection', '').lower().split(',')]
+        headers = Request(scope).headers
+        upgrade = ','.join(headers.getlist('upgrade')).lower()
+        connection_tokens = [token.strip() for token in ','.join(headers.getlist('connection')).lower().split(',')]
         if upgrade == 'websocket' and 'upgrade' in connection_tokens:
             return False
 
@@ -264,21 +264,3 @@ class AppHTTPMiddleware:
             # Without this, connections remain "checked out" and
             # accumulate as "idle in transaction" in PostgreSQL.
             ScopedSession.remove()
-
-
-def _scope_headers(scope: Scope) -> dict[str, str]:
-    """Return ASGI scope headers as a lower-cased str→str dict.
-
-    ASGI delivers headers as a list of (bytes, bytes) pairs. For
-    convenience, fold duplicate keys with comma-joining (matching
-    HTTP/1.1 semantics).
-    """
-    decoded: dict[str, str] = {}
-    for raw_key, raw_value in scope.get('headers', []):
-        key = raw_key.decode('latin-1').lower()
-        value = raw_value.decode('latin-1')
-        if key in decoded:
-            decoded[key] = f'{decoded[key]}, {value}'
-        else:
-            decoded[key] = value
-    return decoded
