@@ -11,7 +11,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from threading import Lock
 from time import monotonic
-from typing import Union
+from typing import Annotated, Union
 
 import bcrypt
 import jwt
@@ -422,6 +422,16 @@ def get_http_authorization_cred(auth_header: str | None):
         return None
 
 
+def _request_token(request: Request, auth_token: HTTPAuthorizationCredentials | None) -> str | None:
+    if auth_token is not None:
+        return auth_token.credentials
+    if 'token' in request.cookies:
+        return request.cookies.get('token')
+    # Middleware may have supplied credentials via x-api-key.
+    token = getattr(request.state, 'token', None)
+    return token.credentials if token else None
+
+
 async def get_current_user(
     request: Request,
     response: Response,
@@ -444,18 +454,7 @@ async def get_current_user(
         request.state.auth_type = 'tunnel'
         return user
 
-    token = None
-
-    if auth_token is not None:
-        token = auth_token.credentials
-
-    if token is None and 'token' in request.cookies:
-        token = request.cookies.get('token')
-
-    # Fallback to request.state.token (set by middleware, e.g. for x-api-key)
-    if token is None and hasattr(request.state, 'token') and request.state.token:
-        token = request.state.token.credentials
-
+    token = _request_token(request, auth_token)
     if token is None:
         raise HTTPException(status_code=401, detail='Not authenticated')
 
@@ -655,29 +654,30 @@ async def get_verified_user_by_id(user_id: str | None):
     return user
 
 
-async def get_optional_verified_user(request: Request):
-    token = None
-    auth_token = get_http_authorization_cred(request.headers.get('Authorization'))
-    if auth_token:
-        token = auth_token.credentials
-    if token is None:
-        token = request.cookies.get('token')
-    if token is None and getattr(request.state, 'token', None):
-        token = request.state.token.credentials
-    if not token:
-        return None
-
+async def get_optional_verified_user(
+    request: Request,
+    response: Response = None,
+    background_tasks: BackgroundTasks = None,
+    auth_token: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_security)] = None,
+) -> UserModel | None:
+    """FastAPI injects a response for full authentication. Request-only lookups leave the session untouched."""
     try:
-        if token.startswith('sk-'):
+        if response is not None:
+            user = await get_current_user(request, response, background_tasks, auth_token)
+        else:
+            auth_token = get_http_authorization_cred(request.headers.get('Authorization'))
+            token = _request_token(request, auth_token)
+            if not token:
+                return None
+            if not token.startswith('sk-'):
+                return await get_verified_user_by_token(
+                    token, via_cookie=auth_token is None and 'token' in request.cookies
+                )
             user = await get_current_user_by_api_key(request, token)
-            return user if is_verified_user(user) else None
-
-        return await get_verified_user_by_token(
-            token,
-            via_cookie=auth_token is None and 'token' in request.cookies,
-        )
     except HTTPException:
         return None
+
+    return user if is_verified_user(user) else None
 
 
 def get_admin_user(user=Depends(get_current_user)):

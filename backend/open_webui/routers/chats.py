@@ -4,9 +4,8 @@ import logging
 from typing import Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
-from fastapi.security import HTTPAuthorizationCredentials
 from open_webui.utils.machines import (
     get_folder_directory,
     machine_id_of,
@@ -56,7 +55,7 @@ from open_webui.runs import (
 from open_webui.utils.access_control import has_permission, validate_access_grants
 from open_webui.utils.access_control.files import get_accessible_folder_files
 from open_webui.utils.access_control.folders import has_folder_move_access, has_folder_write_access
-from open_webui.utils.auth import bearer_security, get_admin_user, get_current_user, get_verified_user
+from open_webui.utils.auth import get_admin_user, get_optional_verified_user, get_verified_user
 from open_webui.utils.chat_fork import build_fork_history
 from open_webui.utils.context_compaction import compact_chat_branch, get_chat_context_usage
 from open_webui.utils.json_codec import JSONCodec
@@ -137,22 +136,6 @@ def apply_response_streams(chat_data: dict, response_streams: list[dict]) -> dic
         chat_data['stream_sequences'] = stream_sequences
 
     return chat_data
-
-
-async def get_optional_verified_user(
-    request: Request,
-    response: Response,
-    background_tasks: BackgroundTasks,
-    auth_token: HTTPAuthorizationCredentials | None = Depends(bearer_security),
-):
-    try:
-        user = await get_current_user(request, response, background_tasks, auth_token)
-    except HTTPException:
-        return None
-
-    if user.role not in {'user', 'admin'}:
-        return None
-    return user
 
 
 async def is_open_shared_chat(shared, db: AsyncSession) -> bool:
