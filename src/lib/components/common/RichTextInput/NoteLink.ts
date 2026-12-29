@@ -5,6 +5,7 @@ import Suggestion from '@tiptap/suggestion';
 import {
 	noteHref,
 	parseNoteHref,
+	savedTitle,
 	type NoteDirectory,
 	type NoteTarget
 } from '$lib/components/notes/links';
@@ -24,12 +25,13 @@ const targetAttributes = {
 
 const targetFromElement = (element: HTMLElement) => {
 	const target = parseNoteHref(element.getAttribute('href'));
-	return target ? { ...target } : false;
+	return target ? { ...target, title: target.blockId ? null : element.textContent } : false;
 };
 
 /**
  * An inline link to a note, page or block. It stores ids, not names, and shows the
- * target's current title, so renaming or moving the target never breaks it or leaves it stale.
+ * target's current title, so renaming or moving the target never breaks it. The text saved for
+ * exports keeps the name from when the link was made.
  * `label` is an alias the writer chose, like Obsidian's [[Page|alias]].
  */
 export const NoteLink = Node.create<NoteLinkOptions>({
@@ -66,24 +68,14 @@ export const NoteLink = Node.create<NoteLinkOptions>({
 				priority: 1000,
 				getAttrs: (element) => {
 					const target = targetFromElement(element);
-					return target
-						? {
-								...target,
-								label: element.getAttribute('data-label'),
-								title: element.textContent
-							}
-						: false;
+					return target ? { ...target, label: element.getAttribute('data-label') } : false;
 				}
 			},
 			{
 				// Pasted URLs, links the AI writes and imported Markdown become note links.
 				tag: 'a[href]',
 				priority: 1000,
-				getAttrs: (element) => {
-					// The text was the title when written; keep it only as the fallback.
-					const target = targetFromElement(element);
-					return target ? { ...target, title: element.textContent } : false;
-				}
+				getAttrs: targetFromElement
 			}
 		];
 	},
@@ -178,9 +170,8 @@ export const NoteLink = Node.create<NoteLinkOptions>({
 
 const linkText = (options: NoteLinkOptions, attrs: Record<string, any>) =>
 	attrs.label ||
-	options.directory?.title(attrs as NoteTarget, options.currentNoteId()) ||
-	attrs.title ||
-	attrs.noteId;
+	savedTitle(options.directory, attrs as NoteTarget, options.currentNoteId()) ||
+	noteHref(attrs as NoteTarget);
 
 export type NoteLinkSuggestionItem = {
 	target: NoteTarget;
@@ -220,11 +211,12 @@ export const NoteLinkSuggestion = Extension.create<{ render: () => any }>({
 					);
 					const to = range.to + (after === ']]' ? 2 : 0);
 					const target = item.target;
+					const title = target.blockId ? null : item.title;
 					const node = embed
-						? { type: 'noteEmbed', attrs: target }
+						? { type: 'noteEmbed', attrs: { ...target, title } }
 						: {
 								type: 'noteLink',
-								attrs: { ...target, label: item.label || null, title: item.title }
+								attrs: { ...target, label: item.label || null, title }
 							};
 					editor
 						.chain()

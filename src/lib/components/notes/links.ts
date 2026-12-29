@@ -9,6 +9,7 @@ export type NoteTarget = {
 	noteId: string;
 	pageId?: string | null;
 	blockId?: string | null;
+	title?: string | null;
 };
 
 type DirectoryNote = { id: string; title: string; data: { pages: NotePage[] } };
@@ -147,3 +148,14 @@ export const createNoteDirectory = () => {
 };
 
 export type NoteDirectory = ReturnType<typeof createNoteDirectory>;
+
+/** The name to save with a link. Every reader gets it, so only the note's own pages use their current title. */
+export const savedTitle = (
+	directory: NoteDirectory | null,
+	target: NoteTarget,
+	currentNoteId: string
+): string | null => {
+	const ownTitle = target.noteId === currentNoteId ? directory?.title(target, currentNoteId) : null;
+	// The title of a paragraph is its whole text.
+	return ownTitle || (target.blockId ? null : target.title) || null;
+};

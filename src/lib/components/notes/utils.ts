@@ -153,7 +153,10 @@ export const setNoteDragData = (
 		JSON.stringify({ type: 'page', href, label: note.title })
 	);
 	event.dataTransfer.setData('application/x-open-webui-drag', '');
-	event.dataTransfer.setData('text/plain', JSON.stringify({ type: 'note', id: note.id }));
+	event.dataTransfer.setData(
+		'text/plain',
+		JSON.stringify({ type: 'note', id: note.id, title: note.title })
+	);
 	event.dataTransfer.effectAllowed = 'copyMove';
 };
 
