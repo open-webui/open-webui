@@ -17,8 +17,8 @@ from open_webui.models.chats import Chats
 from open_webui.models.folders import Folders
 from open_webui.utils.access_control.folders import has_folder_access
 from open_webui.utils.chat_id import is_saved_chat_id
-from open_webui.utils.middleware import convert_url_images_to_base64, publish_chat_finished_event
-from open_webui.utils.misc import get_message_list
+from open_webui.utils.middleware import convert_url_images_to_base64, is_own_message, publish_chat_finished_event
+from open_webui.utils.misc import get_content_from_message, get_message_list
 from open_webui.utils.payload import resolve_system_prompt
 from open_webui.utils.machines import get_machine_file, get_machine_json, upload_files_to_machine
 from open_webui.utils.machines.tunnel import get_tunnel
@@ -62,6 +62,14 @@ def provider_runner(provider):
     return PROVIDERS.get(provider) or (acp.run if provider.startswith('acp-') else None)
 
 
+def get_user_messages(messages, user):
+    return [
+        (get_content_from_message(message) or '') if is_own_message(message, user) else ''
+        for message in messages
+        if message.get('role') == 'user'
+    ]
+
+
 async def steer_queued_messages(request, user, output, ended):
     """Give the agent messages the user sends while it works; what it does next becomes their reply."""
     metadata = output.metadata
@@ -77,6 +85,7 @@ async def steer_queued_messages(request, user, output, ended):
             continue
         if ended.is_set() or not output.can_steer():
             continue
+        metadata['user_messages'] += get_user_messages(queued, user)
         try:
             await output.steer('\n\n'.join(message.get('content', '') for message in queued))
         except Exception:
@@ -160,7 +169,7 @@ async def run(request, form_data, user, metadata, model):
         else:
             # The agent can't continue from an earlier turn: start a new conversation from the transcript.
             previous = {key: value for key, value in previous.items() if key != 'session_id'}
-    output = Output(metadata, user, transport.raise_if_failed, form_data)
+    output = Output(metadata, user, transport.raise_if_failed)
     output.state = {
         # A fork is a new native conversation, which records its own id once the agent reports it.
         **{
@@ -201,6 +210,8 @@ async def run(request, form_data, user, metadata, model):
         )
 
     prompt = text(user_message.get('content', ''))
+    branch = get_message_list(chat.chat['history']['messages'], metadata['user_message_id'])
+    metadata['user_messages'] = get_user_messages(branch, user)
     if not previous or not previous.get('session_id'):
         # A new native conversation starts from this branch's transcript. Saved chats send only
         # the system prompt, so the branch is read from the stored messages.
@@ -219,6 +230,7 @@ async def run(request, form_data, user, metadata, model):
         if earlier:
             prompt += f'\n\nYour previous reply to this was:\n<previous_reply>\n{earlier}\n</previous_reply>'
         prompt += f'\n\n{form_data["regeneration_prompt"]}'
+        metadata['user_messages'].append(form_data['regeneration_prompt'])
     if paths:
         prompt += '\n\nAttached files in this environment:\n' + '\n'.join(paths)
     await convert_url_images_to_base64(form_data, user=user)
