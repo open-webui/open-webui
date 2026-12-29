@@ -46,6 +46,8 @@ export type CanvasContext = {
 		before: ArrayBuffer,
 		accept: (file: string) => void
 	) => Promise<void>;
+	// Whether a file was uploaded to this canvas, so everyone here can already read it.
+	isCanvasFile: (file: string) => Promise<boolean>;
 	// Pictures of the live pages, which nothing outside their sandbox can see.
 	pictures: Map<string, () => Promise<Blob | string | null>>;
 	// Boxes joined by a selected arrow, which show their side dots.
@@ -669,6 +671,13 @@ export const distanceToInk = (point: { x: number; y: number }, points: CanvasStr
 export const fileUrl = (id?: string) =>
 	new URL(`${WEBUI_BASE_URL}/api/v1/files/${encodeURIComponent(id ?? '')}/content`, location.origin)
 		.href;
+
+// The id in a stored file's address, or null for any other address.
+export const fileIdOf = (address: string) => {
+	const id = address.match(/\/([a-f0-9-]{36})\/content$/i)?.[1];
+	const url = fileUrl(id);
+	return id && (address === url || address === new URL(url).pathname) ? id : null;
+};
 
 export const toJsonCanvas = (
 	nodes: Record<string, CanvasNode>,

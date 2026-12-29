@@ -999,7 +999,8 @@
 		window.fetch = async (input, init) => {
 			if (hasDotSegment(input))
 				return new Response(JSON.stringify({ detail: 'Not found' }), { status: 404 });
-			if (!hasSession() || !isBackendFetch(input)) return originalFetch(input, init);
+			if (!hasSession() || !isBackendFetch(input) || init?.credentials === 'omit')
+				return originalFetch(input, init);
 			const headers = resolveFetchHeaders(input, init);
 			const authorization = headers.get('authorization');
 			// Leave explicitly supplied provider credentials and API keys alone.

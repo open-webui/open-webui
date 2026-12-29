@@ -196,7 +196,7 @@
 		on:change={async () => {
 			const file = importInput.files?.[0];
 			if (file) await board?.importJsonCanvas(file);
-			importInput.value = '';
+			if (importInput) importInput.value = '';
 		}}
 	/>
 {/if}
