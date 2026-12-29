@@ -479,17 +479,23 @@ class FilesTable:
                     select(KnowledgeFile.file_id).filter(KnowledgeFile.knowledge_id == knowledge_id).correlate(None)
                 )
 
+                # Check linked IDs before status so SQLite skips added files without parsing data.
                 stmt = (
-                    select(File)
+                    select(*self._file_columns(False), File.data['status'].as_string().label('status'))
                     .filter(
+                        File.id.notin_(linked_ids),
                         File.meta['data']['knowledge_id'].as_string() == knowledge_id,
                         File.data['status'].as_string().in_(['pending', 'processing']),
-                        File.id.notin_(linked_ids),
                     )
                     .order_by(File.created_at.desc())
                 )
                 result = await db.execute(stmt)
-                return [FileModelResponse.model_validate(f, from_attributes=True) for f in result.scalars().all()]
+                return [
+                    FileModelResponse.model_validate(file, from_attributes=True).model_copy(
+                        update={'data': {'status': file.status}}
+                    )
+                    for file in result.all()
+                ]
             except Exception as e:
                 log.warning(f'Error fetching pending files for knowledge {knowledge_id}: {e}')
                 return []
