@@ -130,6 +130,7 @@ async def get_activity(
     from open_webui.models.tools import Tool
     from open_webui.models.users import User, Users
     from open_webui.utils.access_control import combine_permissions, fill_missing_permissions
+    from open_webui.utils.access_control.folders import accessible_folder_ids
 
     # A later page: the time of the last item the previous page ended on.
     timestamp = None
@@ -181,6 +182,7 @@ async def get_activity(
                     user.id, kind, parent.id, permission='write', user_group_ids=group_ids
                 )
                 queries[kind] = queries[kind].where(or_(parent.user_id == user.id, write_grant))
+    folder_ids = set((await db.scalars(accessible_folder_ids(user.id, [group.id for group in user_groups]))).all())
     items, waiting = [], []
     more_waiting = False
 
@@ -277,7 +279,7 @@ async def get_activity(
                     row.updated_at,
                     by,
                     {'type': 'chat', 'id': row.id, 'title': row.title},
-                    {'type': 'folder', 'id': row.folder_id, 'title': row.name} if row.folder_id else None,
+                    {'type': 'folder', 'id': row.folder_id, 'title': row.name} if row.folder_id in folder_ids else None,
                     message_id=message.id.removeprefix(f'{row.id}-') if message else None,
                     active=active,
                     # Same rule as the sidebar: never read, or updated since it was last read.
@@ -294,7 +296,7 @@ async def get_activity(
                 created_at,
                 actor,
                 {'type': 'chat', 'id': message.chat_id, 'title': title},
-                {'type': 'folder', 'id': folder_id, 'title': folder} if folder_id else None,
+                {'type': 'folder', 'id': folder_id, 'title': folder} if folder_id in folder_ids else None,
                 message_id=message.id.removeprefix(f'{message.chat_id}-'),
             )
 
@@ -390,6 +392,7 @@ async def get_activity(
             per_item=(TaskHistory.task_id, TaskHistory.id),
         ):
             task = {'type': 'task', 'id': change.task_id, 'title': title, 'number': number}
+            is_hidden = change.field == 'folder_id' and change.new_value not in folder_ids
             items.append(
                 item(
                     'task.updated',
@@ -397,8 +400,8 @@ async def get_activity(
                     person(change.user_id),
                     task,
                     field=change.field,
-                    value=change.new_value,
-                    name=change.new_name,
+                    value=None if is_hidden else change.new_value,
+                    name=None if is_hidden else change.new_name,
                 )
             )
 

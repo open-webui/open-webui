@@ -492,6 +492,14 @@ async def delete_task_by_id(
 async def get_task_history(id: str, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
     await get_readable_task(id, user, db)
     history = await Tasks.get_history(id, db=db)
+    group_ids = {group.id for group in await Groups.get_groups_by_member_id(user.id, db=db, include_inherited=True)}
+    folder_ids = set((await db.scalars(accessible_folder_ids(user.id, group_ids, 'read'))).all())
+    for row in history:
+        if row.field == 'folder_id':
+            if row.old_value not in folder_ids:
+                row.old_value = row.old_name = None
+            if row.new_value not in folder_ids:
+                row.new_value = row.new_name = None
     user_ids = list({row.user_id for row in history if row.user_id})
     users = {u.id: u.name for u in await Users.get_users_by_user_ids(user_ids, db=db)}
     return [
