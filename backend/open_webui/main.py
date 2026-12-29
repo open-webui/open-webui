@@ -1002,18 +1002,18 @@ async def unload_model(request: Request, form_data: ModelUnloadForm, user=Depend
             payload = JSONCodec.dumps({'model': actual_model, 'keep_alive': 0, 'prompt': ''})
 
             try:
-                timeout = aiohttp.ClientTimeout(total=30)
-                async with aiohttp.ClientSession(timeout=timeout, trust_env=True) as session:
-                    headers, cookies = await get_headers_and_cookies(request, url, key, api_config, user=user)
-                    async with session.post(
-                        f'{url}/api/generate',
-                        data=payload,
-                        headers=headers,
-                        cookies=cookies,
-                        ssl=AIOHTTP_CLIENT_SESSION_SSL,
-                    ) as r:
-                        if not r.ok:
-                            errors.append({'url_idx': idx, 'error': await r.text()})
+                session = await get_session()
+                headers, cookies = await get_headers_and_cookies(request, url, key, api_config, user=user)
+                async with session.post(
+                    f'{url}/api/generate',
+                    data=payload,
+                    headers=headers,
+                    cookies=cookies,
+                    ssl=AIOHTTP_CLIENT_SESSION_SSL,
+                    timeout=aiohttp.ClientTimeout(total=30),
+                ) as r:
+                    if not r.ok:
+                        errors.append({'url_idx': idx, 'error': await r.text()})
             except Exception as e:
                 log.exception(f'Failed to unload model on Ollama node {idx}: {e}')
                 errors.append({'url_idx': idx, 'error': str(e)})
@@ -1044,20 +1044,20 @@ async def unload_model(request: Request, form_data: ModelUnloadForm, user=Depend
             root_url = base_url.rstrip('/').removesuffix('/v1')
             actual_model = strip_provider_model_prefix(model_id, api_config.get('prefix_id'))
             try:
-                timeout = aiohttp.ClientTimeout(total=30)
-                async with aiohttp.ClientSession(timeout=timeout, trust_env=True) as session:
-                    headers, cookies = await get_headers_and_cookies(request, base_url, key, api_config, user=user)
-                    async with session.post(
-                        f'{root_url}/models/unload',
-                        json={'model': actual_model},
-                        headers=headers,
-                        cookies=cookies,
-                        ssl=AIOHTTP_CLIENT_SESSION_SSL,
-                    ) as r:
-                        if not r.ok:
-                            detail = await r.text()
-                            raise HTTPException(status_code=r.status, detail=detail)
-                        result = await r.json()
+                session = await get_session()
+                headers, cookies = await get_headers_and_cookies(request, base_url, key, api_config, user=user)
+                async with session.post(
+                    f'{root_url}/models/unload',
+                    json={'model': actual_model},
+                    headers=headers,
+                    cookies=cookies,
+                    ssl=AIOHTTP_CLIENT_SESSION_SSL,
+                    timeout=aiohttp.ClientTimeout(total=30),
+                ) as r:
+                    if not r.ok:
+                        detail = await r.text()
+                        raise HTTPException(status_code=r.status, detail=detail)
+                    result = await r.json()
             except HTTPException:
                 raise
             except Exception as e:
@@ -3162,6 +3162,7 @@ async def get_manifest_json():
         async with session.get(
             external_pwa_manifest_url,
             ssl=AIOHTTP_CLIENT_SESSION_SSL,
+            trace_request_ctx={'allow_other_hosts': True},
         ) as r:
             r.raise_for_status()
             return await r.json()

@@ -337,7 +337,10 @@ async def get_video(entry: dict, base_url: str, api_key: str) -> tuple[bytes, st
 
     session = await get_session()
     async with session.get(
-        f'{base_url}/view?{urllib.parse.urlencode(data)}', headers=headers, ssl=AIOHTTP_CLIENT_SESSION_SSL
+        f'{base_url}/view?{urllib.parse.urlencode(data)}',
+        headers=headers,
+        ssl=AIOHTTP_CLIENT_SESSION_SSL,
+        trace_request_ctx={'allow_other_hosts': True},
     ) as r:
         r.raise_for_status()
         content_type = r.headers.get('content-type', '').split(';')[0]

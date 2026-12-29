@@ -321,6 +321,7 @@ async def video_generations(
             headers=headers,
             cookies=cookies,
             ssl=AIOHTTP_CLIENT_SESSION_SSL,
+            trace_request_ctx={'allow_other_hosts': True},
         ) as r:
             await raise_for_provider_status(r)
             video_data = await r.read()
