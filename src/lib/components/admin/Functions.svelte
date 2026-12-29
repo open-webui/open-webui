@@ -789,7 +789,7 @@
 													bind:state={func.is_active}
 													ariaLabel={$i18n.t('Enabled')}
 													on:change={async () => {
-														toggleFunctionById(getAccessToken(), func.id);
+														await toggleFunctionById(getAccessToken(), func.id);
 														models.set(await getModels(getAccessToken(), false, true));
 													}}
 												/>
