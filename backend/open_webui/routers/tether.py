@@ -38,7 +38,10 @@ async def connect(ws: WebSocket):
     connection = None
     watcher = None
     try:
-        hello = json.loads(await asyncio.wait_for(ws.receive_text(), 10))
+        raw = await asyncio.wait_for(ws.receive_text(), 10)
+        if len(raw) > CHUNK:
+            raise ValueError('Invalid Tether message')
+        hello = json.loads(raw)
         if hello.get('type') != 'hello' or hello.get('version') not in (1, 2):
             raise ValueError('Unsupported Tether handshake')
         window = hello.get('window', 256 * 1024)
@@ -142,6 +145,8 @@ async def connect(ws: WebSocket):
                 header, data = decode(message['bytes'])
                 await hub.returned(connection, header, data)
             elif message.get('text') is not None:
+                if len(message['text']) > CHUNK:
+                    raise ValueError('Invalid Tether message')
                 update = json.loads(message['text'])
                 if update.get('type') == 'services':
                     services = get_services(update.get('services'))
