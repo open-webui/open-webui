@@ -234,6 +234,7 @@ async def get_tunnel(request, user, metadata):
         # Someone else's instance, as in a shared chat: requests through it would act as its owner.
         return None
     url = get_machine_url(connection)
+    service = connection.get('service', 'open_terminal')
     # One tunnel per instance: which chat or folder is asking doesn't change where the machine is.
     instance = {
         k: v
@@ -241,7 +242,7 @@ async def get_tunnel(request, user, metadata):
         if k not in ('X-Chat-Id', 'X-Folder-Id', 'X-Workspace-Id', 'X-Workspace-Directory')
         and (k != 'X-Machine-Chat-Id' or connection.get('scope') == 'chat')
     }
-    key = (url, user_id, tuple(sorted(instance.items())))
+    key = (url, service, user_id, tuple(sorted(instance.items())))
     if not (connection.get('config') or {}).get('open_webui_access', False):
         # Turned off: also close a tunnel opened while it was on.
         tunnel = tunnels.pop(key, None)
@@ -251,7 +252,7 @@ async def get_tunnel(request, user, metadata):
     tunnel = tunnels.get(key)
     if tunnel is None or tunnel.task.done():
         tunnel = tunnels[key] = Tunnel(user_id)
-        tunnel.task = asyncio.create_task(tunnel.run(url, headers, cookies, connection.get('service', 'open_terminal')))
+        tunnel.task = asyncio.create_task(tunnel.run(url, headers, cookies, service))
         tunnel.task.add_done_callback(lambda _: tunnels.get(key) is tunnel and tunnels.pop(key))
     tunnel.connection = connection
     try:
