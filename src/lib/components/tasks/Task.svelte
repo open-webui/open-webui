@@ -199,7 +199,9 @@
 				: $i18n.t('removed the due date');
 		if (entry.field === 'title') return $i18n.t('renamed to {{title}}', { title: to ?? '' });
 		if (entry.field === 'folder_id')
-			return $i18n.t('moved to {{folder}}', { folder: entry.new_name ?? '' });
+			return entry.new_name
+				? $i18n.t('moved to {{folder}}', { folder: entry.new_name })
+				: $i18n.t('moved to another folder');
 		return '';
 	};
 

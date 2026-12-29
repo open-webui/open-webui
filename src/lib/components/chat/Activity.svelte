@@ -144,6 +144,8 @@
 			case 'knowledge.created':
 				return $i18n.t('{{actor}} created {{object}}', slots);
 			case 'task.updated':
+				if (data.field === 'folder_id' && !name)
+					return $i18n.t('{{actor}} moved {{object}} to another folder', slots);
 				if (data.field === 'status' || data.field === 'folder_id')
 					return $i18n.t('{{actor}} moved {{object}} to {{name}}', {
 						...slots,
