@@ -154,7 +154,7 @@
 		}
 		previewPending = true;
 		try {
-			const result = await machineRequest<{ url: string }>(target, '/files/preview', {
+			const result = await machineRequest<{ url: string }>(target, `/files/preview?path=${path}`, {
 				method: 'POST'
 			});
 			if (generation === previewGeneration) serveUrl = result.url + path;

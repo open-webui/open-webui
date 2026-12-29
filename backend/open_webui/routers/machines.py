@@ -364,6 +364,12 @@ async def browser_http(request: Request, server_id: str, sid: str, browser_token
         file_path = _sanitize_proxy_path(path)
         if file_path is None:
             raise HTTPException(400, 'Invalid file path')
+        page_path = data['capability']
+        directory = posixpath.dirname(page_path)
+        if file_path != page_path and (
+            not file_path.startswith(f'{directory}/') or '/.' in file_path.removeprefix(directory)
+        ):
+            raise HTTPException(403, 'Browser access denied')
         path = f'files/serve/{file_path}'
     else:
         raise HTTPException(403, 'Browser access denied')
@@ -636,12 +642,15 @@ async def _proxy_machine(server_id, path, request, user, *, context, browser_aut
             sid = None
 
     if connection.get('template_id') and safe_path == 'files/preview' and request.method == 'POST':
+        page_path = _sanitize_proxy_path(request.query_params.get('path', ''))
+        if not page_path:
+            return JSONResponse({'error': 'Invalid path'}, status_code=400)
         browser_token = create_browser_token(
             server_id,
             user.id,
             context.get('instance_user_id'),
             session_id or '',
-            {'id': 'files', 'token': ''},
+            {'id': 'files', 'token': page_path},
             headers,
             cookies,
             resource='files',
