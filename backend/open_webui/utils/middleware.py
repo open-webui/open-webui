@@ -625,6 +625,8 @@ def get_response_completion_event_data(event: dict) -> dict:
 
 # The key in source_ids for each document's paragraph numbers. No source has it: an empty id becomes 'N/A'
 PARAGRAPH_IDS_KEY = ''
+# The key in source_ids for the highest citation number used. No source has it either
+LAST_CITATION_ID_KEY = None
 
 
 def get_citation_ids(source: dict, source_ids: dict) -> list[int]:
@@ -639,15 +641,18 @@ def get_citation_ids(source: dict, source_ids: dict) -> list[int]:
     saved_ids = source.get('citation_ids')
     saved_ids = saved_ids if isinstance(saved_ids, list) else []
     citation_ids = []
+    last_citation_id = source_ids.get(LAST_CITATION_ID_KEY, 0)
     for index, (_, meta) in enumerate(zip(source.get('document', []), source.get('metadata', []))):
         source_id = meta.get('source') or source.get('source', {}).get('id') or 'N/A'
         saved_id = saved_ids[index] if index < len(saved_ids) else None
         if type(saved_id) is int and saved_id > 0:
             source_ids[source_id] = saved_id
         elif source_id not in source_ids:
-            source_ids[source_id] = max((n for n in source_ids.values() if type(n) is int), default=0) + 1
+            source_ids[source_id] = last_citation_id + 1
+        last_citation_id = max(last_citation_id, source_ids[source_id])
         citation_ids.append(source_ids[source_id])
     source['citation_ids'] = citation_ids
+    source_ids[LAST_CITATION_ID_KEY] = last_citation_id
 
     numbered_docs = source_ids.setdefault(PARAGRAPH_IDS_KEY, {})
     for citation_id, doc, doc_paragraphs in zip(
