@@ -60,8 +60,11 @@
 	};
 
 	// Editing starts with the first use, and what was typed is kept after a pause, and when leaving.
-	let editable = false;
-	$: if (using && canvas.canEdit) editable = true;
+	let used = false;
+	$: if (using && canvas.canEdit) used = true;
+	// Saving uploads the whole file to the canvas, so one that was only pointed to is just shown.
+	let isCanvasFile = false;
+	$: editable = used && isCanvasFile;
 
 	let original = new ArrayBuffer(0);
 	let text = '';
@@ -121,10 +124,14 @@
 	$: if (editable && preview?.excelWorkbook) openWorkbook();
 
 	const load = async (file: string, name: string) => {
-		const data = await getFileContentById(file).catch(() => null);
+		const [data, isUploadedHere] = await Promise.all([
+			getFileContentById(file).catch(() => null),
+			canvas.canEdit && canvas.isCanvasFile(file)
+		]);
 		const next = data && (await loadFilePreview(data, name).catch(() => null));
 		if (file !== current) return;
 		clear();
+		isCanvasFile = isUploadedHere;
 		original = data ?? new ArrayBuffer(0);
 		workbook = null;
 		text = savedText = (next?.fileContent ?? '').replace(/\r\n/g, '\n');

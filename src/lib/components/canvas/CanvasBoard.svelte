@@ -50,7 +50,9 @@
 		colorOf,
 		colorValue,
 		distanceToInk,
+		fileIdOf,
 		fileSize,
+		fileUrl,
 		fromJsonCanvas,
 		imageUnder,
 		inkNode,
@@ -74,6 +76,7 @@
 		type Snap
 	} from './elements';
 
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
@@ -364,6 +367,7 @@
 		revealed: (id) => reveals.update((ids) => ids.filter((other) => other !== id)),
 		fitPage,
 		saveFile: (...edit) => saveFile(...edit),
+		isCanvasFile: (file) => isCanvasFile(file),
 		pictures,
 		updateNode,
 		updateEdge,
@@ -933,6 +937,11 @@
 		replaced.add(changes.file);
 	};
 
+	const isCanvasFile: CanvasContext['isCanvasFile'] = async (fileId) => {
+		const file = await getFileById(getAccessToken(), fileId).catch(() => null);
+		return file?.meta?.data?.canvas_id === canvas.id;
+	};
+
 	// Any editor can write a source on a node, but only I can upload a file as me: that record says a link is mine.
 	const verifySource = async (fileId: string, { machine, path }: CanvasSource) => {
 		const file = await getFileById(getAccessToken(), fileId).catch(() => null);
@@ -1221,23 +1230,41 @@
 		}
 	};
 
+	type ImportFile = {
+		id: string;
+		filename: string;
+		meta?: { name?: string; data?: { canvas_id?: string } };
+	};
+	let importFiles: ImportFile[] = [];
+	let importChoice: ((confirmed: boolean) => void) | null = null;
+
 	export const importJsonCanvas = async (file: File) => {
 		try {
 			const parsed = fromJsonCanvas(
 				JSON.parse(await file.text()),
 				new Set([...Object.keys(canvasNodes), ...Object.keys(canvasEdges)])
 			);
+			const fileIds = new Set(Object.values(parsed.nodes).map(({ file }) => fileIdOf(file ?? '')));
+			const files: (ImportFile | null)[] = await Promise.all(
+				[...fileIds].map((id) => id && getFileById(getAccessToken(), id).catch(() => null))
+			);
+			const storedFiles = files.filter((file) => file !== null);
+			importFiles = storedFiles.filter(({ meta }) => meta?.data?.canvas_id !== canvas.id);
+			if (importFiles.length) {
+				const confirmed = await new Promise<boolean>((resolve) => (importChoice = resolve));
+				importChoice = null;
+				if (!confirmed) return;
+			}
 			// This canvas gets its own copy of each image and page; one that can't be read stays as its address.
 			for (const node of Object.values(parsed.nodes)) {
 				if (node.type !== 'file' || !node.file) continue;
 				try {
-					const res = await fetch(node.file);
+					const fileId = fileIdOf(node.file);
+					const stored = storedFiles.some(({ id }) => id === fileId);
+					const res = await fetch(node.file, { credentials: stored ? 'include' : 'omit' });
 					const blob = await res.blob();
 					// Another app's canvas names files in its own folders, and for those this site answers with its own
 					// page: only a file that was stored here can be more than an image.
-					const stored = /\/api\/v1\/files\/[^/]+\/content$/.test(
-						new URL(node.file, location.href).pathname
-					);
 					if (!res.ok || !(stored || blob.type.startsWith('image/')))
 						throw new Error(res.statusText);
 					if (blob.type.startsWith('text/html') && !node.name) node.type = 'html';
@@ -1311,6 +1338,7 @@
 	});
 
 	onDestroy(() => {
+		importChoice?.(false);
 		unsubscribeNodes();
 		unsubscribeEdges();
 		cancelAnimationFrame(frame);
@@ -1371,6 +1399,27 @@
 		}
 	};
 </script>
+
+<ConfirmDialog
+	show={!!importChoice}
+	title={$i18n.t('Import files?')}
+	confirmLabel={$i18n.t('Import')}
+	on:confirm={() => importChoice?.(true)}
+	on:cancel={() => importChoice?.(false)}
+>
+	<div class="text-sm text-base-500">
+		{$i18n.t('Everyone who can open this canvas will be able to see a copy of these files:')}
+		<ul class="mt-2 max-h-60 list-disc overflow-y-auto ps-5">
+			{#each importFiles as { id, filename, meta } (id)}
+				<li class="break-all">
+					<a href={fileUrl(id)} target="_blank" rel="noopener noreferrer" class="hover:underline"
+						>{meta?.name || filename}</a
+					>
+				</li>
+			{/each}
+		</ul>
+	</div>
+</ConfirmDialog>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
