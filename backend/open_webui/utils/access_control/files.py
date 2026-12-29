@@ -2,12 +2,14 @@ import logging
 
 from open_webui.env import ENABLE_TOOL_SERVERS, ENABLE_TOOLS, PROFILE_IMAGE_ALLOWED_MIME_TYPES
 from open_webui.models.access_grants import AccessGrants
+from open_webui.models.artifacts import Artifacts
 from open_webui.models.canvases import Canvases
 from open_webui.models.channels import Channels
+from open_webui.models.chat_messages import ChatMessages
 from open_webui.models.chats import Chats
 from open_webui.models.config import Config
 from open_webui.models.files import Files
-from open_webui.models.folders import FolderModel
+from open_webui.models.folders import FolderModel, Folders
 from open_webui.models.groups import Groups
 from open_webui.models.knowledge import Knowledges
 from open_webui.models.models import Models
@@ -15,9 +17,13 @@ from open_webui.models.notes import NoteModel, Notes, get_note_files
 from open_webui.models.tools import Tools
 from open_webui.models.users import UserModel, Users
 from open_webui.utils.access_control import has_connection_access
+from open_webui.utils.access_control.artifacts import has_artifact_access
 from open_webui.utils.access_control.canvases import has_canvas_access
+from open_webui.utils.access_control.folders import has_folder_access
 from open_webui.utils.access_control.notes import has_note_access
 from open_webui.utils.channels import can_use_channels
+from open_webui.utils.misc import sanitize_data_for_db
+from sqlalchemy import Row
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = logging.getLogger(__name__)
@@ -287,3 +293,82 @@ async def get_owner_accessible_folder_files(folder: FolderModel, db: AsyncSessio
         return []
 
     return await get_accessible_folder_files(files, owner, db=db)
+
+
+def get_chat_file_key(file: dict) -> tuple | None:
+    """Key that recognises an unchanged attachment, whatever its name or status. None if it is malformed."""
+    key = tuple(file.get(field) for field in ('type', 'id', 'url', 'collection_name')) if isinstance(file, dict) else ()
+    return key if key and all(value is None or isinstance(value, str) for value in key) else None
+
+
+async def has_access_to_chat_file(file: dict, user: UserModel) -> bool:
+    """Check read access to what the model gets from an attachment. What no longer exists passes."""
+    from open_webui.retrieval.external import is_virtual_knowledge_id
+    from open_webui.retrieval.utils import has_access_to_collection, resolve_collection_names
+    from open_webui.utils.files import FILE_CONTENT_URL_PATTERN
+
+    item_type, item_id, url, collection_name = get_chat_file_key(file)
+    collection_name = (item_id if item_type == 'collection' else collection_name) or ''
+    collection_names = resolve_collection_names(collection_name)
+    links = [link for link in (item_id, url) if link and not link.startswith('data:')]
+    file_ids = [match.group(1) if (match := FILE_CONTENT_URL_PATTERN.match(link)) else link for link in links]
+    file_ids += [name.removeprefix('file-') for name in collection_names]
+    file_owner_ids = await Files.get_owner_ids_by_file_ids(file_ids)
+    entries = [{'type': 'file', 'id': file_id} for file_id, owner_id in file_owner_ids.items() if owner_id != user.id]
+    if not await can_read_all_folder_files(entries, user):
+        return False
+
+    if item_type == 'chat':
+        chat = await Chats.get_chat_metadata_by_id(item_id)
+        has_access = not chat or await Chats.has_chat_access(item_id, user, chat=chat)
+        return has_access or await AccessGrants.has_access(user.id, 'shared_chat', item_id)
+    if user.role == 'admin' or item_type == 'file':
+        return True
+    if item_type == 'note':
+        note = await Notes.get_note_by_id(item_id)
+        return not note or await has_note_access(user.id, note)
+    if item_type == 'canvas':
+        canvas = await Canvases.get_canvas_by_id(item_id)
+        return not canvas or await has_canvas_access(user.id, canvas)
+    if item_type == 'artifact':
+        artifact = await Artifacts.get_artifact_by_id(item_id)
+        return not artifact or await has_artifact_access(user.id, artifact)
+    if item_type == 'folder':
+        folder = await Folders.get_folder_by_id(item_id)
+        return not folder or await has_folder_access(user.id, folder, 'read', None)
+    if item_type == 'collection' and is_virtual_knowledge_id(item_id):
+        return await AccessGrants.has_access(user.id, 'knowledge', item_id)
+    for name in collection_names:
+        is_reserved = name.startswith(('user-memory-', 'web-search-', 'knowledge-bases'))
+        exists = is_reserved or await Knowledges.get_knowledge_by_id(name)
+        if exists and not await has_access_to_collection(name, user, 'read'):
+            return False
+    return True
+
+
+async def filter_chat_files(chat: dict, user: UserModel, stored_chat: Row | None = None) -> None:
+    """Drop attachments the user can't read from a chat and its messages, except those stored there."""
+    cleaned_chat = dict(sanitize_data_for_db(chat))
+    chat.clear()
+    chat.update(cleaned_chat)
+
+    items = [(None, chat), *((chat.get('history') or {}).get('messages') or {}).items()]
+    # A legacy list is stored by position.
+    items += [(str(message.get('id') or index), message) for index, message in enumerate(chat.get('messages') or [])]
+    items = [(message_id, item) for message_id, item in items if item.get('files')]
+    stored_items = {None: stored_chat.chat} if stored_chat else {}
+    if stored_chat and items:
+        message_ids = [message_id for message_id, _ in items if message_id]
+        stored_items |= await ChatMessages.get_messages_map_by_message_ids(stored_chat.id, message_ids)
+
+    is_accessible = {}
+    for message_id, item in items:
+        files, stored_files = item['files'], (stored_items.get(message_id) or {}).get('files')
+        stored_keys = {get_chat_file_key(file) for file in stored_files} if isinstance(stored_files, list) else set()
+        item['files'] = []
+        for file in files if isinstance(files, list) else []:
+            key = get_chat_file_key(file)
+            if key and key not in stored_keys and key not in is_accessible:
+                is_accessible[key] = await has_access_to_chat_file(file, user)
+            if key and (key in stored_keys or is_accessible[key]):
+                item['files'].append(file)
