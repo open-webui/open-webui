@@ -44,6 +44,8 @@ class SCIMGroupRoute(APIRoute):
 
         async def handle(request):
             try:
+                if request.method in {'POST', 'PUT', 'PATCH'}:
+                    get_scim_auth(request, request.headers.get('Authorization'))
                 return await handler(request)
             except GroupHierarchyError as error:
                 return scim_error(error.status_code, str(error), 'invalidValue')
@@ -296,6 +298,7 @@ def get_scim_auth(request: Request, authorization: Optional[str] = Header(None))
                 detail='Invalid SCIM token',
             )
 
+        request.state.auth_type = 'scim'
         return True
     except HTTPException:
         # Re-raise HTTP exceptions as-is

@@ -614,7 +614,7 @@ async def lifespan(app: FastAPI):
     await publish_event(request, EVENTS.SYSTEM_SHUTDOWN_COMPLETED, source='system')
 
 
-# ENABLE_JITER: jiter for request-body parsing; responses keep starlette's and FastAPI's own encoders.
+# Request-body parsing, with jiter when ENABLE_JITER is set; responses keep starlette's and FastAPI's own encoders.
 apply_jiter_request_json()
 
 # LICENSE covers this Open WebUI API metadata identifier.

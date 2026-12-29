@@ -6,22 +6,25 @@ from typing import Any
 
 from starlette.requests import Request
 
-from open_webui.env import ENABLE_JITER
+from open_webui.utils.auth import bearer_security, get_current_user, get_verified_user
 from open_webui.utils.json_codec import JSONCodec
+
+ANONYMOUS_JSON_MAX_BYTES = 1024 * 1024
 
 
 def apply_jiter_request_json() -> None:
     """Parse request bodies with jiter; anything it rejects goes to stdlib ``json``,
     so a malformed body still raises the ``json.JSONDecodeError`` FastAPI turns into a 422.
 
-    A no-op unless ``ENABLE_JITER`` is set, leaving starlette's own implementation untouched.
+    FastAPI parses a body before it checks the login, so large bodies are checked here first.
     """
-    if not ENABLE_JITER:
-        return
 
     async def request_json(self) -> Any:
         if not hasattr(self, '_json'):
-            self._json = JSONCodec.loads(await self.body())
+            body = await self.body()
+            if len(body) > ANONYMOUS_JSON_MAX_BYTES and not getattr(self.state, 'auth_type', None):
+                await get_verified_user(await get_current_user(self, None, None, await bearer_security(self)))
+            self._json = JSONCodec.loads(body)
         return self._json
 
     Request.json = request_json
