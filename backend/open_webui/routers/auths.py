@@ -443,6 +443,9 @@ async def authenticate_ldap(request, form_data, db, *, expected_user_id=None):
     if not form_data.password or not form_data.password.strip():
         raise HTTPException(400, detail=ERROR_MESSAGES.INVALID_CRED)
 
+    if len(form_data.password) > 1024:
+        raise HTTPException(400, detail=ERROR_MESSAGES.INVALID_CRED)
+
     # Directories ignore case and extra spaces in names, so the limit must too.
     if await signin_rate_limiter.is_limited(
         request.app.state.redis, 'ldap:' + ' '.join(form_data.user.lower().split())
