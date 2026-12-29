@@ -1432,7 +1432,7 @@ async def yjs_document_state(sid, data):
         active_session_ids = get_session_ids_from_room(room)
 
         if sid not in active_session_ids:
-            log.warning(f'Session {sid} not in room {room}. Cannot send state.')
+            log.warning('Session %s not in room %r. Cannot send state.', sid, room[:100])
             return
 
         if not await YDOC_MANAGER.document_exists(document_id):
@@ -1474,7 +1474,7 @@ async def yjs_document_update(sid, data):
         room = f'doc_{document_id}'
         active_session_ids = get_session_ids_from_room(room)
         if sid not in active_session_ids:
-            log.warning(f'Session {sid} not in room {room}. Rejecting update.')
+            log.warning('Session %s not in room %r. Rejecting update.', sid, room[:100])
             return
 
         # Verify write permission — room membership only proves read access

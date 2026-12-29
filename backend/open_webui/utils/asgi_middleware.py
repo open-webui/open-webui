@@ -49,6 +49,8 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 log = logging.getLogger(__name__)
 
+ACCEPT_ENCODING_MAX_LENGTH = 1024
+
 
 class BrowserCORSMiddleware(CORSMiddleware):
     async def __call__(self, scope, receive, send):
@@ -125,6 +127,10 @@ class AppHTTPMiddleware:
             await JSONResponse({'detail': 'Invalid request origin.'}, status_code=403)(scope, receive, send)
             return
         self._set_token(request)
+        # CompressMiddleware caches every distinct value it parses.
+        headers = MutableHeaders(scope=scope)
+        if len(','.join(headers.getlist('Accept-Encoding'))) > ACCEPT_ENCODING_MAX_LENGTH:
+            del headers['Accept-Encoding']
         send_with_headers = self._send_with_headers(send, start_time, scope.get('path', ''))
 
         try:

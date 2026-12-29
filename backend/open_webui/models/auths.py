@@ -180,7 +180,7 @@ SigninResult = SessionResult | MfaChallengeResponse | PendingUserResponse
 
 
 class SigninForm(BaseModel):
-    email: str
+    email: str = Field(max_length=320)
     password: str
 
     @field_validator('email')
@@ -190,7 +190,7 @@ class SigninForm(BaseModel):
 
 
 class LdapForm(BaseModel):
-    user: str
+    user: str = Field(max_length=320)
     password: str
 
 
@@ -204,10 +204,10 @@ class UpdatePasswordForm(BaseModel):
 
 
 class SignupForm(BaseModel):
-    name: str
-    email: str
+    name: str = Field(max_length=255)
+    email: str = Field(max_length=320)
     password: str
-    profile_image_url: str | None = '/user.png'
+    profile_image_url: str | None = Field(default='/user.png', max_length=1024 * 1024)
 
     @field_validator('email')
     @classmethod
