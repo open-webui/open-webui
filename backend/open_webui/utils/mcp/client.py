@@ -28,6 +28,7 @@ from open_webui.utils.mcp.apps import (
     ui_metadata,
     ui_resource_uri,
 )
+from open_webui.utils.tether import MAX_MESSAGE
 from referencing import Registry
 
 log = logging.getLogger(__name__)
@@ -197,9 +198,13 @@ class MCPClient:
             raise RuntimeError('MCP client is not connected.')
 
         tools = []
+        size = 0
         cursor = None
         while True:
             result = await self.client.list_tools(cursor=cursor)
+            size += len(result.model_dump_json(by_alias=True, exclude_none=True).encode())
+            if size > MAX_MESSAGE:
+                raise ValueError('MCP tool list too large')
             tools.extend(result.tools)
             cursor = result.next_cursor
             if cursor is None:
