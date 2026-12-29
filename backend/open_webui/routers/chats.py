@@ -8,6 +8,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
 from open_webui.utils.machines import (
     get_folder_directory,
+    get_folder_machine_mismatch,
+    has_machine_access,
     machine_id_of,
     normalize_machine_id,
     require_chat_folder_machine,
@@ -56,7 +58,7 @@ from open_webui.utils.access_control import has_permission, validate_access_gran
 from open_webui.utils.access_control.files import filter_chat_files, get_accessible_folder_files
 from open_webui.utils.access_control.folders import has_folder_move_access, has_folder_write_access
 from open_webui.utils.auth import get_admin_user, get_optional_verified_user, get_verified_user
-from open_webui.utils.chat_fork import build_fork_history
+from open_webui.utils.chat_fork import build_fork_history, close_pending_work
 from open_webui.utils.context_compaction import compact_chat_branch, get_chat_context_usage
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.misc import get_message_list
@@ -227,6 +229,26 @@ def set_message_authors(chat: dict, user: UserModel) -> None:
         message['user_id'] = user.id
         if message.get('role') == 'user':
             message['user'] = {'id': user.id, 'name': user.name}
+
+
+async def get_shared_machine(chat: ChatResponse, user: UserModel) -> dict:
+    """The machine fields of somebody else's chat, if both the owner and this user may use the machine."""
+    machine_id = machine_id_of(chat.chat)
+    for user_id in (chat.user_id, user.id):
+        if not machine_id or not await has_machine_access('user', user_id, machine_id, chat.user_id):
+            return {}
+    return {'machine_id': machine_id, 'working_directory': chat.chat.get('working_directory') or ''}
+
+
+async def get_copied_chat_machine(user: UserModel, folder_id: str | None) -> dict:
+    """The machine fields of a chat copied into this folder, if the folder fixes a machine this user may use."""
+    if not folder_id or not await has_folder_write_access(user.id, folder_id):
+        return {}
+    machine_id = await get_folder_machine_mismatch(folder_id, None)
+    folder = await Folders.get_folder_by_id(folder_id)
+    if not machine_id or not await has_machine_access('user', user.id, machine_id, folder.user_id):
+        return {}
+    return {'machine_id': machine_id, 'working_directory': folder.data.get('working_directory') or ''}
 
 
 async def add_active_state_to_chat_list(
@@ -968,9 +990,14 @@ async def import_chats(
     await require_chat_import_permission(request, user, db)
 
     try:
+        folder_ids = {chat_form.folder_id for chat_form in form_data.chats}
+        machines = {folder_id: await get_copied_chat_machine(user, folder_id) for folder_id in folder_ids}
         for chat_form in form_data.chats:
             set_message_authors(chat_form.chat, user)
             await filter_chat_files(chat_form.chat, user)
+            chat_form.chat = close_pending_work(chat_form.chat, user.id, chat_form.current_message_id)
+            chat_form.current_message_id = chat_form.chat['history']['currentId']
+            chat_form.chat.update(machines[chat_form.folder_id])
         chats = await Chats.import_chats(user.id, form_data.chats, db=db)
         responses = await chat_responses(chats, db=db)
         await Tags.ensure_tags_exist(
@@ -2128,6 +2155,10 @@ async def fork_chat_by_id(
         }
     )
     if not is_owner:
+        machine = await get_shared_machine(chat, user)
+        updated_chat = {**close_pending_work(updated_chat, chat.user_id), **machine}
+        source_message_id = updated_chat['history']['currentId']
+        updated_chat['branchPointMessageId'] = source_message_id
         updated_chat = (await shared_chat_response(chat.model_copy(update={'chat': updated_chat}), user, db=db))['chat']
         messages = list((updated_chat.get('history', {}).get('messages') or {}).values())
         messages.extend(updated_chat.get('messages') or [])
@@ -2148,6 +2179,10 @@ async def fork_chat_by_id(
     folder_id = chat.folder_id
     if folder_id is not None and not await has_folder_write_access(user.id, folder_id, db=db):
         folder_id = None
+    if not is_owner:
+        machine = await get_copied_chat_machine(user, folder_id)
+        if machine.get('working_directory') or machine.get('machine_id') != updated_chat['machine_id']:
+            updated_chat.update(machine)
 
     fork = await Chats.insert_new_chat(
         str(uuid4()),
@@ -2276,6 +2311,9 @@ async def clone_shared_chat_by_id(
             detail=ERROR_MESSAGES.NOT_FOUND,
         )
 
+    if chat.user_id != user.id:
+        machine = await get_shared_machine(chat, user)
+        chat = chat.model_copy(update={'chat': {**close_pending_work(chat.chat, chat.user_id), **machine}})
     updated_chat = {
         **(await shared_chat_response(chat, user, db=db))['chat'],
         'originalChatId': chat.id,
