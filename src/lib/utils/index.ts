@@ -2350,7 +2350,7 @@ const isLocalResourceUrl = (url: string): boolean => {
 // Escapes and image-set() read as a plain url() to a browser, so match the parsed CSS, not the text.
 const CSS_URL_SYNTAX = /url\(|image-set\(|@import|\\/i;
 
-const cssRules = (css: string): string[] => {
+export const cssRules = (css: string): string[] => {
 	const parsed = new DOMParser().parseFromString(`<style>${css}</style>`, 'text/html');
 	return [...(parsed.querySelector('style')?.sheet?.cssRules ?? [])].map((rule) => rule.cssText);
 };
