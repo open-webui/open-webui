@@ -34,6 +34,7 @@ log = logging.getLogger(__name__)
 CHUNK = 65536
 # A stream buffers up to Tether's 4 MiB window before its reader waits.
 QUEUE = 4 * 1024 * 1024 // CHUNK
+MAX_OPEN_REQUESTS = 4096
 
 tunnels = {}
 
@@ -110,6 +111,8 @@ class Tunnel:
                             break
                         header, data = decode(message.data)
                         if header['type'] == 'http-open':
+                            if len(self.answers) >= MAX_OPEN_REQUESTS:
+                                raise ValueError('Too many open requests')
                             queue = self.streams[header['stream']] = asyncio.Queue(QUEUE)
                             task = asyncio.create_task(self.answer(header, queue))
                             self.answers.add(task)
