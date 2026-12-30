@@ -327,8 +327,7 @@ class FileSecretProvider:
             value = path.read_text()
         except (OSError, RuntimeError, UnicodeDecodeError) as e:
             raise SecretError(f'the file could not be read ({type(e).__name__})') from e
-        # Editors and `echo` end files with a newline that is not part of the secret.
-        return Secret(str(path), value.removesuffix('\n').removesuffix('\r'))
+        return Secret(str(path), value)
 
 
 SECRET_PROVIDERS: list[SecretProvider] = [
@@ -395,8 +394,9 @@ def _read(reference: SecretReference) -> Secret:
 
 
 def _value(reference: SecretReference, secret: Secret) -> str:
+    # Editors and `echo` end text with a newline that is not part of the secret.
     if not reference.json_key:
-        return secret.value
+        return secret.value.rstrip('\r\n')
 
     error = None
     try:
@@ -412,7 +412,7 @@ def _value(reference: SecretReference, secret: Secret) -> str:
     if error:
         log.warning('Could not use secret %s: %s', reference.secret_id, error)
         raise SecretError(error)
-    return str(data[reference.json_key])
+    return str(data[reference.json_key]).rstrip('\r\n')
 
 
 def _check_allowed(reference: SecretReference, secret_id: str) -> None:
