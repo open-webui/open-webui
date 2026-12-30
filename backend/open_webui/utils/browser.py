@@ -55,6 +55,7 @@ async def browser_access(server_id, sid, browser_token):
         or not is_verified_user(user)
         or data.get('session_stamp') != auth.session_stamp
         or (data.get('sid') and (session is None or session_deadline(session) <= int(time.time())))
+        or (not data.get('sid') and data['iat'] + 3600 <= time.time())
     ):
         raise HTTPException(401, 'Browser session expired')
     from open_webui.utils.oauth import decrypt_data

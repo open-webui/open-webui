@@ -613,6 +613,8 @@ async def get_artifact_page(token: str, path: str) -> Response:
         raise HTTPException(401, 'This page has expired')
     if data.get('sid') and (not session or session_deadline(session) <= time.time()):
         raise HTTPException(401, 'This page has expired')
+    if not data.get('sid') and data['iat'] + 3600 <= time.time():
+        raise HTTPException(401, 'This page has expired')
     artifact = await Artifacts.get_artifact_by_id(data['artifact'])
     if (
         not artifact
