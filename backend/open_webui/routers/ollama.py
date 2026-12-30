@@ -434,6 +434,8 @@ async def get_all_models(request: Request, user: UserModel | None = None):
                 m['tags'] = allowed_tags
             if connection_type:
                 m['connection_type'] = connection_type
+            m['connection_name'] = api_config.get('name', '')
+            m['connection_order'] = api_config.get('order')
 
     models_dict = {'models': merge_models_lists(r.get('models', []) if r else None for r in responses)}
 

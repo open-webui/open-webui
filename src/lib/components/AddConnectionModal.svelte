@@ -35,6 +35,8 @@
 
 	export let connection: any = null;
 
+	let name = '';
+	let order: number | undefined;
 	let url = '';
 	let key = '';
 	let auth_type = 'bearer';
@@ -268,6 +270,8 @@
 			url,
 			key,
 			config: {
+				...(name.trim() ? { name: name.trim() } : {}),
+				...(order !== undefined ? { order } : {}),
 				enable: enable,
 				tags: tags,
 				prefix_id: prefixId,
@@ -290,6 +294,7 @@
 		loading = false;
 		show = false;
 
+		name = '';
 		url = '';
 		key = '';
 		auth_type = 'bearer';
@@ -311,6 +316,8 @@
 	const init = () => {
 		availableModelIds = [];
 		if (!connection && !ollama) apiType = responses ? 'responses' : '';
+		name = connection?.config?.name ?? '';
+		order = connection?.config?.order ?? undefined;
 		profileImageUrl = connection?.config?.profile_image_url ?? '';
 		forwardCookies = connection?.config?.forward_cookies ?? false;
 		if (connection) {
@@ -543,6 +550,25 @@
 								</a>
 							</div>
 						{/if}
+
+						<div class="flex gap-2 mt-2">
+							<div class="flex flex-col w-full">
+								<label for="connection-name-input" class="mb-0.5 text-xs text-base-500"
+									>{$i18n.t('Name')}</label
+								>
+
+								<div class="flex-1">
+									<input
+										id="connection-name-input"
+										class={`w-full text-sm ${inputClass}`}
+										type="text"
+										bind:value={name}
+										placeholder={$i18n.t('Optional')}
+										autocomplete="off"
+									/>
+								</div>
+							</div>
+						</div>
 
 						<div class="flex gap-2 mt-2">
 							<div class="flex flex-col w-full">

@@ -284,7 +284,7 @@
 		}
 	);
 
-	$: filteredItems = (
+	$: matchedItems = (
 		searchValue
 			? fuse
 					.search(searchValue)
@@ -328,6 +328,62 @@
 						}
 					})
 	).filter((item) => includeHidden || !(item.model?.info?.meta?.hidden ?? false));
+
+	const ITEM_HEIGHT = 32;
+
+	// itemRows maps each model to its row, since rows also holds the group headers and gaps.
+	const groupByConnection = (matched: typeof items, grouped: boolean) => {
+		const groups = new Map<string, typeof items>();
+		const orders = new Map<string, number>();
+		for (const item of matched) {
+			const name = grouped ? (item.model?.connection_name ?? '') : '';
+			if (!groups.has(name)) groups.set(name, []);
+			groups.get(name)?.push(item);
+			orders.set(
+				name,
+				Math.min(orders.get(name) ?? Infinity, item.model?.connection_order ?? Infinity)
+			);
+		}
+		const position = (name: string) => orders.get(name) ?? Infinity;
+		const sortedGroups = [...groups].sort(([a], [b]) => {
+			if (!a || !b) return a ? -1 : b ? 1 : 0;
+			return position(a) === position(b) ? 0 : position(a) - position(b);
+		});
+
+		const filteredItems: typeof items = [];
+		const rows: {
+			connectionName?: string;
+			item?: (typeof items)[number];
+			index: number;
+			top: number;
+			height: number;
+		}[] = [];
+		let listHeight = 0;
+		const addRow = (row: Omit<(typeof rows)[number], 'top'>) => {
+			rows.push({ ...row, top: listHeight });
+			listHeight += row.height;
+		};
+		const itemRows: number[] = [];
+		for (const [connectionName, groupItems] of sortedGroups) {
+			if (connectionName) {
+				addRow({ connectionName, index: -1, height: rows.length ? 32 : 24 });
+			} else if (rows.length) {
+				addRow({ connectionName, index: -1, height: 12 });
+			}
+			for (const item of groupItems) {
+				itemRows.push(rows.length);
+				addRow({ item, index: filteredItems.length, height: ITEM_HEIGHT });
+				filteredItems.push(item);
+			}
+		}
+
+		return { filteredItems, rows, itemRows, listHeight };
+	};
+
+	$: ({ filteredItems, rows, itemRows, listHeight } = groupByConnection(
+		matchedItems,
+		!searchValue
+	));
 
 	$: sanitizedSearchValue = searchValue.trim();
 	$: downloadTargets =
@@ -430,7 +486,10 @@
 		}
 
 		// Set the virtual scroll position so the selected item is rendered and centered
-		const targetScrollTop = Math.max(0, selectedModelIdx * ITEM_HEIGHT - 128 + ITEM_HEIGHT / 2);
+		const targetScrollTop = Math.max(
+			0,
+			(rows[itemRows[selectedModelIdx]]?.top ?? 0) - 128 + ITEM_HEIGHT / 2
+		);
 		listScrollTop = targetScrollTop;
 
 		await tick();
@@ -855,7 +914,6 @@
 		deleteModelTarget = null;
 	};
 
-	const ITEM_HEIGHT = 32;
 	const OVERSCAN = 10;
 
 	let listScrollTop = 0;
@@ -883,11 +941,14 @@
 		};
 	};
 
-	$: visibleStart = Math.max(0, Math.floor(listScrollTop / ITEM_HEIGHT) - OVERSCAN);
-	$: visibleEnd = Math.min(
-		filteredItems.length,
-		Math.ceil((listScrollTop + listViewportHeight) / ITEM_HEIGHT) + OVERSCAN
+	$: visibleStart = Math.max(
+		0,
+		rows.findIndex((row) => row.top + row.height > listScrollTop - OVERSCAN * ITEM_HEIGHT)
 	);
+	$: firstHiddenRow = rows.findIndex(
+		(row) => row.top >= listScrollTop + listViewportHeight + OVERSCAN * ITEM_HEIGHT
+	);
+	$: visibleEnd = firstHiddenRow === -1 ? rows.length : firstHiddenRow;
 </script>
 
 <ConfirmDialog
@@ -962,7 +1023,8 @@
 								aria-controls="model-selector-list"
 								aria-activedescendant={filteredItems.length + downloadTargets.length > 0 &&
 								(selectedModelIdx >= filteredItems.length ||
-									(selectedModelIdx >= visibleStart && selectedModelIdx < visibleEnd))
+									(itemRows[selectedModelIdx] >= visibleStart &&
+										itemRows[selectedModelIdx] < visibleEnd))
 									? `model-option-${selectedModelIdx}`
 									: undefined}
 								on:keydown={(e) => {
@@ -994,11 +1056,12 @@
 									if (
 										listContainer &&
 										selectedModelIdx < filteredItems.length &&
-										(selectedModelIdx < visibleStart || selectedModelIdx >= visibleEnd)
+										(itemRows[selectedModelIdx] < visibleStart ||
+											itemRows[selectedModelIdx] >= visibleEnd)
 									) {
 										listScrollTop = Math.max(
 											0,
-											selectedModelIdx * ITEM_HEIGHT - 128 + ITEM_HEIGHT / 2
+											rows[itemRows[selectedModelIdx]].top - 128 + ITEM_HEIGHT / 2
 										);
 										listContainer.scrollTop = listScrollTop;
 									}
@@ -1140,30 +1203,39 @@
 									listScrollTop = listContainer.scrollTop;
 								}}
 							>
-								<div style="height: {visibleStart * ITEM_HEIGHT}px;" />
-								{#each filteredItems.slice(visibleStart, visibleEnd) as item, i (item.value)}
-									{@const index = visibleStart + i}
-									<ModelItem
-										onComment={(request) => (comments = request)}
-										bind:selectedModelIdx
-										{item}
-										{index}
-										value={primaryValue}
-										{pinModelHandler}
-										{unloadModelHandler}
-										{deleteModelHandler}
-										{selectionOnly}
-										{compareEnabled}
-										{selectedValues}
-										onClick={() => {
-											selectItem(item, index);
-										}}
-										onEdit={() => {
-											show = false;
-										}}
-									/>
+								<div style="height: {rows[visibleStart]?.top ?? 0}px;" />
+								{#each rows.slice(visibleStart, visibleEnd) as { connectionName, item, index, height } (item ? `model:${item.value}` : `connection:${connectionName}`)}
+									{#if item}
+										<ModelItem
+											onComment={(request) => (comments = request)}
+											bind:selectedModelIdx
+											{item}
+											{index}
+											value={primaryValue}
+											{pinModelHandler}
+											{unloadModelHandler}
+											{deleteModelHandler}
+											{selectionOnly}
+											{compareEnabled}
+											{selectedValues}
+											onClick={() => {
+												selectItem(item, index);
+											}}
+											onEdit={() => {
+												show = false;
+											}}
+										/>
+									{:else}
+										<div
+											role="presentation"
+											style="height: {height}px;"
+											class="flex select-none items-end px-2 pb-1 text-[0.6875rem] text-base-500 dark:text-base-400"
+										>
+											<div class="truncate">{connectionName}</div>
+										</div>
+									{/if}
 								{/each}
-								<div style="height: {(filteredItems.length - visibleEnd) * ITEM_HEIGHT}px;" />
+								<div style="height: {listHeight - (rows[visibleEnd]?.top ?? listHeight)}px;" />
 							</div>
 						{/if}
 

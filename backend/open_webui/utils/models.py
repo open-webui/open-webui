@@ -68,6 +68,8 @@ async def fetch_ollama_models(request: Request, user: UserModel = None):
             'ollama': model,
             'loaded': 'expires_at' in model,
             'connection_type': model.get('connection_type', 'local'),
+            'connection_name': model.get('connection_name', ''),
+            'connection_order': model.get('connection_order'),
             'tags': model.get('tags', []),
         }
         for model in raw_ollama_models['models']
@@ -253,6 +255,8 @@ async def get_all_models(request, refresh: bool = False, user: UserModel = None)
 
             owned_by = 'openai'
             connection_type = None
+            connection_name = ''
+            connection_order = None
             pipe = None
 
             base_model = base_model_lookup.get(custom_model.base_model_id)
@@ -263,6 +267,8 @@ async def get_all_models(request, refresh: bool = False, user: UserModel = None)
                 if 'pipe' in base_model:
                     pipe = base_model['pipe']
                 connection_type = base_model.get('connection_type', None)
+                connection_name = base_model.get('connection_name', '')
+                connection_order = base_model.get('connection_order')
 
             model = {
                 'id': f'{custom_model.id}',
@@ -271,6 +277,8 @@ async def get_all_models(request, refresh: bool = False, user: UserModel = None)
                 'created': custom_model.created_at,
                 'owned_by': owned_by,
                 'connection_type': connection_type,
+                'connection_name': connection_name,
+                'connection_order': connection_order,
                 'preset': True,
                 **({'pipe': pipe} if pipe is not None else {}),
                 **({'provider': base_model.get('provider')} if base_model and base_model.get('provider') else {}),

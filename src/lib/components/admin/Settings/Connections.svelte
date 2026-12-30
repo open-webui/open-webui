@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { getAccessToken } from '$lib/stores/session';
 	import { toast } from 'svelte-sonner';
+	// @ts-expect-error The existing SortableJS dependency does not ship declarations.
+	import Sortable from 'sortablejs';
 	import { createEventDispatcher, onDestroy, onMount, getContext, tick } from 'svelte';
 
 	const dispatch = createEventDispatcher();
@@ -53,6 +55,7 @@
 	import Modal from '$lib/components/common/Modal.svelte';
 	import ExperimentalBadge from '$lib/components/common/ExperimentalBadge.svelte';
 	import CommandLine from '$lib/components/icons/CommandLine.svelte';
+	import EllipsisVertical from '$lib/components/icons/EllipsisVertical.svelte';
 	import Cog6 from '$lib/components/icons/Cog6.svelte';
 	import ManageOllamaModal from './Connections/ManageOllamaModal.svelte';
 	import { catalogLogoImage } from '$lib/utils';
@@ -109,21 +112,27 @@
 			type: 'openai',
 			idx,
 			url,
+			name: OPENAI_API_CONFIGS?.[idx]?.name ?? '',
+			order: OPENAI_API_CONFIGS?.[idx]?.order ?? Infinity,
 			enabled: ENABLE_OPENAI_API && (OPENAI_API_CONFIGS?.[idx]?.enable ?? true)
 		})),
 		...OLLAMA_BASE_URLS.map((url, idx) => ({
 			type: 'ollama',
 			idx,
 			url,
+			name: OLLAMA_API_CONFIGS?.[idx]?.name ?? '',
+			order: OLLAMA_API_CONFIGS?.[idx]?.order ?? Infinity,
 			enabled: ENABLE_OLLAMA_API && (OLLAMA_API_CONFIGS?.[idx]?.enable ?? true)
 		}))
-	];
+	].sort((a, b) => (a.order === b.order ? 0 : a.order - b.order));
 	$: runtimeUrls = new Set(runtimes.map((runtime) => runtime.url));
 	$: visibleConnections = connectionEntries
 		.filter((entry) => !runtimeUrls.has(entry.url))
 		.filter((entry) => !typeFilter || entry.type === typeFilter)
 		.filter((entry) => !statusFilter || (statusFilter === 'enabled') === entry.enabled)
-		.filter((entry) => entry.url.toLowerCase().includes(searchValue.trim().toLowerCase()))
+		.filter((entry) =>
+			`${entry.name} ${entry.url}`.toLowerCase().includes(searchValue.trim().toLowerCase())
+		)
 		.sort((a, b) =>
 			sortOrder === 'url'
 				? a.url.localeCompare(b.url)
@@ -131,6 +140,66 @@
 					? a.type.localeCompare(b.type)
 					: 0
 		);
+
+	const saveConnectionOrder = async () => {
+		try {
+			await Promise.all([
+				updateOpenAIConfig(getAccessToken(), {
+					ENABLE_OPENAI_API: ENABLE_OPENAI_API ?? false,
+					OPENAI_API_BASE_URLS,
+					OPENAI_API_KEYS,
+					OPENAI_API_CONFIGS
+				}),
+				updateOllamaConfig(getAccessToken(), {
+					ENABLE_OLLAMA_API: ENABLE_OLLAMA_API ?? false,
+					OLLAMA_BASE_URLS,
+					OLLAMA_API_CONFIGS
+				})
+			]);
+			models.set(await getModels());
+		} catch (error) {
+			toast.error(`${error}`);
+			await loadConnections();
+		}
+	};
+
+	// Model routing uses the list indexes, so the order is kept in each connection's config.
+	const moveConnection = (from: number, to: number) => {
+		if (from === to || to < 0 || to >= visibleConnections.length) return;
+
+		const moved = [...visibleConnections];
+		moved.splice(to, 0, ...moved.splice(from, 1));
+
+		const visible = new Set(visibleConnections);
+		const ordered = connectionEntries.map((entry) =>
+			visible.has(entry) ? (moved.shift() ?? entry) : entry
+		);
+
+		const openaiConfigs = { ...OPENAI_API_CONFIGS };
+		const ollamaConfigs = { ...OLLAMA_API_CONFIGS };
+		ordered.forEach(({ type, idx, url }, order) => {
+			const configs = type === 'openai' ? openaiConfigs : ollamaConfigs;
+			configs[idx] = { ...(configs[idx] ?? configs[url] ?? {}), order };
+		});
+		OPENAI_API_CONFIGS = openaiConfigs;
+		OLLAMA_API_CONFIGS = ollamaConfigs;
+
+		saveConnectionOrder();
+	};
+
+	const sortable = (node: HTMLElement) => {
+		const instance = new Sortable(node, {
+			animation: 150,
+			handle: '.connection-item-handle',
+			onUpdate: ({ item, oldIndex, newIndex }: any) => {
+				// Put the row back; Svelte moves it once the order changes.
+				item.remove();
+				node.insertBefore(item, node.children[oldIndex] ?? null);
+				moveConnection(oldIndex, newIndex);
+			}
+		});
+		return { destroy: () => instance.destroy() };
+	};
 
 	const updateOpenAIHandler = async () => {
 		if (ENABLE_OPENAI_API !== null) {
@@ -657,72 +726,82 @@
 					</div>
 				</div>
 
-				<div bind:this={connectionListElement} class="flex flex-col gap-2">
+				<div bind:this={connectionListElement} class="flex flex-col gap-2" use:sortable>
 					{#each visibleConnections as entry (`${entry.type}-${entry.idx}`)}
 						<div
+							class="flex items-center"
 							class:opacity-50={entry.type === 'openai' ? !ENABLE_OPENAI_API : !ENABLE_OLLAMA_API}
 						>
-							{#if entry.type === 'openai'}
-								<OpenAIConnection
-									bind:url={OPENAI_API_BASE_URLS[entry.idx]}
-									bind:key={OPENAI_API_KEYS[entry.idx]}
-									bind:config={OPENAI_API_CONFIGS[entry.idx]}
-									pipeline={pipelineUrls[entry.url] ? true : false}
-									onSubmit={() => {
-										updateOpenAIHandler();
-									}}
-									onDelete={() =>
-										withListFocus(
-											connectionListElement,
-											entry.url,
-											() => {
-												OPENAI_API_BASE_URLS = OPENAI_API_BASE_URLS.filter(
-													(url, urlIdx) => entry.idx !== urlIdx
-												);
-												OPENAI_API_KEYS = OPENAI_API_KEYS.filter(
-													(key, keyIdx) => entry.idx !== keyIdx
-												);
-
-												let newConfig: any = {};
-												OPENAI_API_BASE_URLS.forEach((url, newIdx) => {
-													newConfig[newIdx] =
-														OPENAI_API_CONFIGS[newIdx < entry.idx ? newIdx : newIdx + 1];
-												});
-												OPENAI_API_CONFIGS = newConfig;
-												updateOpenAIHandler();
-											},
-											addConnectionButton
-										)}
-								/>
-							{:else}
-								<OllamaConnection
-									bind:url={OLLAMA_BASE_URLS[entry.idx]}
-									bind:config={OLLAMA_API_CONFIGS[entry.idx]}
-									idx={entry.idx}
-									onSubmit={() => {
-										updateOllamaHandler();
-									}}
-									onDelete={() =>
-										withListFocus(
-											connectionListElement,
-											entry.url,
-											() => {
-												OLLAMA_BASE_URLS = OLLAMA_BASE_URLS.filter(
-													(url, urlIdx) => entry.idx !== urlIdx
-												);
-
-												let newConfig: any = {};
-												OLLAMA_BASE_URLS.forEach((url, newIdx) => {
-													newConfig[newIdx] =
-														OLLAMA_API_CONFIGS[newIdx < entry.idx ? newIdx : newIdx + 1];
-												});
-												OLLAMA_API_CONFIGS = newConfig;
-												updateOllamaHandler();
-											},
-											addConnectionButton
-										)}
-								/>
+							{#if !sortOrder && visibleConnections.length > 1}
+								<div class="shrink-0 pe-1 text-base-400 dark:text-base-600">
+									<Tooltip content={$i18n.t('Drag to reorder')}>
+										<EllipsisVertical className="size-3.5 cursor-move connection-item-handle" />
+									</Tooltip>
+								</div>
 							{/if}
+							<div class="min-w-0 flex-1">
+								{#if entry.type === 'openai'}
+									<OpenAIConnection
+										bind:url={OPENAI_API_BASE_URLS[entry.idx]}
+										bind:key={OPENAI_API_KEYS[entry.idx]}
+										bind:config={OPENAI_API_CONFIGS[entry.idx]}
+										pipeline={pipelineUrls[entry.url] ? true : false}
+										onSubmit={() => {
+											updateOpenAIHandler();
+										}}
+										onDelete={() =>
+											withListFocus(
+												connectionListElement,
+												entry.url,
+												() => {
+													OPENAI_API_BASE_URLS = OPENAI_API_BASE_URLS.filter(
+														(url, urlIdx) => entry.idx !== urlIdx
+													);
+													OPENAI_API_KEYS = OPENAI_API_KEYS.filter(
+														(key, keyIdx) => entry.idx !== keyIdx
+													);
+
+													let newConfig: any = {};
+													OPENAI_API_BASE_URLS.forEach((url, newIdx) => {
+														newConfig[newIdx] =
+															OPENAI_API_CONFIGS[newIdx < entry.idx ? newIdx : newIdx + 1];
+													});
+													OPENAI_API_CONFIGS = newConfig;
+													updateOpenAIHandler();
+												},
+												addConnectionButton
+											)}
+									/>
+								{:else}
+									<OllamaConnection
+										bind:url={OLLAMA_BASE_URLS[entry.idx]}
+										bind:config={OLLAMA_API_CONFIGS[entry.idx]}
+										idx={entry.idx}
+										onSubmit={() => {
+											updateOllamaHandler();
+										}}
+										onDelete={() =>
+											withListFocus(
+												connectionListElement,
+												entry.url,
+												() => {
+													OLLAMA_BASE_URLS = OLLAMA_BASE_URLS.filter(
+														(url, urlIdx) => entry.idx !== urlIdx
+													);
+
+													let newConfig: any = {};
+													OLLAMA_BASE_URLS.forEach((url, newIdx) => {
+														newConfig[newIdx] =
+															OLLAMA_API_CONFIGS[newIdx < entry.idx ? newIdx : newIdx + 1];
+													});
+													OLLAMA_API_CONFIGS = newConfig;
+													updateOllamaHandler();
+												},
+												addConnectionButton
+											)}
+									/>
+								{/if}
+							</div>
 						</div>
 					{:else}
 						<div class="text-xs text-base-500 dark:text-base-400">

@@ -70,9 +70,14 @@
 			class:opacity-50={!(config?.enable ?? true)}
 			on:click={() => (showConfigModal = true)}
 		>
-			<span class="min-w-[6rem] max-w-full truncate"
-				>{url || $i18n.t('Enter URL (e.g. http://localhost:11434)')}</span
-			>
+			{#if config?.name}
+				<span class="max-w-full truncate">{config.name}</span>
+				<span class="max-w-full truncate text-base-500 dark:text-base-400">{url}</span>
+			{:else}
+				<span class="min-w-[6rem] max-w-full truncate"
+					>{url || $i18n.t('Enter URL (e.g. http://localhost:11434)')}</span
+				>
+			{/if}
 			<span
 				class="max-w-full shrink-0 truncate rounded-full bg-base-100 px-1.5 py-0.5 text-[0.625rem] leading-none text-base-500 dark:bg-base-0/6 dark:text-base-400"
 				>Ollama</span

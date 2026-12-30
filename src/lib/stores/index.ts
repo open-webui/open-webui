@@ -392,6 +392,8 @@ type BaseModel = {
 	id: string;
 	name: string;
 	info?: ModelConfig;
+	connection_name?: string;
+	connection_order?: number | null;
 	owned_by: 'ollama' | 'openai' | 'router' | 'machine' | 'terminal';
 };
 

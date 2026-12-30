@@ -820,6 +820,8 @@ async def get_all_models(request: Request, user: UserModel) -> dict[str, list]:
                             'name': model.get('name', model_id),
                             'owned_by': 'openai',
                             'connection_type': model.get('connection_type', 'external'),
+                            'connection_name': api_config.get('name', ''),
+                            'connection_order': api_config.get('order'),
                             'provider': provider,
                             'urlIdx': idx,
                         }
