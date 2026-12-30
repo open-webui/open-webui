@@ -887,9 +887,11 @@ async def apply_connection_oauth_options(connection: dict, oauth_client_info: di
 
     options = {
         **oauth_client_info,
-        'client_secret': await resolve_secret(oauth_client_info.get('client_secret')),
         'oauth_resource_parameter': get_connection_oauth_resource_parameter(connection),
     }
+    # With automatic registration the server chooses the secret, so only one the admin entered is resolved.
+    if connection.get('auth_type') == 'oauth_2.1_static' and info.get('oauth_client_secret'):
+        options['client_secret'] = await resolve_secret(info['oauth_client_secret'])
     if oauth_scope:
         options['scope'] = oauth_scope
     return options
