@@ -18,7 +18,12 @@ from open_webui.utils.access_control.folders import has_folder_access
 from open_webui.utils.auth import get_verified_user_by_id
 from open_webui.utils.chat_id import is_saved_chat_id
 from open_webui.utils.json_codec import JSONCodec
-from open_webui.utils.misc import get_content_from_message, get_last_user_message_item
+from open_webui.utils.misc import (
+    CONTEXT_TAG_RE,
+    append_user_context,
+    get_content_from_message,
+    get_last_user_message_item,
+)
 
 log = logging.getLogger(__name__)
 
@@ -52,7 +57,8 @@ def memory_vector_text(content: str, path: str | None = None) -> str:
 
 def memory_label(memory) -> str:
     label = f'{memory.path}: {memory.content}' if memory.path else memory.content
-    return f'{label} (added by {memory.user.name})' if memory.folder_id and memory.user else label
+    label = f'{label} (added by {memory.user.name})' if memory.folder_id and memory.user else label
+    return CONTEXT_TAG_RE.sub(r'&lt;\1&gt;', label)
 
 
 def _path_parts(path: str | None) -> list[str]:
@@ -516,10 +522,7 @@ async def add_memory_context(
     context = await recall_memories(request, form_data.get('messages', []), user, model, folder=folder)
     target = get_last_user_message_item(form_data.get('messages', []))
     if context and target is not None:
-        content = target.get('content') or ''
-        target['content'] = (
-            [*content, {'type': 'text', 'text': context}] if isinstance(content, list) else f'{content}\n{context}'
-        )
+        append_user_context(target, context)
     return form_data
 
 
@@ -614,10 +617,7 @@ async def _review_memory(
     transcript_lines = []
     for message in messages[-16:]:
         role = message.get('role', '')
-        content = message.get('content', '')
-        if not isinstance(content, str):
-            content = get_content_from_message(message) or ''
-        content = content.strip()
+        content = (get_content_from_message(message) or '').strip()
         if role not in {'user', 'assistant'} or not content:
             continue
         if len(content) > 1600:

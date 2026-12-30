@@ -10,6 +10,7 @@ from open_webui.utils.misc import (
     add_or_update_system_message,
     convert_logit_bias_input_to_json,
     deep_update,
+    is_user_text_part,
     merge_model_params,
     replace_system_message_content,
 )
@@ -386,7 +387,16 @@ def convert_chat_completions_messages_to_ollama(messages: list[dict]) -> list[di
             for item in content:
                 # Check if it's a text type
                 if item.get('type') == 'text':
-                    content_text += item.get('text', '')
+                    text = item.get('text', '')
+                    if (
+                        message.get('role') == 'user'
+                        and content_text
+                        and text
+                        and not content_text.endswith('\n\n')
+                        and not is_user_text_part(item)
+                    ):
+                        content_text += '\n\n'
+                    content_text += text
 
                 # Check if it's an image URL type
                 elif item.get('type') == 'image_url':

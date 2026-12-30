@@ -27,7 +27,53 @@ log = logging.getLogger(__name__)
 SURROGATE_RE = re.compile('[\ud800-\udfff]')
 # Attachment references added by add_file_context, not typed by the user.
 FILE_CONTEXT_RE = re.compile(r'^<attached_files>\n.*?\n</attached_files>\n\n', re.DOTALL)
+CONTEXT_TAGS = {
+    'memory_context': 'recall_memories',
+    'available_skills': 'list_available_skills',
+    'attached_knowledge': 'list_attached_knowledge',
+}
+CONTEXT_TAG_RE = re.compile(r'<(/?(?:attached_files|' + '|'.join(CONTEXT_TAGS) + r'))>', re.IGNORECASE)
 MAX_DIFF_LINES = 5000
+
+
+def append_user_context(message: dict, text: str) -> None:
+    """Append an injected context block to a user message without breaking replay."""
+    content = message.get('content')
+    if isinstance(content, list):
+        message['content'] = [*content, {'type': 'text', 'text': text}]
+    elif isinstance(content, str) and content:
+        message['content'] = f'{content}{text}' if FILE_CONTEXT_RE.fullmatch(content) else f'{content}\n\n{text}'
+    else:
+        message['content'] = text
+
+
+def _split_trailing_context(text: str) -> tuple[str, list[str]]:
+    """Peel injected trailing context blocks from user message text."""
+    blocks: list[str] = []
+    end = len(text)
+    while True:
+        for tag in CONTEXT_TAGS:
+            close_tag = f'\n</{tag}>'
+            if not text.endswith(close_tag, 0, end):
+                continue
+            open_tag = f'<{tag}>\n'
+            inner_end = end - len(close_tag)
+            last_close = text.rfind(close_tag, 0, inner_end)
+            search_from = last_close + len(close_tag) if last_close != -1 else 0
+            pos = text.rfind(f'\n\n{open_tag}', search_from, inner_end)
+            if pos != -1:
+                start = pos + 2
+            elif search_from == 0 and text.startswith(open_tag, 0, inner_end):
+                start = 0
+            else:
+                continue
+            blocks.append(text[start:end])
+            end = start - 2 if start > 0 else 0
+            break
+        else:
+            break
+    blocks.reverse()
+    return text[:end], blocks
 
 
 def deep_update(d, u):
@@ -193,7 +239,13 @@ def is_host_blocked(host: Union[str, Sequence[str]], filter_list: list[str] | No
 
 def is_empty_reply(message: dict) -> bool:
     """An assistant reply with nothing in it, such as a failed one. Requests leave these out."""
-    return message.get('role') == 'assistant' and not message.get('content') and not message.get('output')
+    return (
+        message.get('role') == 'assistant'
+        and not message.get('content')
+        and all(
+            isinstance(item, dict) and item.get('type') == 'open_webui:context' for item in message.get('output') or ()
+        )
+    )
 
 
 def get_message_list(messages_map, message_id):
@@ -249,19 +301,26 @@ def get_last_user_message_item(messages: list[dict]) -> dict | None:
 
 
 def is_user_text_part(item: object) -> bool:
-    return (
-        isinstance(item, dict) and item.get('type') == 'text' and not FILE_CONTEXT_RE.fullmatch(item.get('text') or '')
-    )
+    if not isinstance(item, dict) or item.get('type') != 'text':
+        return False
+    text = item.get('text') or ''
+    if FILE_CONTEXT_RE.fullmatch(text):
+        return False
+    head, blocks = _split_trailing_context(text)
+    return bool(head) or not blocks
 
 
 def get_content_from_message(message: dict) -> str | None:
     content = message.get('content')
     if isinstance(content, list):
+        is_user = message.get('role') == 'user'
         for item in content:
-            if is_user_text_part(item):
+            if isinstance(item, dict) and item.get('type') == 'text' and (not is_user or is_user_text_part(item)):
                 return item.get('text')
     elif content:
-        return FILE_CONTEXT_RE.sub('', content)
+        if message.get('role') == 'user':
+            return _split_trailing_context(FILE_CONTEXT_RE.sub('', content))[0]
+        return content
 
     output_text = get_output_text(message.get('output'))
     return output_text or (content if isinstance(content, str) else None)
@@ -310,25 +369,35 @@ def get_paired_tool_call_ids(messages: list[dict]) -> list[set[str]]:
     return paired_ids_by_message
 
 
-def get_tool_results(messages: list[dict], name: str) -> list[str]:
-    """Everything the named tool returned in these messages, oldest first."""
+def get_context_blocks(messages: list[dict], tag: str) -> list[str]:
+    """All injected context blocks for tag in these messages, oldest first."""
+    legacy_tool = CONTEXT_TAGS[tag]
+    open_tag = f'<{tag}>\n'
     call_ids = {
         tool_call.get('id')
         for message in messages
         for tool_call in message.get('tool_calls') or []
-        if (tool_call.get('function') or {}).get('name') == name
+        if (tool_call.get('function') or {}).get('name') == legacy_tool
     }
-    return [
-        get_content_from_message(message) or ''
-        for message in messages
-        if message.get('role') == 'tool' and message.get('tool_call_id') in call_ids
-    ]
-
-
-def get_last_tool_result(messages: list[dict], name: str) -> str | None:
-    """What the named tool last returned in these messages, or None if it never did."""
-    results = get_tool_results(messages, name)
-    return results[-1] if results else None
+    blocks = []
+    for message in messages:
+        role = message.get('role')
+        if role == 'tool' and message.get('tool_call_id') in call_ids:
+            blocks.append(get_content_from_message(message) or '')
+            continue
+        if role != 'user':
+            continue
+        content = message.get('content')
+        if isinstance(content, list):
+            for item in content:
+                if isinstance(item, dict) and item.get('type') == 'text':
+                    head, found = _split_trailing_context(item.get('text') or '')
+                    if not head:
+                        blocks.extend(block for block in found if block.startswith(open_tag))
+        elif isinstance(content, str):
+            _, found = _split_trailing_context(content)
+            blocks.extend(block for block in found if block.startswith(open_tag))
+    return blocks
 
 
 def reconcile_tool_pairs(messages: list[dict]) -> list[dict]:
