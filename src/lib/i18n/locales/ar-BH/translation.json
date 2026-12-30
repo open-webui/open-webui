@@ -3241,7 +3241,7 @@
 	"OpenAI API settings updated": "تم تحديث إعدادات OpenAI API",
 	"OpenAI compatible": "متوافق مع OpenAI",
 	"OpenAI Realtime": "OpenAI Realtime",
-	"OpenAI URL/Key required.": "عنوان URL أو مفتاح OpenAI مطلوب.",
+	"OpenAI URL/Key required.": "عنوان URL ومفتاح OpenAI مطلوبان.",
 	"OpenAI-compatible": "متوافق مع OpenAI",
 	"OpenAPI Spec": "مواصفة OpenAPI",
 	"openapi.json URL or Path": "عنوان URL أو مسار openapi.json",
