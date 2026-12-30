@@ -11,7 +11,7 @@ from urllib.parse import quote, urlencode, urlsplit
 from uuid import uuid4
 
 import aiohttp
-from fastapi import Request
+from fastapi import HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials
 from open_webui.env import AIOHTTP_CLIENT_SESSION_SSL, REDIS_KEY_PREFIX
 from open_webui.utils.headers import normalize_bearer_token
@@ -21,7 +21,7 @@ from open_webui.models.chats import ChatForm, Chats
 from open_webui.models.config import Config
 from open_webui.models.auths import Auths
 from open_webui.models.users import UserModel, Users
-from open_webui.runs import create_run, has_active_runs, list_run_ids_by_item_id
+from open_webui.runs import create_run, has_active_runs, list_run_ids_by_item_id, runs
 from open_webui.utils.access_control.files import filter_chat_files
 from open_webui.utils.auth import create_token, is_verified_user
 from open_webui.utils.chat_id import is_saved_chat_id
@@ -54,10 +54,30 @@ MUTATING_MEMORY_TOOLS = {'update_memory'}
 
 log = logging.getLogger(__name__)
 
-_background_active: set[str] = set()
-_background_lock = asyncio.Lock()
+_background_active: dict[str, set[str]] = {}
 _foreground_semaphore: asyncio.Semaphore | None = None
 _parent_locks: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()
+
+
+def _reserve_background_slot(chat_id: str, token: str, max_async: int | None) -> str | None:
+    """Reserve a background slot for a subagent chat, or return an error when full."""
+    if chat_id not in _background_active and max_async is not None and len(_background_active) >= max_async:
+        return (
+            f'Async subagent capacity reached ({max_async} running). '
+            'Wait for one to finish or increase subagents.max_async.'
+        )
+    _background_active.setdefault(chat_id, set()).add(token)
+    return None
+
+
+def _release_background_slot(chat_id: str, token: str) -> None:
+    """Drop one background reservation or run token for a subagent chat."""
+    tokens = _background_active.get(chat_id)
+    if tokens:
+        tokens.discard(token)
+        if not tokens:
+            _background_active.pop(chat_id, None)
+
 
 REDIS_PROCESSES_KEY = f'{REDIS_KEY_PREFIX}:processes'
 # Commands that outlasted their call, by chat, without Redis.
@@ -322,7 +342,7 @@ async def process_pending_internal_messages(
             return
 
         async with Chats._chat_transaction(parent_chat_id) as (session, chat):
-            if not chat or chat.user_id != user_id:
+            if not chat or chat.user_id != user_id or chat.archived:
                 return
 
             messages = await ChatMessages.get_messages_map_by_chat_id(parent_chat_id, db=session) or {}
@@ -551,7 +571,15 @@ async def process_pending_internal_messages(
 
         request = await _build_request(source_request, user.id, internal=False)
         request.state.chat_context = chat_context
-        await source_request.app.state.CHAT_COMPLETION_HANDLER(request, form_data, user=user)
+        result = await source_request.app.state.CHAT_COMPLETION_HANDLER(request, form_data, user=user)
+        if parent_chat_id in _background_active:
+            for run_id in result.get('run_ids') or []:
+                task = runs.get(run_id)
+                if task and not task.done():
+                    _background_active[parent_chat_id].add(run_id)
+                    task.add_done_callback(
+                        lambda _task, chat_id=parent_chat_id, run_id=run_id: _release_background_slot(chat_id, run_id)
+                    )
 
         from open_webui.socket.main import sio
 
@@ -579,44 +607,60 @@ async def insert_internal_message(
         'meta': {'internal': True, **meta},
         'timestamp': int(time.time()),
     }
-    async with _parent_locks.setdefault(chat_id, asyncio.Lock()):
-        async with Chats._chat_transaction(chat_id) as (session, chat):
-            if not chat or chat.user_id != user.id:
-                return
-            messages = await ChatMessages.get_messages_map_by_chat_id(chat_id, db=session) or {}
-            parent = messages.get(parent_id)
-            is_active = await has_active_runs(request.app.state.redis, chat_id)
-            replies = [
-                reply
-                for reply_id, reply in messages.items()
-                if reply.get('role') == 'assistant'
-                and (is_active or reply.get('done') is not False)
-                and (parent is None or any(entry is parent for entry in get_message_list(messages, reply_id)))
-            ]
-            if replies:
-                message['parentId'] = max(replies, key=lambda reply: reply.get('timestamp', 0))['id']
-            # The reply keeps the model the user picked, so a router model routes this turn again.
-            message['model'] = (messages.get(message['parentId']) or {}).get('model') or run['model_id']
-            if is_active:
-                message['meta']['status'] = 'pending'
-            if message['parentId'] in messages:
-                messages[message['parentId']].setdefault('childrenIds', []).append(message['id'])
-                await ChatMessages.upsert_message(
-                    message['parentId'], chat_id, user.id, messages[message['parentId']], db=session
-                )
-            chat.updated_at = int(time.time())
-            await ChatMessages.upsert_message(message['id'], chat_id, user.id, message, db=session)
+    try:
+        async with _parent_locks.setdefault(chat_id, asyncio.Lock()):
+            async with Chats._chat_transaction(chat_id) as (session, chat):
+                if not chat or chat.user_id != user.id:
+                    return
+                if chat.archived:
+                    if meta.get('type') == 'message':
+                        raise HTTPException(status_code=400, detail='that chat is archived.')
+                    return
+                is_active = await has_active_runs(request.app.state.redis, chat_id)
+                if meta.get('type') == 'message' and (chat.meta or {}).get('type') == 'subagent':
+                    if not is_active:
+                        max_async = await Config.get('subagents.max_async')
+                        max_async = int(max_async) if max_async else 0
+                        max_async = max_async if max_async > 0 else None
+                        if error := _reserve_background_slot(chat_id, message['id'], max_async):
+                            raise HTTPException(status_code=429, detail=error)
+                    elif chat_id in _background_active:
+                        _background_active[chat_id].add(message['id'])
+                messages = await ChatMessages.get_messages_map_by_chat_id(chat_id, db=session) or {}
+                parent = messages.get(parent_id)
+                replies = [
+                    reply
+                    for reply_id, reply in messages.items()
+                    if reply.get('role') == 'assistant'
+                    and (is_active or reply.get('done') is not False)
+                    and (parent is None or any(entry is parent for entry in get_message_list(messages, reply_id)))
+                ]
+                if replies:
+                    message['parentId'] = max(replies, key=lambda reply: reply.get('timestamp', 0))['id']
+                # The reply keeps the model the user picked, so a router model routes this turn again.
+                message['model'] = (messages.get(message['parentId']) or {}).get('model') or run['model_id']
+                if is_active:
+                    message['meta']['status'] = 'pending'
+                if message['parentId'] in messages:
+                    messages[message['parentId']].setdefault('childrenIds', []).append(message['id'])
+                    await ChatMessages.upsert_message(
+                        message['parentId'], chat_id, user.id, messages[message['parentId']], db=session
+                    )
+                chat.updated_at = int(time.time())
+                await ChatMessages.upsert_message(message['id'], chat_id, user.id, message, db=session)
 
-    if is_active:
-        from open_webui.socket.main import sio
+        if is_active:
+            from open_webui.socket.main import sio
 
-        await sio.emit(
-            'events',
-            {'chat_id': chat_id, 'message_id': message['id'], 'data': {'type': 'chat:reload'}},
-            room=f'user:{user.id}',
-        )
-    if not await has_active_runs(request.app.state.redis, chat_id):
-        await process_pending_internal_messages(request, chat_id, user.id, run)
+            await sio.emit(
+                'events',
+                {'chat_id': chat_id, 'message_id': message['id'], 'data': {'type': 'chat:reload'}},
+                room=f'user:{user.id}',
+            )
+        if not await has_active_runs(request.app.state.redis, chat_id):
+            await process_pending_internal_messages(request, chat_id, user.id, run)
+    finally:
+        _release_background_slot(chat_id, message['id'])
 
 
 async def watch_process(request, user, metadata: dict, connection: dict, process: dict) -> None:
@@ -758,7 +802,6 @@ async def delegate(
     config = await Config.get_many(
         'subagents.max_concurrent',
         'subagents.max_async',
-        'subagents.max_iterations',
         'subagents.max_output',
         'subagents.system_prompt',
     )
@@ -766,8 +809,6 @@ async def delegate(
     max_concurrent = int(max_concurrent) if max_concurrent else None
     max_async = config.get('subagents.max_async')
     max_async = int(max_async) if max_async else None
-    max_iterations = config.get('subagents.max_iterations')
-    max_iterations = int(max_iterations) if max_iterations else None
     max_output = config.get('subagents.max_output')
     max_output = int(max_output) if max_output else None
     if max_concurrent == -1:
@@ -789,7 +830,6 @@ async def delegate(
         and await Config.get('code_interpreter.engine', 'pyodide') != 'jupyter'
     ):
         features.pop('code_interpreter')
-    folder_id = await Chats.get_chat_folder_id(parent_chat_id, user_data['id']) or metadata.get('folder_id')
     run = {
         'model_id': metadata.get('model_id') or (metadata.get('model') or {}).get('id'),
         'session_id': metadata.get('session_id'),
@@ -801,7 +841,6 @@ async def delegate(
         'features': features,
         'files': copy.deepcopy(metadata.get('files') or []),
         'variables': copy.deepcopy(metadata.get('variables') or {}),
-        'folder_id': folder_id,
     }
     if not run.get('model_id'):
         return 'Error: model context is required.'
@@ -847,15 +886,11 @@ async def delegate(
     ]
 
     delegation_id = f'deleg_{uuid4().hex[:8]}'
+    chat_id = str(uuid4())
     foreground_semaphore = None
     if background:
-        async with _background_lock:
-            if max_async is not None and len(_background_active) >= max_async:
-                return (
-                    f'Error: Async subagent capacity reached ({max_async} running). '
-                    'Wait for one to finish or increase subagents.max_async.'
-                )
-            _background_active.add(delegation_id)
+        if error := _reserve_background_slot(chat_id, delegation_id, max_async):
+            return f'Error: {error}'
     elif max_concurrent is not None:
         if _foreground_semaphore is None:
             _foreground_semaphore = asyncio.Semaphore(max_concurrent)
@@ -865,7 +900,6 @@ async def delegate(
     mode = 'background' if background else 'foreground'
     try:
         user = UserModel(**user_data)
-        chat_id = str(uuid4())
         user_message_id = str(uuid4())
         assistant_message_id = str(uuid4())
         prompt = f'{task}\n\n## Context\n{context}' if context else task
@@ -950,8 +984,7 @@ async def delegate(
             raise RuntimeError('Failed to create subagent chat')
     except Exception as exc:
         if background:
-            async with _background_lock:
-                _background_active.discard(delegation_id)
+            _release_background_slot(chat_id, delegation_id)
         elif foreground_semaphore:
             foreground_semaphore.release()
         prefix = 'background ' if background else ''
@@ -966,7 +999,6 @@ async def delegate(
                 'events', {'chat_id': parent_chat_id, 'data': {'type': 'chat:children'}}, room=f'user:{user.id}'
             )
             child_request = await _build_request(request, user.id, internal=True)
-            child_request.state.max_tool_call_iterations = max_iterations
             child_request.state.chat_context = chat_context
             form_data = {
                 'model': model_id,
@@ -986,7 +1018,6 @@ async def delegate(
                 'files': run.get('files') or [],
                 'variables': run.get('variables') or {},
                 'chat_variables': chat_context.get('chat_variables'),
-                'folder_id': run.get('folder_id'),
             }
             if machine_id_of(run):
                 form_data['machine_id'] = machine_id_of(run)
@@ -997,7 +1028,25 @@ async def delegate(
                 child = await Chats.get_chat_by_id(chat_id)
                 reply_id = child.current_message_id if child else reply_id
                 message = await Chats.get_message_by_id_and_message_id(chat_id, reply_id)
-                if not message or message.get('done') is not False:
+                if not message:
+                    break
+                if message.get('done') is not False:
+                    if message.get('done') is True and await ChatMessages.has_queued_message(chat_id, reply_id):
+                        subagent_run = {
+                            **run,
+                            'model_id': model_id,
+                            'chat_context': {**chat_context, 'messages': system_messages},
+                        }
+                        try:
+                            await process_pending_internal_messages(
+                                request, chat_id, user.id, subagent_run, reply_id=reply_id
+                            )
+                        finally:
+                            child = await Chats.get_chat_metadata_by_id(chat_id)
+                            if child and child.current_message_id:
+                                reply_id = child.current_message_id
+                        if reply_id != message['id']:
+                            continue
                     break
                 if metadata.get('automation_id') and has_pending_tool_approval(message.get('output')):
                     break
@@ -1061,8 +1110,7 @@ async def delegate(
             raise
         finally:
             if background:
-                async with _background_lock:
-                    _background_active.discard(delegation_id)
+                _release_background_slot(chat_id, delegation_id)
             elif foreground_semaphore:
                 foreground_semaphore.release()
             # The reply ends while this task still counts as active, so it doesn't tell the chat itself.
@@ -1142,8 +1190,7 @@ async def delegate(
         )
     except Exception as exc:
         if background:
-            async with _background_lock:
-                _background_active.discard(delegation_id)
+            _release_background_slot(chat_id, delegation_id)
         elif foreground_semaphore:
             foreground_semaphore.release()
         return f'Error: {exc}'

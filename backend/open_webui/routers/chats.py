@@ -49,6 +49,7 @@ from open_webui.socket.main import get_event_emitter
 from open_webui.runs import (
     get_response_streams_by_chat_id,
     has_active_runs,
+    list_active_item_ids,
     list_run_ids_by_item_id,
     stop_item_runs,
 )
@@ -1278,6 +1279,11 @@ async def archive_all_chats(
 ):
     result = await Chats.archive_all_chats_by_user_id(user.id, db=db)
     if result:
+        active_ids = await list_active_item_ids(request.app.state.redis)
+        owners = await Chats.get_owner_ids_by_chat_ids(active_ids, db=db)
+        for chat_id, owner_id in owners.items():
+            if owner_id == user.id:
+                await stop_item_runs(request.app.state.redis, chat_id)
         await publish_event(request, EVENTS.CHAT_ARCHIVED, actor=user, subject_id=user.id, subject_type='user')
     return result
 
@@ -2334,6 +2340,8 @@ async def archive_chat_by_id(
         if chat.archived:
             # Cancel any in-flight LLM tasks before archiving
             await stop_item_runs(request.app.state.redis, id)
+            for child_id in await Chats.get_internal_chat_ids_by_parent_id(id, user.id):
+                await stop_item_runs(request.app.state.redis, child_id)
         else:
             # Unarchived — ensure tag rows exist
             await Tags.ensure_tags_exist(response.meta.get('tags', []), user.id, db=db)

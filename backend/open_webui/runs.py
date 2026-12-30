@@ -192,6 +192,17 @@ async def list_runs(redis):
     return list(runs.keys())
 
 
+async def list_active_item_ids(redis: Redis | None) -> list[str]:
+    """Return item IDs that currently have at least one active run."""
+    if redis:
+        active_run_ids = await redis_list_runs(redis)
+        if not active_run_ids:
+            return []
+        item_ids = await redis.hmget(REDIS_RUNS_KEY, active_run_ids)
+        return list({item_id for item_id in item_ids if item_id})
+    return [item_id for item_id, run_ids in item_runs.items() if run_ids]
+
+
 async def list_run_ids_by_item_id(redis, id):
     """
     List all runs associated with a specific ID.
