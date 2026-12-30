@@ -2343,6 +2343,8 @@ async def send_message(
     chat = await Chats.get_chat_by_id_and_user_id(chat_id, user.id)
     if not chat or chat_id == __chat_id__:
         return 'Error: chat not found.'
+    if chat.archived:
+        return 'Error: that chat is archived.'
     if await ChatMessages.get_chat_ids_with_pending_approval([chat_id]):
         return 'Error: that chat is waiting for the user.'
 

@@ -1593,6 +1593,15 @@ class ChatTable:
                 chat = await session.get(Chat, id)
                 chat.archived = not chat.archived
                 chat.folder_id = None
+                await session.execute(
+                    update(Chat)
+                    .where(
+                        Chat.user_id == chat.user_id,
+                        Chat.meta['internal'].as_boolean().is_(True),
+                        Chat.meta['parent_chat_id'].as_string() == id,
+                    )
+                    .values(archived=chat.archived)
+                )
                 await session.commit()
                 return ChatModel.model_validate(chat)
         except Exception:
@@ -2914,6 +2923,16 @@ class ChatTable:
                 chat = await session.get(Chat, id)
                 chat.folder_id = folder_id
                 if folder_id is not None:
+                    if chat.archived:
+                        await session.execute(
+                            update(Chat)
+                            .where(
+                                Chat.user_id == chat.user_id,
+                                Chat.meta['internal'].as_boolean().is_(True),
+                                Chat.meta['parent_chat_id'].as_string() == id,
+                            )
+                            .values(archived=False)
+                        )
                     # Folder listings only show unarchived chats, so moving an archived
                     # chat into a folder would otherwise have no visible effect: the chat
                     # stays in the archived list and never appears in the folder.

@@ -1309,6 +1309,15 @@ async def chat_completion(
         existing_chat = await Chats.get_chat_metadata_by_id(chat_id) if is_saved_chat_id(chat_id) else None
         # Also when the user answers or writes in the sub-agent's own chat.
         request.state.subagent = bool(existing_chat and (existing_chat.meta or {}).get('type') == 'subagent')
+        folder_id = form_data.pop('folder_id', None)
+        if request.state.subagent:
+            parent_chat_id = (existing_chat.meta or {}).get('parent_chat_id')
+            folder_id = (
+                await Chats.get_chat_folder_id(parent_chat_id, None) if is_saved_chat_id(parent_chat_id) else None
+            )
+            max_iterations = await Config.get('subagents.max_iterations')
+            max_iterations = int(max_iterations) if max_iterations else 0
+            request.state.max_tool_call_iterations = max_iterations if max_iterations > 0 else None
         if existing_chat and existing_chat.user_id != user.id:
             chat_variables = {}
         elif chat_variables is None:
@@ -1342,7 +1351,7 @@ async def chat_completion(
             'regeneration_message_id': form_data.pop('regeneration_message_id', None),
             'session_id': form_data.pop('session_id', None),
             'automation_id': automation_id,
-            'folder_id': form_data.pop('folder_id', None),
+            'folder_id': folder_id,
             'filter_ids': form_data.pop('filter_ids', []),
             'tool_ids': form_data.get('tool_ids', None),
             'files': form_data.get('files', None),
