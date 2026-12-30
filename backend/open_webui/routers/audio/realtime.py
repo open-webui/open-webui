@@ -20,6 +20,7 @@ from open_webui.utils.headers import get_microsoft_entra_id_access_token, includ
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.machines import machine_id_of
 from open_webui.utils.models import check_model_access, get_all_models
+from open_webui.utils.secrets import resolve_secret
 from open_webui.utils.session_pool import get_session
 from open_webui.utils.sessions import socket_token
 from open_webui.utils.voice_avatar import avatar_animation_tools
@@ -352,7 +353,7 @@ async def _get_realtime_connection(config: dict) -> tuple[str, dict[str, str]]:
             raise ValueError('Unable to obtain a Microsoft Entra ID token for Realtime calls')
         headers = {'Authorization': f'Bearer {token}'}
     else:
-        key = config.get('audio.realtime.openai.api_key')
+        key = await resolve_secret(config.get('audio.realtime.openai.api_key'))
         if not key:
             raise ValueError('Configure the Realtime API key')
         headers = {'api-key': key} if provider == 'azure' else {'Authorization': f'Bearer {key}'}

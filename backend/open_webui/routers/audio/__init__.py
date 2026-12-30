@@ -63,6 +63,7 @@ from open_webui.utils.headers import include_user_info_headers
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.misc import strict_match_mime_type
 from open_webui.utils.payload import normalize_payload_keys
+from open_webui.utils.secrets import resolve_secret
 from open_webui.utils.session_pool import get_session
 from pydantic import BaseModel, Field
 
@@ -530,7 +531,7 @@ async def _tts_openai(request, payload, file_path, file_body_path, user):
         payload['voice'] = await Config.get('audio.tts.voice')
     params = await Config.get('audio.tts.openai.params') or {}
     payload = {**normalize_payload_keys({**payload, **params}), **params}
-    api_key = await Config.get('audio.tts.openai.api_key')
+    api_key = await resolve_secret(await Config.get('audio.tts.openai.api_key'))
     api_base_url = await Config.get('audio.tts.openai.api_base_url')
 
     headers = {
@@ -573,7 +574,7 @@ async def _tts_openai(request, payload, file_path, file_body_path, user):
 
 async def _tts_openai_realtime(request, payload, file_path, file_body_path, user):
     """Generate speech via the OpenAI Realtime API."""
-    api_key = await Config.get('audio.tts.openai.api_key')
+    api_key = await resolve_secret(await Config.get('audio.tts.openai.api_key'))
     if not isinstance(api_key, str) or not api_key.strip():
         raise HTTPException(400, 'Configure an OpenAI Realtime API key.')
     url = urlsplit(payload['api_base_url'])
@@ -714,7 +715,7 @@ async def _tts_elevenlabs(request, payload, file_path, file_body_path, user):
             headers={
                 'Accept': 'audio/mpeg',
                 'Content-Type': 'application/json',
-                'xi-api-key': await Config.get('audio.tts.api_key'),
+                'xi-api-key': await resolve_secret(await Config.get('audio.tts.api_key')),
             },
             ssl=AIOHTTP_CLIENT_SESSION_SSL,
         ) as r:
@@ -747,7 +748,7 @@ async def _tts_azure(request, payload, file_path, file_body_path, user):
         async with session.post(
             (az_base or f'https://{az_region}.tts.speech.microsoft.com') + '/cognitiveservices/v1',
             headers={
-                'Ocp-Apim-Subscription-Key': await Config.get('audio.tts.api_key'),
+                'Ocp-Apim-Subscription-Key': await resolve_secret(await Config.get('audio.tts.api_key')),
                 'Content-Type': 'application/ssml+xml',
                 'X-Microsoft-OutputFormat': output_format,
             },
@@ -801,7 +802,7 @@ async def _tts_transformers(request, payload, file_path, file_body_path, user):
 
 async def _tts_mistral(request, payload, file_path, file_body_path, user):
     """Generate speech via the Mistral TTS API."""
-    api_key = await Config.get('audio.tts.mistral.api_key')
+    api_key = await resolve_secret(await Config.get('audio.tts.mistral.api_key'))
     api_base_url = await Config.get('audio.tts.mistral.api_base_url') or 'https://api.mistral.ai/v1'
 
     if not api_key:
@@ -994,7 +995,7 @@ async def _transcribe_openai(request, file_path, filename, languages, file_dir, 
     r = None
     try:
         session = await get_session()
-        api_key = await Config.get('audio.stt.openai.api_key')
+        api_key = await resolve_secret(await Config.get('audio.stt.openai.api_key'))
         api_base_url = await Config.get('audio.stt.openai.api_base_url')
         request_format = (await Config.get('audio.stt.openai.api_request_format') or 'multipart').lower()
 
@@ -1075,7 +1076,7 @@ async def _transcribe_deepgram(request, file_path, languages, file_dir, id):
     async with aiofiles.open(file_path, 'rb') as f:
         audio_bytes = await f.read()
 
-    api_key = await Config.get('audio.stt.deepgram.api_key')
+    api_key = await resolve_secret(await Config.get('audio.stt.deepgram.api_key'))
     stt_model = await Config.get('audio.stt.model')
 
     r = None
@@ -1149,7 +1150,7 @@ async def _transcribe_azure(request, file_path, filename, file_dir, id):
             detail=f'File size ({audio_size // (1024 * 1024)}MB) exceeds Azure limit of {AZURE_MAX_FILE_SIZE_MB}MB',
         )
 
-    api_key = await Config.get('audio.stt.azure.api_key')
+    api_key = await resolve_secret(await Config.get('audio.stt.azure.api_key'))
     region = await Config.get('audio.stt.azure.region') or 'eastus'
     locale_str = await Config.get('audio.stt.azure.locales')
     base_url = await Config.get('audio.stt.azure.base_url')
@@ -1293,7 +1294,7 @@ async def _transcribe_mistral(request, file_path, filename, metadata, file_dir, 
     if file_size > MAX_FILE_SIZE:
         raise HTTPException(status_code=400, detail=f'File size exceeds limit of {MAX_FILE_SIZE_MB}MB')
 
-    api_key = await Config.get('audio.stt.mistral.api_key')
+    api_key = await resolve_secret(await Config.get('audio.stt.mistral.api_key'))
     api_base_url = await Config.get('audio.stt.mistral.api_base_url') or 'https://api.mistral.ai/v1'
     use_chat_completions = await Config.get('audio.stt.mistral.use_chat_completions')
 
@@ -1689,7 +1690,7 @@ async def get_available_models(request: Request) -> list[dict]:
             async with session.get(
                 f'{ELEVENLABS_API_BASE_URL}/v1/models',
                 headers={
-                    'xi-api-key': await Config.get('audio.tts.api_key'),
+                    'xi-api-key': await resolve_secret(await Config.get('audio.tts.api_key')),
                     'Content-Type': 'application/json',
                 },
                 ssl=AIOHTTP_CLIENT_SESSION_SSL,
@@ -1757,7 +1758,7 @@ async def get_available_voices(request) -> dict:
             async with session.get(
                 f'{ELEVENLABS_API_BASE_URL}/v1/voices',
                 headers={
-                    'xi-api-key': await Config.get('audio.tts.api_key'),
+                    'xi-api-key': await resolve_secret(await Config.get('audio.tts.api_key')),
                     'Content-Type': 'application/json',
                 },
                 ssl=AIOHTTP_CLIENT_SESSION_SSL,
@@ -1779,7 +1780,7 @@ async def get_available_voices(request) -> dict:
             session = await get_session()
             async with session.get(
                 url,
-                headers={'Ocp-Apim-Subscription-Key': await Config.get('audio.tts.api_key')},
+                headers={'Ocp-Apim-Subscription-Key': await resolve_secret(await Config.get('audio.tts.api_key'))},
                 ssl=AIOHTTP_CLIENT_SESSION_SSL,
                 timeout=_timeout,
             ) as resp:
@@ -1791,7 +1792,7 @@ async def get_available_voices(request) -> dict:
             return {}
 
     if engine == 'mistral':
-        api_key = await Config.get('audio.tts.mistral.api_key')
+        api_key = await resolve_secret(await Config.get('audio.tts.mistral.api_key'))
         api_base_url = await Config.get('audio.tts.mistral.api_base_url') or 'https://api.mistral.ai/v1'
         if api_key:
             try:

@@ -30,6 +30,7 @@ from open_webui.utils.images.comfyui import (
 )
 from open_webui.utils.images.connections import get_image_model_ref
 from open_webui.utils.json_codec import JSONCodec
+from open_webui.utils.secrets import resolve_secret
 from open_webui.utils.session_pool import get_session
 from open_webui.utils.videos.connections import (
     VIDEO_CONNECTIONS_CONFIG_KEY,
@@ -231,6 +232,7 @@ async def video_generations(
     ComfyUI connections run the admin's workflow instead (see ``comfyui_video_generations``).
     """
     connection, model = await resolve_video_model(request, user, form_data.model, strict=strict)
+    connection = {**connection, 'key': await resolve_secret(connection['key'])}
     set_audit_model(get_image_model_ref(connection['id'], model))
     connection_config = connection.get('config') or {}
     seconds = form_data.seconds or connection_config.get('seconds')

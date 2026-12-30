@@ -29,6 +29,7 @@ from open_webui.models.users import UserModel, Users
 from open_webui.runs import create_run
 from open_webui.utils.auth import is_verified_user
 from open_webui.utils.channels import can_use_channels
+from open_webui.utils.secrets import resolve_secret
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -515,7 +516,8 @@ async def send_app_invocation(
         if isinstance(raw, str) and raw.strip():
             try:
                 cipher = get_app_encryption_cipher()
-                secrets = [token]
+                app_key = cipher.decrypt(app.api_key.encode()).decode()
+                secrets = [token, await resolve_secret(app_key)]
                 for stored in filter(None, (app.api_key, app.data.get('connection_token'))):
                     secrets.extend((stored, cipher.decrypt(stored.encode()).decode()))
                 sanitized = raw.strip()

@@ -21,6 +21,7 @@ from open_webui.env import AIOHTTP_CLIENT_SESSION_SSL
 from open_webui.models.config import Config
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.misc import add_or_update_system_message, bm25_scores
+from open_webui.utils.secrets import resolve_secret
 from open_webui.utils.tool_calling import parse_arguments
 from snowballstemmer import stemmer
 
@@ -382,6 +383,7 @@ async def post_decisions(payload: dict, base_url: str, api_key: str) -> dict:
 
     session = await get_session()
     headers = {'Content-Type': 'application/json'}
+    api_key = await resolve_secret(api_key)
     if api_key:
         headers['Authorization'] = f'Bearer {api_key}'
     async with session.post(

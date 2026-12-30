@@ -24,6 +24,7 @@ from open_webui.models.groups import Groups
 from open_webui.utils.aws import AWS_SIGV4
 from open_webui.utils.chat_variables import render_user_variables
 from open_webui.utils.oauth import get_system_oauth_token
+from open_webui.utils.secrets import resolve_header_secrets, resolve_secret
 
 log = logging.getLogger(__name__)
 
@@ -116,6 +117,8 @@ async def get_user_groups_for_custom_headers(
 
 async def get_custom_headers(custom_headers: dict, user=None, metadata: dict = None, request=None) -> dict:
     user_groups = await get_user_groups_for_custom_headers(custom_headers, user)
+    # Before user variables are filled in, so a user's own text is never taken as a reference.
+    custom_headers = await resolve_header_secrets(custom_headers)
     return parse_custom_headers(custom_headers, user, metadata, request=request, user_groups=user_groups)
 
 
@@ -214,7 +217,7 @@ async def get_headers_and_cookies(
 
     if auth_type == 'bearer' or auth_type is None:
         # Default to bearer if not specified
-        token = key
+        token = await resolve_secret(key)
     elif auth_type == 'none':
         token = None
     elif auth_type == 'session':

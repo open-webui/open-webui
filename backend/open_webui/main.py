@@ -319,6 +319,7 @@ from open_webui.utils.oauth import (
 from open_webui.utils.plugin import install_tool_and_function_dependencies
 from open_webui.utils.recurrence import RecurrenceEvaluationTimeout
 from open_webui.utils.redis import get_redis_client
+from open_webui.utils.secrets import SECRET_PROVIDERS, SecretError, SecretReferenceError, resolve_secret
 from open_webui.utils.session_pool import cleanup_response, get_client_timeout, get_session, stream_wrapper
 from open_webui.utils.tether import can_use_tether
 from open_webui.utils.tool_approval import (
@@ -639,6 +640,12 @@ async def recurrence_timeout_handler(request: Request, exc: RecurrenceEvaluation
     return JSONResponse(status_code=400, content={'detail': str(exc)})
 
 
+@app.exception_handler(SecretError)
+async def secret_error_handler(request: Request, exc: SecretError):
+    status_code = 400 if isinstance(exc, SecretReferenceError) else 503
+    return JSONResponse(status_code=status_code, content={'detail': str(exc)})
+
+
 @app.exception_handler(RequestValidationError)
 async def request_validation_handler(request: Request, exc: RequestValidationError):
     errors = [{key: error[key] for key in ('type', 'loc', 'msg')} for error in exc.errors()]
@@ -728,7 +735,7 @@ async def initialize_runtime_config(app: FastAPI):
                 try:
                     oauth_client_info = resolve_oauth_client_info(tool_server_connection)
                     oauth_client_info = await recover_oauth_client_metadata(tool_server_connection, oauth_client_info)
-                    oauth_client_info = apply_connection_oauth_options(tool_server_connection, oauth_client_info)
+                    oauth_client_info = await apply_connection_oauth_options(tool_server_connection, oauth_client_info)
                     app.state.oauth_client_manager.add_client(
                         f'mcp:{server_id}',
                         OAuthClientInformationFull(**oauth_client_info),
@@ -2408,6 +2415,14 @@ async def cancel_runs_by_chat_id_endpoint(request: Request, chat_id: str, user=D
 # Config Endpoints
 
 
+async def get_google_drive_api_key() -> str:
+    """The Drive picker runs in the browser, so the browser needs the key itself."""
+    try:
+        return await resolve_secret(GOOGLE_DRIVE_API_KEY)
+    except SecretError:
+        return ''
+
+
 @app.get('/api/config')
 async def get_app_config(request: Request, response: Response):
     response.headers['Cache-Control'] = 'private, no-store'
@@ -2684,9 +2699,20 @@ async def get_app_config(request: Request, response: Response):
                     },
                 },
                 'permissions': {**(config.get('user.permissions') or {})},
+                **(
+                    {
+                        # Lets secret fields show a reference to a secret manager instead of masking it.
+                        'secret_providers': [
+                            {'label': provider.label, 'pattern': provider.pattern.pattern}
+                            for provider in SECRET_PROVIDERS
+                        ]
+                    }
+                    if user.role == 'admin'
+                    else {}
+                ),
                 'google_drive': {
                     'client_id': GOOGLE_DRIVE_CLIENT_ID,
-                    'api_key': GOOGLE_DRIVE_API_KEY,
+                    'api_key': await get_google_drive_api_key(),
                 },
                 'onedrive': {
                     'client_id_personal': ONEDRIVE_CLIENT_ID_PERSONAL,

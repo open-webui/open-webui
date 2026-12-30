@@ -31,6 +31,7 @@ from open_webui.utils.apps import (
     validate_app_url,
 )
 from open_webui.utils.auth import get_admin_user, get_verified_user
+from open_webui.utils.secrets import resolve_secret, validate_secret_references
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -73,6 +74,7 @@ async def preview_app_manifest(
             api_key = get_app_encryption_cipher().decrypt(app.api_key.encode()).decode()
     if not api_key:
         raise HTTPException(400, 'An app API key is required')
+    api_key = await resolve_secret(api_key)
     try:
         status_code, raw = await send_app_request(form_data.url, headers={'Authorization': f'Bearer {api_key}'})
         if status_code in (401, 403):
@@ -107,6 +109,7 @@ async def create_new_app(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Invalid app URL') from None
     if not set(form_data.granted_scopes) <= set(form_data.manifest.requested_scopes):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Unrequested scope')
+    validate_secret_references(form_data.api_key.get_secret_value())
     now = time.time_ns()
     app = App(
         id=str(uuid.uuid4()),
@@ -213,6 +216,7 @@ async def connect_app_by_id(
     if form_data.api_key is not None:
         cipher = get_app_encryption_cipher()
         value = form_data.api_key.get_secret_value()
+        validate_secret_references(value)
         old = cipher.decrypt(app.api_key.encode()).decode() if app.api_key else None
         if value != old:
             app.data = {k: v for k, v in app.data.items() if k not in ('connection_token', 'installation_id')}

@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from open_webui.env import ENABLE_FUNCTIONS, VERSION
 from open_webui.models.config import Config
 from open_webui.retrieval.web.utils import validate_url
+from open_webui.utils.secrets import is_secret_reference, resolve_secret
 from open_webui.utils.webhook import post_webhook
 
 log = logging.getLogger(__name__)
@@ -1013,7 +1014,7 @@ async def migrate_legacy_webhook_config() -> list[dict[str, Any]]:
 async def upsert_event_webhook(webhook: dict[str, Any]) -> dict[str, Any]:
     webhooks = await get_event_webhooks()
     url = str(webhook.get('url') or '').strip()
-    if url:
+    if url and not is_secret_reference(url):
         await asyncio.to_thread(validate_url, url)
 
     normalized = normalize_event_webhook(webhook, create=True)
@@ -1183,7 +1184,7 @@ async def dispatch_webhook_event(app: Any, event: Event) -> None:
         try:
             await post_webhook(
                 name,
-                webhook['url'],
+                await resolve_secret(webhook['url']),
                 message,
                 event.model_dump(),
                 description=definition.description if definition else None,

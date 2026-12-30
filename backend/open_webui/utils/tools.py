@@ -123,6 +123,7 @@ from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.mcp.client import MCPClient, OAuthTokenAuth
 from open_webui.utils.misc import is_string_allowed
 from open_webui.utils.oauth import get_system_oauth_token
+from open_webui.utils.secrets import SecretError, resolve_secret
 from open_webui.utils.plugin import (
     get_tool_contents_cache,
     get_tools_cache,
@@ -166,7 +167,7 @@ async def build_tool_server_headers(
     cookies = getattr(request, 'cookies', {}) if connection.get('forward_cookies', False) else {}
 
     if auth_type == 'bearer':
-        headers.update(bearer_auth_header(connection.get('key', '')))
+        headers.update(bearer_auth_header(await resolve_secret(connection.get('key', ''))))
     elif auth_type == 'session':
         headers.update(bearer_auth_header(request.state.token.credentials))
     elif auth_type == 'system_oauth':
@@ -1811,7 +1812,7 @@ async def set_machines(request: Request):
             return
         headers = {}
         if connection.get('auth_type', 'bearer') == 'bearer':
-            headers.update(bearer_auth_header(connection.get('key', '')))
+            headers.update(bearer_auth_header(await resolve_secret(connection.get('key', ''))))
         prompt = await get_machine_system_prompt(server['url'], headers)
         if prompt:
             server['system_prompt'] = prompt
@@ -1899,7 +1900,10 @@ async def get_machine_tools(
     # Find the cached spec data for this machine
     if connection.get('template_id'):
         url = get_machine_url(connection)
-        discovery_headers = {**bearer_auth_header(connection['key']), **machine_headers(connection)}
+        discovery_headers = {
+            **bearer_auth_header(await resolve_secret(connection['key'])),
+            **machine_headers(connection),
+        }
         openapi = await get_tool_server_data(url + '/openapi.json', discovery_headers)
         server_data = {
             'id': machine_id,
@@ -1934,7 +1938,7 @@ async def get_machine_tools(
     headers = {'Content-Type': 'application/json', 'X-User-Id': user.id}
 
     if auth_type == 'bearer':
-        headers.update(bearer_auth_header(connection.get('key', '')))
+        headers.update(bearer_auth_header(await resolve_secret(connection.get('key', ''))))
     elif auth_type == 'session':
         headers.update(bearer_auth_header(request.state.token.credentials))
     elif auth_type == 'system_oauth':
@@ -2218,7 +2222,12 @@ async def get_tool_servers_data(servers: list[dict[str, Any]]) -> list[dict[str,
             token = None
 
             if auth_type == 'bearer':
-                token = server.get('key', '')
+                try:
+                    token = await resolve_secret(server.get('key', ''))
+                except SecretError as e:
+                    # Leave this server out instead of failing the others.
+                    log.error('Skipping tool server %s: %s', info.get('id') or idx, e.reason)
+                    continue
             elif auth_type == 'none':
                 # No authentication
                 pass

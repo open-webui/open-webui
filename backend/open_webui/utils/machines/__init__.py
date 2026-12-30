@@ -15,6 +15,7 @@ from fastapi import HTTPException
 
 from open_webui.env import AIOHTTP_CLIENT_SESSION_SSL, AIOHTTP_CLIENT_TIMEOUT_MACHINE, ENABLE_TOOL_SERVERS
 from open_webui.utils.headers import bearer_auth_header
+from open_webui.utils.secrets import resolve_secret
 from open_webui.utils.chat_id import (
     FOLDER_SESSION_ID_PREFIX,
     folder_session_id,
@@ -141,12 +142,13 @@ async def server_request(connection, path, *, method='GET', body=None, params=No
     if not connection.get('key'):
         raise HTTPException(503, 'A Terminals server key is required')
     url = connection['url'].rstrip('/') + '/' + path.lstrip('/')
+    key = await resolve_secret(connection['key'])
     try:
         session = await get_session()
         async with session.request(
             method,
             url,
-            headers=bearer_auth_header(connection['key']),
+            headers=bearer_auth_header(key),
             json=body,
             params=params,
             ssl=AIOHTTP_CLIENT_SESSION_SSL,

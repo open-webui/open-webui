@@ -84,6 +84,7 @@ from open_webui.utils.memory import get_chat_search_condition
 from open_webui.utils.misc import limit_search_terms
 from open_webui.utils.notifications import notify_target
 from open_webui.utils.sanitize import sanitize_code
+from open_webui.utils.secrets import resolve_secret
 from open_webui.utils.skill_files import SkillFile, SkillFileOperation, skill_content_page, skill_overview
 from open_webui.utils.machines import get_machine_file, upload_files_to_machine
 
@@ -768,8 +769,16 @@ async def execute_code(
             output = await execute_code_jupyter(
                 await Config.get('code_interpreter.jupyter.url'),
                 code,
-                (await Config.get('code_interpreter.jupyter.auth_token') if jupyter_auth == 'token' else None),
-                (await Config.get('code_interpreter.jupyter.auth_password') if jupyter_auth == 'password' else None),
+                (
+                    await resolve_secret(await Config.get('code_interpreter.jupyter.auth_token'))
+                    if jupyter_auth == 'token'
+                    else None
+                ),
+                (
+                    await resolve_secret(await Config.get('code_interpreter.jupyter.auth_password'))
+                    if jupyter_auth == 'password'
+                    else None
+                ),
                 await Config.get('code_interpreter.jupyter.timeout'),
             )
 

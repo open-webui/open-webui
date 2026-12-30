@@ -39,6 +39,7 @@ from open_webui.retrieval.loaders.mistral import MistralLoader
 from open_webui.retrieval.loaders.paddleocr_vl import PADDLEOCR_VL_SUPPORTED_EXTENSIONS, PaddleOCRVLLoader
 from open_webui.retrieval.loaders.pdf import PDFLoader
 from open_webui.utils.headers import get_user_groups_for_custom_headers
+from open_webui.utils.secrets import resolve_header_secrets_sync, resolve_secret_sync
 from open_webui.utils.json_codec import JSONCodec
 
 logging.basicConfig(stream=sys.stdout, level=GLOBAL_LOG_LEVEL)
@@ -591,11 +592,11 @@ class Loader:
             loader = ExternalDocumentLoader(
                 file_path=file_path,
                 url=self.config['rag.external_document_loader_url'],
-                api_key=self.config['rag.external_document_loader_api_key'],
+                api_key=resolve_secret_sync(self.config['rag.external_document_loader_api_key']),
                 mime_type=file_content_type,
                 user=self.user,
                 user_groups=self.user_groups,
-                headers=self.config['rag.external_document_loader_headers'],
+                headers=resolve_header_secrets_sync(self.config['rag.external_document_loader_headers']),
                 metadata={
                     **self.metadata,
                     'file_name': filename,
@@ -643,7 +644,7 @@ class Loader:
 
             loader = DatalabMarkerLoader(
                 file_path=file_path,
-                api_key=self.config['rag.datalab_marker_api_key'],
+                api_key=resolve_secret_sync(self.config['rag.datalab_marker_api_key']),
                 api_base_url=api_base_url,
                 additional_config=self.config['rag.datalab_marker_additional_config'],
                 use_llm=self.config['rag.datalab_marker_use_llm'],
@@ -675,7 +676,7 @@ class Loader:
                     docling_timeout = 300
                 loader = DoclingLoader(
                     url=self.config['rag.docling_server_url'],
-                    api_key=self.config['rag.docling_api_key'],
+                    api_key=resolve_secret_sync(self.config['rag.docling_api_key']),
                     file_path=file_path,
                     mime_type=file_content_type,
                     params=params,
@@ -698,7 +699,7 @@ class Loader:
                 loader = DocumentIntelligenceLoader(
                     file_path=file_path,
                     api_endpoint=self.config['rag.document_intelligence_endpoint'],
-                    api_key=self.config['rag.document_intelligence_key'],
+                    api_key=resolve_secret_sync(self.config['rag.document_intelligence_key']),
                     api_model=self.config['rag.document_intelligence_model'],
                 )
             else:
@@ -719,7 +720,7 @@ class Loader:
                 file_path=file_path,
                 api_mode=self.config['rag.mineru_api_mode'],
                 api_url=self.config['rag.mineru_api_url'],
-                api_key=self.config['rag.mineru_api_key'],
+                api_key=resolve_secret_sync(self.config['rag.mineru_api_key']),
                 params=self.config['rag.mineru_params'],
                 timeout=mineru_timeout,
                 max_markdown_bytes=MINERU_MAX_MARKDOWN_BYTES,
@@ -731,7 +732,7 @@ class Loader:
         ):
             loader = MistralLoader(
                 base_url=self.config['rag.mistral_ocr_api_base_url'],
-                api_key=self.config['rag.mistral_ocr_api_key'],
+                api_key=resolve_secret_sync(self.config['rag.mistral_ocr_api_key']),
                 file_path=file_path,
                 use_base64=self.config['rag.mistral_ocr_use_base64'],
                 params=self.config['rag.mistral_ocr_params'],
@@ -745,7 +746,7 @@ class Loader:
         ):
             loader = PaddleOCRVLLoader(
                 api_url=self.config['rag.paddleocr_vl_base_url'],
-                token=self.config['rag.paddleocr_vl_token'],
+                token=resolve_secret_sync(self.config['rag.paddleocr_vl_token']),
                 file_path=file_path,
             )
         else:

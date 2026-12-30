@@ -25,6 +25,7 @@ from open_webui.utils.apps import (
     get_app_response,
     validate_app_url,
 )
+from open_webui.utils.secrets import resolve_secret
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from socketio.packet import Packet
 from sqlalchemy import select, update
@@ -102,7 +103,7 @@ class AppConnection:
 
         self.sio.on('disconnect', disconnected, namespace=NAMESPACE)
         cipher = get_app_encryption_cipher()
-        key = cipher.decrypt(self.app.api_key.encode()).decode()
+        key = await resolve_secret(cipher.decrypt(self.app.api_key.encode()).decode())
         saved = self.app.data.get('connection_token')
         if not saved and not enroll:
             raise HTTPException(409, 'Reconnect this app to upgrade its transport')

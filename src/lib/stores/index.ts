@@ -592,6 +592,8 @@ type Document = {
 };
 
 type Config = {
+	// Only sent to admins
+	secret_providers?: { label: string; pattern: string }[];
 	file?: {
 		max_size?: number | null;
 		max_count?: number | null;

@@ -23,6 +23,7 @@ from open_webui.models.oauth_sessions import OAuthSessions
 from open_webui.utils.auth import get_admin_user, get_verified_user
 from open_webui.utils.headers import bearer_auth_header, get_custom_headers
 from open_webui.utils.machines import MANAGED_SCHEMES
+from open_webui.utils.secrets import resolve_secret
 from open_webui.utils.mcp.client import MCPClient
 from open_webui.utils.oauth import (
     OAUTH_MAX_FIELD_SIZE,
@@ -385,7 +386,7 @@ async def set_tool_servers_config(
                 try:
                     oauth_client_info = resolve_oauth_client_info(connection)
                     oauth_client_info = await recover_oauth_client_metadata(connection, oauth_client_info)
-                    oauth_client_info = apply_connection_oauth_options(connection, oauth_client_info)
+                    oauth_client_info = await apply_connection_oauth_options(connection, oauth_client_info)
                     request.app.state.oauth_client_manager.add_client(
                         f'{server_type}:{server_id}',
                         OAuthClientInformationFull(**oauth_client_info),
@@ -501,7 +502,7 @@ async def verify_machine_connection(request: Request, form_data: MachineConnecti
 
     headers = {}
     if form_data.auth_type in ('bearer', 'session') and form_data.key:
-        headers.update(bearer_auth_header(form_data.key))
+        headers.update(bearer_auth_header(await resolve_secret(form_data.key)))
 
     timeout = aiohttp.ClientTimeout(total=AIOHTTP_CLIENT_TIMEOUT)
     if base_url.startswith(MANAGED_SCHEMES):
@@ -594,7 +595,7 @@ async def verify_tool_servers_config(request: Request, form_data: ToolServerConn
 
                     token = None
                     if form_data.auth_type == 'bearer':
-                        token = form_data.key
+                        token = await resolve_secret(form_data.key)
                     elif form_data.auth_type == 'session':
                         token = request.state.token.credentials
                     elif form_data.auth_type == 'system_oauth':
@@ -638,7 +639,7 @@ async def verify_tool_servers_config(request: Request, form_data: ToolServerConn
             token = None
             headers = None
             if form_data.auth_type == 'bearer':
-                token = form_data.key
+                token = await resolve_secret(form_data.key)
             elif form_data.auth_type == 'session':
                 token = request.state.token.credentials
             elif form_data.auth_type == 'system_oauth':

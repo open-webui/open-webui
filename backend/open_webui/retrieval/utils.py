@@ -60,6 +60,7 @@ from open_webui.utils.canvases import view_canvas
 from open_webui.utils.headers import get_json_bearer_headers, include_user_info_headers
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.misc import bm25_scores, get_content_from_message, get_message_list, strict_match_mime_type
+from open_webui.utils.secrets import resolve_secret, resolve_secret_sync
 from open_webui.utils.session_pool import get_session
 from pydantic import BaseModel, ConfigDict
 
@@ -82,7 +83,7 @@ def get_loader(request, url: str, config: dict):
         return YoutubeLoader(
             url,
             language=config['rag.youtube_loader_language'],
-            proxy_url=config['rag.youtube_loader_proxy_url'],
+            proxy_url=resolve_secret_sync(config['rag.youtube_loader_proxy_url']),
         )
     return get_web_loader(url, config)
 
@@ -1320,7 +1321,7 @@ async def get_app_reranking_function(app, user=None):
         rf = (
             ExternalReranker(
                 url=url,
-                api_key=config['rag.external_reranker_api_key'],
+                api_key=await resolve_secret(config['rag.external_reranker_api_key']),
                 model=model,
                 timeout=int(timeout) if timeout else None,
             )
@@ -1333,7 +1334,7 @@ async def get_app_reranking_function(app, user=None):
         timeout = config['rag.external_reranker_timeout']
         rf = (
             DecisionsReranker(
-                api_key=config['rag.external_reranker_api_key'],
+                api_key=await resolve_secret(config['rag.external_reranker_api_key']),
                 url=url,
                 model=model,
                 timeout=int(timeout) if timeout else None,

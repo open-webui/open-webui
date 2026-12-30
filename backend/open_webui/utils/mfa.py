@@ -6,7 +6,6 @@ import base64
 import hashlib
 import hmac
 import io
-import os
 import secrets
 import time
 import uuid
@@ -18,7 +17,7 @@ from cryptography.fernet import Fernet, InvalidToken
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from fastapi import HTTPException, Request
-from open_webui.env import WEBUI_AUTH, WEBUI_SECRET_KEY
+from open_webui.env import MFA_ENCRYPTION_KEY, WEBUI_AUTH, WEBUI_SECRET_KEY
 from open_webui.internal.db import get_async_db
 from open_webui.models.auths import Auth, AuthModel, Auths, MfaChallenge, MfaData, MfaLimit, MfaResetTicket
 from open_webui.models.config import Config
@@ -61,9 +60,8 @@ def is_mfa_required(auth_method: str, config: MfaConfigForm) -> bool:
 
 
 def cipher() -> Fernet:
-    override = os.getenv('MFA_ENCRYPTION_KEY')
-    if override:
-        return Fernet(override.encode())
+    if MFA_ENCRYPTION_KEY:
+        return Fernet(MFA_ENCRYPTION_KEY.encode())
     if not WEBUI_SECRET_KEY:
         raise ValueError('A persistent WEBUI_SECRET_KEY is required for MFA.')
     key = HKDF(algorithm=hashes.SHA256(), length=32, salt=None, info=b'open-webui/mfa-encryption/v1').derive(

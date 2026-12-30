@@ -23,6 +23,7 @@ from open_webui.events import EVENTS, publish_event
 from open_webui.models.config import Config
 from open_webui.routers.openai import get_all_models_responses
 from open_webui.utils.auth import get_admin_user
+from open_webui.utils.secrets import resolve_secret
 from pydantic import BaseModel
 from starlette.responses import FileResponse
 
@@ -53,7 +54,7 @@ def get_sorted_filters(model_id, models):
 async def get_openai_connection(url_idx: int) -> tuple[str, str]:
     base_urls = await Config.get('openai.api_base_urls', [])
     api_keys = await Config.get('openai.api_keys', [])
-    return base_urls[url_idx], api_keys[url_idx]
+    return base_urls[url_idx], await resolve_secret(api_keys[url_idx])
 
 
 async def process_pipeline_inlet_filter(request, payload, user, models):

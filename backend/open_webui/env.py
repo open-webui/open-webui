@@ -12,11 +12,13 @@ import traceback
 from contextlib import nullcontext
 from pathlib import Path
 from typing import Any, Optional
+from urllib.parse import quote
 from uuid import uuid4
 
 import markdown
 from bs4 import BeautifulSoup
 from cryptography.hazmat.primitives import serialization
+from open_webui.utils.secrets import get_secret_env, is_secret_reference
 
 # Load .env file
 
@@ -263,17 +265,25 @@ if os.path.exists(f'{DATA_DIR}/ollama.db'):
 else:
     pass
 
-DATABASE_URL = os.getenv('DATABASE_URL', f'sqlite:///{DATA_DIR}/webui.db')
+DATABASE_URL = get_secret_env('DATABASE_URL', f'sqlite:///{DATA_DIR}/webui.db')
 
 DATABASE_TYPE = os.getenv('DATABASE_TYPE')
-DATABASE_USER = os.getenv('DATABASE_USER')
-DATABASE_PASSWORD = os.getenv('DATABASE_PASSWORD')
+DATABASE_USER = get_secret_env('DATABASE_USER')
+DATABASE_PASSWORD = get_secret_env('DATABASE_PASSWORD')
+
+# Generated passwords can hold characters that end the password early in a URL. Values set directly are
+# left as they are, since existing deployments already escape them.
+if DATABASE_USER and is_secret_reference(os.getenv('DATABASE_USER')):
+    DATABASE_USER = quote(DATABASE_USER, safe='')
+_database_url_password = DATABASE_PASSWORD
+if DATABASE_PASSWORD and is_secret_reference(os.getenv('DATABASE_PASSWORD')):
+    _database_url_password = quote(DATABASE_PASSWORD, safe='')
 
 DATABASE_CRED = ''
 if DATABASE_USER:
     DATABASE_CRED += f'{DATABASE_USER}'
-if DATABASE_PASSWORD:
-    DATABASE_CRED += f':{DATABASE_PASSWORD}'
+if _database_url_password:
+    DATABASE_CRED += f':{_database_url_password}'
 
 DB_VARS = {
     'db_type': DATABASE_TYPE,
@@ -296,7 +306,7 @@ if 'postgres://' in DATABASE_URL:
     DATABASE_URL = DATABASE_URL.replace('postgres://', 'postgresql://')
 
 # Lets migrations bypass a pooler such as PgBouncer
-DATABASE_MIGRATION_URL = os.getenv('DATABASE_MIGRATION_URL', DATABASE_URL).replace('postgres://', 'postgresql://')
+DATABASE_MIGRATION_URL = get_secret_env('DATABASE_MIGRATION_URL', DATABASE_URL).replace('postgres://', 'postgresql://')
 
 DATABASE_SCHEMA = os.getenv('DATABASE_SCHEMA', None)
 DATABASE_ENABLE_IAM_TOKEN_AUTH = os.getenv('DATABASE_ENABLE_IAM_TOKEN_AUTH', 'False').lower() == 'true'
@@ -380,7 +390,7 @@ RETRIEVAL_SOURCE_METADATA_KEYS = [
 
 # Redis
 
-REDIS_URL = os.getenv('REDIS_URL', '')
+REDIS_URL = get_secret_env('REDIS_URL', '')
 REDIS_CLUSTER = os.getenv('REDIS_CLUSTER', 'False').lower() == 'true'
 # refresh cluster topology from REDIS_URL, not from node IPs that managed clusters replace during maintenance
 REDIS_CLUSTER_DYNAMIC_STARTUP_NODES = os.getenv('REDIS_CLUSTER_DYNAMIC_STARTUP_NODES', 'False').lower() == 'true'
@@ -490,7 +500,7 @@ else:
         log.warning('Invalid WEBSOCKET_REDIS_OPTIONS, defaulting to socket_timeout=None')
         WEBSOCKET_REDIS_OPTIONS = {'socket_timeout': None}
 
-WEBSOCKET_REDIS_URL = os.getenv('WEBSOCKET_REDIS_URL', REDIS_URL)
+WEBSOCKET_REDIS_URL = get_secret_env('WEBSOCKET_REDIS_URL', REDIS_URL)
 WEBSOCKET_REDIS_CLUSTER = os.getenv('WEBSOCKET_REDIS_CLUSTER', str(REDIS_CLUSTER)).lower() == 'true'
 
 # publishes room-targeted emits on per-room redis channels so instances skip
@@ -808,10 +818,13 @@ ENABLE_SIGNUP_PASSWORD_CONFIRMATION = os.getenv('ENABLE_SIGNUP_PASSWORD_CONFIRMA
 
 # WEBUI_JWT_SECRET_KEY is deprecated; use WEBUI_SECRET_KEY instead.
 # No hardcoded fallback by design: the supported start scripts set/auto-generate it; unset is rejected below.
-WEBUI_SECRET_KEY = os.getenv(
+WEBUI_SECRET_KEY = get_secret_env(
     'WEBUI_SECRET_KEY',
-    os.getenv('WEBUI_JWT_SECRET_KEY', ''),
+    get_secret_env('WEBUI_JWT_SECRET_KEY', ''),
 )
+
+# Encrypts MFA secrets instead of a key derived from WEBUI_SECRET_KEY
+MFA_ENCRYPTION_KEY = get_secret_env('MFA_ENCRYPTION_KEY', '')
 
 ENABLE_VALVE_ENCRYPTION = os.getenv('ENABLE_VALVE_ENCRYPTION', 'False').lower() == 'true'
 
@@ -850,7 +863,7 @@ COMPRESSION_MIDDLEWARE_ENCODINGS = frozenset(
 # Optional env vars for creating an admin account on startup
 # Useful for headless/automated deployments
 WEBUI_ADMIN_EMAIL = os.getenv('WEBUI_ADMIN_EMAIL', '')
-WEBUI_ADMIN_PASSWORD = os.getenv('WEBUI_ADMIN_PASSWORD', '')
+WEBUI_ADMIN_PASSWORD = get_secret_env('WEBUI_ADMIN_PASSWORD', '')
 WEBUI_ADMIN_NAME = os.getenv('WEBUI_ADMIN_NAME', 'Admin')
 
 WEBUI_AUTH_TRUSTED_EMAIL_HEADER = os.getenv('WEBUI_AUTH_TRUSTED_EMAIL_HEADER', None)
@@ -944,9 +957,9 @@ ENABLE_OAUTH_EMAIL_FALLBACK = os.getenv('ENABLE_OAUTH_EMAIL_FALLBACK', 'False').
 
 ENABLE_OAUTH_ID_TOKEN_COOKIE = os.getenv('ENABLE_OAUTH_ID_TOKEN_COOKIE', 'True').lower() == 'true'
 
-OAUTH_CLIENT_INFO_ENCRYPTION_KEY = os.getenv('OAUTH_CLIENT_INFO_ENCRYPTION_KEY', WEBUI_SECRET_KEY)
+OAUTH_CLIENT_INFO_ENCRYPTION_KEY = get_secret_env('OAUTH_CLIENT_INFO_ENCRYPTION_KEY', WEBUI_SECRET_KEY)
 
-OAUTH_SESSION_TOKEN_ENCRYPTION_KEY = os.getenv('OAUTH_SESSION_TOKEN_ENCRYPTION_KEY', WEBUI_SECRET_KEY)
+OAUTH_SESSION_TOKEN_ENCRYPTION_KEY = get_secret_env('OAUTH_SESSION_TOKEN_ENCRYPTION_KEY', WEBUI_SECRET_KEY)
 
 # Maximum number of concurrent OAuth sessions per user per provider
 # This prevents unbounded session growth while allowing multi-device usage
@@ -977,7 +990,7 @@ ENABLE_OAUTH_BACKCHANNEL_LOGOUT = os.getenv('ENABLE_OAUTH_BACKCHANNEL_LOGOUT', '
 # SCIM Configuration
 
 ENABLE_SCIM = os.getenv('ENABLE_SCIM', os.getenv('SCIM_ENABLED', 'False')).lower() == 'true'
-SCIM_TOKEN = os.getenv('SCIM_TOKEN', '')
+SCIM_TOKEN = get_secret_env('SCIM_TOKEN', '')
 SCIM_AUTH_PROVIDER = os.getenv('SCIM_AUTH_PROVIDER', '')
 
 if ENABLE_SCIM and not SCIM_AUTH_PROVIDER:
@@ -989,7 +1002,7 @@ if ENABLE_SCIM and not SCIM_AUTH_PROVIDER:
 
 # LICENSE_KEY
 
-LICENSE_KEY = os.getenv('LICENSE_KEY', '')
+LICENSE_KEY = get_secret_env('LICENSE_KEY', '')
 
 LICENSE_BLOB = None
 LICENSE_BLOB_PATH = os.getenv('LICENSE_BLOB_PATH', DATA_DIR / 'l.data')
@@ -1068,7 +1081,7 @@ FORWARD_SESSION_INFO_HEADER_CHAT_ID = os.getenv('FORWARD_SESSION_INFO_HEADER_CHA
 
 # If set while ENABLE_FORWARD_USER_INFO_HEADERS is True, send one signed HS256 JWT
 # (FORWARD_USER_INFO_HEADER_JWT) instead of separate X-OpenWebUI-User-* headers.
-FORWARD_USER_INFO_HEADER_JWT_SECRET = (os.environ.get('FORWARD_USER_INFO_HEADER_JWT_SECRET') or '').strip() or None
+FORWARD_USER_INFO_HEADER_JWT_SECRET = (get_secret_env('FORWARD_USER_INFO_HEADER_JWT_SECRET') or '').strip() or None
 FORWARD_USER_INFO_HEADER_JWT = os.environ.get('FORWARD_USER_INFO_HEADER_JWT', 'X-OpenWebUI-User-Jwt')
 try:
     FORWARD_USER_INFO_HEADER_JWT_EXPIRES_SECONDS = int(
@@ -1341,13 +1354,13 @@ OTEL_SERVICE_NAME = os.getenv('OTEL_SERVICE_NAME', 'open-webui')
 OTEL_RESOURCE_ATTRIBUTES = os.getenv('OTEL_RESOURCE_ATTRIBUTES', '')  # e.g. key1=val1,key2=val2
 OTEL_TRACES_SAMPLER = os.getenv('OTEL_TRACES_SAMPLER', 'parentbased_always_on').lower()
 OTEL_BASIC_AUTH_USERNAME = os.getenv('OTEL_BASIC_AUTH_USERNAME', '')
-OTEL_BASIC_AUTH_PASSWORD = os.getenv('OTEL_BASIC_AUTH_PASSWORD', '')
+OTEL_BASIC_AUTH_PASSWORD = get_secret_env('OTEL_BASIC_AUTH_PASSWORD', '')
 OTEL_METRICS_EXPORT_INTERVAL_MILLIS = int(os.getenv('OTEL_METRICS_EXPORT_INTERVAL_MILLIS', '10000'))
 
 OTEL_METRICS_BASIC_AUTH_USERNAME = os.getenv('OTEL_METRICS_BASIC_AUTH_USERNAME', OTEL_BASIC_AUTH_USERNAME)
-OTEL_METRICS_BASIC_AUTH_PASSWORD = os.getenv('OTEL_METRICS_BASIC_AUTH_PASSWORD', OTEL_BASIC_AUTH_PASSWORD)
+OTEL_METRICS_BASIC_AUTH_PASSWORD = get_secret_env('OTEL_METRICS_BASIC_AUTH_PASSWORD', OTEL_BASIC_AUTH_PASSWORD)
 OTEL_LOGS_BASIC_AUTH_USERNAME = os.getenv('OTEL_LOGS_BASIC_AUTH_USERNAME', OTEL_BASIC_AUTH_USERNAME)
-OTEL_LOGS_BASIC_AUTH_PASSWORD = os.getenv('OTEL_LOGS_BASIC_AUTH_PASSWORD', OTEL_BASIC_AUTH_PASSWORD)
+OTEL_LOGS_BASIC_AUTH_PASSWORD = get_secret_env('OTEL_LOGS_BASIC_AUTH_PASSWORD', OTEL_BASIC_AUTH_PASSWORD)
 
 OTEL_OTLP_SPAN_EXPORTER = os.getenv('OTEL_OTLP_SPAN_EXPORTER', 'grpc').lower()  # grpc or http
 

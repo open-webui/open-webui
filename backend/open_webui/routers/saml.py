@@ -20,6 +20,7 @@ from open_webui.internal.db import get_async_session
 from open_webui.models.config import Config
 from open_webui.models.nonces import Nonces
 from open_webui.utils.oauth import get_oauth_runtime_config
+from open_webui.utils.secrets import resolve_secret
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.responses import HTMLResponse, RedirectResponse
 
@@ -63,7 +64,7 @@ async def get_saml_settings(request: Request, idp: bool = True) -> dict:
                 'binding': OneLogin_Saml2_Constants.BINDING_HTTP_POST,
             },
             'x509cert': config.get('oauth.saml.sp_cert') or '',
-            'privateKey': config.get('oauth.saml.sp_private_key') or '',
+            'privateKey': await resolve_secret(config.get('oauth.saml.sp_private_key')) or '',
         },
         'security': {'wantAssertionsSigned': True, 'requestedAuthnContext': False},
     }

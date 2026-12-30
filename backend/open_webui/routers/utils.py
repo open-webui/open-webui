@@ -13,6 +13,7 @@ from open_webui.models.config import Config
 from open_webui.utils.auth import get_admin_user, get_verified_user
 from open_webui.utils.code_interpreter import execute_code_jupyter
 from open_webui.utils.misc import get_gravatar_url
+from open_webui.utils.secrets import resolve_secret
 from pydantic import BaseModel
 from starlette.background import BackgroundTask
 from starlette.responses import FileResponse
@@ -44,12 +45,12 @@ async def execute_code(request: Request, form_data: CodeForm, user=Depends(get_v
             await Config.get('code_execution.jupyter.url'),
             form_data.code,
             (
-                await Config.get('code_execution.jupyter.auth_token')
+                await resolve_secret(await Config.get('code_execution.jupyter.auth_token'))
                 if await Config.get('code_execution.jupyter.auth') == 'token'
                 else None
             ),
             (
-                await Config.get('code_execution.jupyter.auth_password')
+                await resolve_secret(await Config.get('code_execution.jupyter.auth_password'))
                 if await Config.get('code_execution.jupyter.auth') == 'password'
                 else None
             ),

@@ -65,6 +65,7 @@ from open_webui.utils.payload import (
     normalize_payload_keys,
 )
 from open_webui.utils.response import convert_responses_usage_to_chat_completions, get_responses_finish_reason
+from open_webui.utils.secrets import resolve_secret
 from open_webui.utils.session_pool import (
     cleanup_response,
     get_client_timeout,
@@ -107,6 +108,7 @@ async def send_get_request(
     config=None,
 ):
     try:
+        key = await resolve_secret(key)
         session = await get_session()
         if request and config:
             headers, cookies = await get_headers_and_cookies(request, url, key, config, user=user)
@@ -267,7 +269,7 @@ async def normalize_openai_api_keys(api_base_urls: list[str], api_keys: list[str
 async def get_openai_connection(idx: int) -> tuple[str, str, dict]:
     _, api_base_urls, api_keys, api_configs = await get_openai_runtime_config()
     url = api_base_urls[idx]
-    key = api_keys[idx]
+    key = await resolve_secret(api_keys[idx])
     api_config = api_configs.get(str(idx), api_configs.get(url, {}))
     return url, key, api_config
 
@@ -1055,7 +1057,7 @@ async def verify_connection(
     user=Depends(get_admin_user),
 ):
     url = form_data.url
-    key = form_data.key
+    key = await resolve_secret(form_data.key)
 
     api_config = form_data.config or {}
 

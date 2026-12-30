@@ -104,6 +104,7 @@ from open_webui.utils.auth import (
 from open_webui.utils.groups import apply_default_group_assignment
 from open_webui.utils.mfa import CHALLENGE_SECONDS
 from open_webui.utils.misc import parse_duration
+from open_webui.utils.secrets import resolve_secret
 from open_webui.utils.validate import validate_image_url
 from starlette.responses import PlainTextResponse, RedirectResponse
 
@@ -877,7 +878,8 @@ def get_connection_oauth_resource_parameter(connection: dict) -> OAuthResourcePa
     )
 
 
-def apply_connection_oauth_options(connection: dict, oauth_client_info: dict) -> dict:
+async def apply_connection_oauth_options(connection: dict, oauth_client_info: dict) -> dict:
+    """The connection's client info as the live OAuth client needs it. Never saved: it holds the actual secret."""
     info = connection.get('info') or {}
     config = connection.get('config') or {}
     oauth_scope = info.get('oauth_scope') or config.get('oauth_scope')
@@ -885,6 +887,7 @@ def apply_connection_oauth_options(connection: dict, oauth_client_info: dict) ->
 
     options = {
         **oauth_client_info,
+        'client_secret': await resolve_secret(oauth_client_info.get('client_secret')),
         'oauth_resource_parameter': get_connection_oauth_resource_parameter(connection),
     }
     if oauth_scope:
@@ -1104,7 +1107,7 @@ class OAuthClientManager(OAuthSessionRefresher):
             try:
                 oauth_client_info = resolve_oauth_client_info(connection)
                 oauth_client_info = await recover_oauth_client_metadata(connection, oauth_client_info)
-                oauth_client_info = apply_connection_oauth_options(connection, oauth_client_info)
+                oauth_client_info = await apply_connection_oauth_options(connection, oauth_client_info)
                 return self.add_client(expected_client_id, OAuthClientInformationFull(**oauth_client_info))['client']
             except InvalidToken:
                 log.error(

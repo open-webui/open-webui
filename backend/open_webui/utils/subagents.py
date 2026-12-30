@@ -33,6 +33,7 @@ from open_webui.utils.misc import (
     is_raster_image_content_type,
 )
 from open_webui.utils.models import get_filtered_models
+from open_webui.utils.secrets import resolve_secret
 from open_webui.utils.session_records import has_pending_tool_approval
 from open_webui.utils.tool_calling import strip_tool_approval_prompt
 from open_webui.utils.tool_search import strip_deferred_tools_manifest
@@ -677,7 +678,8 @@ async def insert_process_message(request, user, metadata: dict, connection: dict
                     ssl=AIOHTTP_CLIENT_SESSION_SSL,
                 ) as upstream:
                     key = connection.get('key', '') if connection.get('auth_type', 'bearer') == 'bearer' else ''
-                    await upstream.send_str(JSONCodec.dumps({'type': 'auth', 'token': normalize_bearer_token(key)}))
+                    key = normalize_bearer_token(await resolve_secret(key))
+                    await upstream.send_str(JSONCodec.dumps({'type': 'auth', 'token': key}))
                     # Open Terminal sends the output as it arrives and closes after the frame with the final status.
                     async for message in upstream:
                         if message.type != aiohttp.WSMsgType.TEXT:

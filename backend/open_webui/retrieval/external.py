@@ -10,6 +10,7 @@ import aiohttp
 from open_webui.env import AIOHTTP_CLIENT_SESSION_SSL
 from open_webui.models.config import Config
 from open_webui.models.knowledge import KnowledgeModel
+from open_webui.utils.secrets import SecretError, resolve_header_secrets
 from open_webui.utils.session_pool import get_session
 
 log = logging.getLogger(__name__)
@@ -429,7 +430,7 @@ async def list_openai_vector_stores(connection: dict) -> list[dict]:
     LiteLLM's registry comes first since it covers every backend LiteLLM proxies; servers without
     it (OpenAI, Azure) are listed through the OpenAI vector stores API.
     """
-    auth_config = connection.get('auth_config') or {}
+    auth_config = await resolve_header_secrets(connection.get('auth_config') or {})
 
     try:
         data = await _openai_vector_store_request(
@@ -509,7 +510,7 @@ async def _get_connection_stores(connection: dict) -> list[dict]:
         try:
             stores = await list_openai_vector_stores(connection)
             _store_list_cache[connection['id']] = (time.monotonic(), version, stores)
-        except RuntimeError as e:
+        except (RuntimeError, SecretError) as e:
             log.warning('Listing vector stores for connection %s failed: %s', connection['id'], e)
             stores = cached[2] if cached and cached[1] == version else []
 
@@ -634,7 +635,7 @@ async def retrieve_external_knowledge_for_connection(
     count: int,
     user=None,
 ) -> dict:
-    auth_config = connection.get('auth_config') or {}
+    auth_config = await resolve_header_secrets(connection.get('auth_config') or {})
     if not connection.get('enabled', True):
         raise RuntimeError('External knowledge connection is disabled')
 

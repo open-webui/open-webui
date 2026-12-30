@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import os
 import re
 import sys
 from contextlib import asynccontextmanager, contextmanager
@@ -14,6 +13,7 @@ from open_webui.env import (
     DATABASE_ENABLE_IAM_TOKEN_AUTH,
     DATABASE_ENABLE_SESSION_SHARING,
     DATABASE_ENABLE_SQLITE_WAL,
+    DATABASE_PASSWORD,
     DATABASE_POOL_MAX_OVERFLOW,
     DATABASE_POOL_RECYCLE,
     DATABASE_POOL_SIZE,
@@ -332,7 +332,7 @@ def _create_async_engine(*args, **kwargs):
 
 # Handle SQLCipher URLs
 if SQLALCHEMY_DATABASE_URL.startswith('sqlite+sqlcipher://'):
-    database_password = os.environ.get('DATABASE_PASSWORD')
+    database_password = DATABASE_PASSWORD
     if not database_password or database_password.strip() == '':
         raise ValueError('DATABASE_PASSWORD is required when using sqlite+sqlcipher:// URLs')
 

@@ -16,6 +16,7 @@ from typing import Any, ClassVar
 
 from fastapi.encoders import jsonable_encoder
 from open_webui.internal.db import Base, get_async_db, get_async_db_context
+from open_webui.utils.secrets import validate_secret_references
 from sqlalchemy import JSON, BigInteger, Column, Text, delete, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
@@ -144,7 +145,11 @@ class Config(Base):
 
     @staticmethod
     async def get(key: str, default: Any = None, *, db: AsyncSession | None = None) -> Any:
-        """Get a config value by key. Returns default if not set."""
+        """Get a config value by key. Returns default if not set.
+
+        A secret may be stored as a reference to a secret manager. Reads return the reference, so that values
+        read here can be shown and saved again; use utils.secrets.resolve_secret where the secret is needed.
+        """
         if not Config.persistent_enabled_for(key):
             return Config.default_value(key, default)
         async with get_async_db_context(db) as db:
@@ -202,9 +207,11 @@ class Config(Base):
     @staticmethod
     async def upsert(updates: dict, *, db: AsyncSession | None = None) -> None:
         """Upsert multiple config key-value pairs. Raises on failure."""
+        updates = {key: _json_value(value) for key, value in updates.items()}
+        validate_secret_references(updates)
+
         persistent_updates = {}
         for key, value in updates.items():
-            value = _json_value(value)
             if Config.persistent_enabled_for(key):
                 persistent_updates[key] = value
             else:

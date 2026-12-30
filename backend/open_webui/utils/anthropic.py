@@ -9,6 +9,7 @@ from open_webui.env import (
 from open_webui.models.users import UserModel
 from open_webui.utils.headers import include_user_info_headers
 from open_webui.utils.json_codec import JSONCodec
+from open_webui.utils.secrets import resolve_secret
 from open_webui.utils.session_pool import get_session
 
 log = logging.getLogger(__name__)
@@ -50,7 +51,7 @@ async def get_anthropic_models(url: str, key: str, user: UserModel = None) -> di
     try:
         session = await get_session()
         headers = {
-            'x-api-key': key,
+            'x-api-key': await resolve_secret(key),
             'anthropic-version': ANTHROPIC_VERSION,
         }
 

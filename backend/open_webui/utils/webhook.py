@@ -29,7 +29,8 @@ def _event_text(message: str, description: str | None = None, event_data: dict |
 
 async def post_webhook(name: str, url: str, message: str, event_data: dict, description: str | None = None) -> bool:
     try:
-        log.debug('post_webhook: %s, %s, %s', url, message, event_data)
+        # The URL is often the credential itself, so it stays out of the log.
+        log.debug('post_webhook: %s, %s', message, event_data)
         # Block private-IP / loopback / cloud-metadata targets — the URL is
         # caller-controlled (user notification settings under
         # ENABLE_USER_WEBHOOKS, automation notification triggers).

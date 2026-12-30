@@ -88,6 +88,7 @@ from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.mfa import MFA_CONFIG_KEYS, MfaConfigForm, get_mfa_config, limit_password, update_mfa_config
 from open_webui.utils.misc import validate_email_format
 from open_webui.utils.rate_limit import RateLimiter
+from open_webui.utils.secrets import resolve_secret
 from open_webui.utils.sessions import (
     REFRESH_COOKIE,
     clear_browser_cookies,
@@ -465,7 +466,7 @@ async def authenticate_ldap(request, form_data, db, *, expected_user_id=None):
     LDAP_SEARCH_BASE = await Config.get('ldap.server.users_dn')
     LDAP_SEARCH_FILTERS = await Config.get('ldap.server.search_filter')
     LDAP_APP_DN = await Config.get('ldap.server.app_dn')
-    LDAP_APP_PASSWORD = await Config.get('ldap.server.app_password')
+    LDAP_APP_PASSWORD = await resolve_secret(await Config.get('ldap.server.app_password'))
     LDAP_USE_TLS = await Config.get('ldap.server.use_tls')
     LDAP_CA_CERT_FILE = await Config.get('ldap.server.ca_cert_file')
     LDAP_VALIDATE_CERT = CERT_REQUIRED if await Config.get('ldap.server.validate_cert') else CERT_NONE

@@ -141,6 +141,7 @@ from open_webui.utils.misc import (
     sanitize_text_for_db,
 )
 from open_webui.utils.tool_search import ToolSearchError, validate_decisions_config
+from open_webui.utils.secrets import resolve_secret
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -533,7 +534,7 @@ EMBEDDING_CONFIG_KEYS = (
 )
 
 
-def get_embedding_function_by_config(config: dict, ef):
+async def get_embedding_function_by_config(config: dict, ef):
     """The embedding function for these settings; ef is this instance's local model, if any."""
     engine = config['rag.embedding_engine']
     return get_embedding_function(
@@ -545,11 +546,13 @@ def get_embedding_function_by_config(config: dict, ef):
             if engine == 'openai'
             else (config['rag.ollama.base_url'] if engine == 'ollama' else config['rag.azure_openai.base_url'])
         ),
-        (
+        await resolve_secret(
             config['rag.openai.api_key']
             if engine == 'openai'
             else (config['rag.ollama.api_key'] if engine == 'ollama' else config['rag.azure_openai.api_key'])
-        ),
+        )
+        if engine
+        else None,
         config['rag.embedding_batch_size'],
         azure_api_version=config['rag.azure_openai.api_version'] if engine == 'azure_openai' else None,
         enable_async=config['rag.enable_async_embedding'],
@@ -566,7 +569,8 @@ def get_app_embedding_function(app):
     async def embedding_function(query, prefix=None, user=None):
         config = await Config.get_many(*EMBEDDING_CONFIG_KEYS)
         ef, config = await _get_embedding_model(app, config)
-        return await get_embedding_function_by_config(config, ef)(query, prefix, user)
+        embed = await get_embedding_function_by_config(config, ef)
+        return await embed(query, prefix, user)
 
     return embedding_function
 
@@ -1628,7 +1632,7 @@ async def save_docs_to_vector_db(
 
         log.debug('generating embeddings for %s', collection_name)
         ef, config = await _get_embedding_model(request.app, config)
-        embedding_function = get_embedding_function_by_config(config, ef)
+        embedding_function = await get_embedding_function_by_config(config, ef)
 
         batch_size = config['rag.embedding_batch_size']
         buffer_size = EMBEDDING_BUFFER_SIZE
@@ -2360,7 +2364,7 @@ async def search_web(
         return await asyncio.to_thread(
             search_ollama_cloud,
             'https://ollama.com',
-            config['web.search.ollama_cloud_api_key'],
+            await resolve_secret(config['web.search.ollama_cloud_api_key']),
             query,
             config['web.search.result_count'],
             config['web.search.domain.filter_list'],
@@ -2369,7 +2373,7 @@ async def search_web(
         if config['web.search.perplexity_api_key']:
             return await asyncio.to_thread(
                 search_perplexity_search,
-                config['web.search.perplexity_api_key'],
+                await resolve_secret(config['web.search.perplexity_api_key']),
                 query,
                 config['web.search.result_count'],
                 config['web.search.domain.filter_list'],
@@ -2406,7 +2410,7 @@ async def search_web(
                 search_yacy,
                 config['web.search.yacy_query_url'],
                 config['web.search.yacy_username'],
-                config['web.search.yacy_password'],
+                await resolve_secret(config['web.search.yacy_password']),
                 query,
                 config['web.search.result_count'],
                 config['web.search.domain.filter_list'],
@@ -2416,7 +2420,7 @@ async def search_web(
     elif engine == 'google_pse':
         if config['web.search.google_pse_api_key'] and config['web.search.google_pse_engine_id']:
             return await search_google_pse(
-                config['web.search.google_pse_api_key'],
+                await resolve_secret(config['web.search.google_pse_api_key']),
                 config['web.search.google_pse_engine_id'],
                 query,
                 config['web.search.result_count'],
@@ -2428,7 +2432,7 @@ async def search_web(
     elif engine == 'brave':
         if config['web.search.brave_search_api_key']:
             return await search_brave(
-                config['web.search.brave_search_api_key'],
+                await resolve_secret(config['web.search.brave_search_api_key']),
                 query,
                 config['web.search.result_count'],
                 config['web.search.domain.filter_list'],
@@ -2439,7 +2443,7 @@ async def search_web(
         if config['web.search.brave_search_api_key']:
             return await asyncio.to_thread(
                 search_brave_llm_context,
-                config['web.search.brave_search_api_key'],
+                await resolve_secret(config['web.search.brave_search_api_key']),
                 query,
                 config['web.search.result_count'],
                 config['web.search.domain.filter_list'],
@@ -2451,7 +2455,7 @@ async def search_web(
         if config['web.search.kagi_search_api_key']:
             return await asyncio.to_thread(
                 search_kagi,
-                config['web.search.kagi_search_api_key'],
+                await resolve_secret(config['web.search.kagi_search_api_key']),
                 query,
                 config['web.search.result_count'],
                 config['web.search.domain.filter_list'],
@@ -2462,7 +2466,7 @@ async def search_web(
         if config['web.search.mojeek_search_api_key']:
             return await asyncio.to_thread(
                 search_mojeek,
-                config['web.search.mojeek_search_api_key'],
+                await resolve_secret(config['web.search.mojeek_search_api_key']),
                 query,
                 config['web.search.result_count'],
                 config['web.search.domain.filter_list'],
@@ -2473,7 +2477,7 @@ async def search_web(
         if config['web.search.bocha_search_api_key']:
             return await asyncio.to_thread(
                 search_bocha,
-                config['web.search.bocha_search_api_key'],
+                await resolve_secret(config['web.search.bocha_search_api_key']),
                 query,
                 config['web.search.result_count'],
                 config['web.search.domain.filter_list'],
@@ -2483,7 +2487,7 @@ async def search_web(
     elif engine == 'serpstack':
         if config['web.search.serpstack_api_key']:
             return await search_serpstack(
-                config['web.search.serpstack_api_key'],
+                await resolve_secret(config['web.search.serpstack_api_key']),
                 query,
                 config['web.search.result_count'],
                 config['web.search.domain.filter_list'],
@@ -2494,7 +2498,7 @@ async def search_web(
     elif engine == 'serper':
         if config['web.search.serper_api_key']:
             return await search_serper(
-                config['web.search.serper_api_key'],
+                await resolve_secret(config['web.search.serper_api_key']),
                 query,
                 config['web.search.result_count'],
                 config['web.search.domain.filter_list'],
@@ -2504,7 +2508,7 @@ async def search_web(
     elif engine == 'serphouse':
         if config['web.search.serphouse_api_key']:
             return await search_serphouse(
-                config['web.search.serphouse_api_key'],
+                await resolve_secret(config['web.search.serphouse_api_key']),
                 config['web.search.serphouse_domain'],
                 query,
                 config['web.search.result_count'],
@@ -2516,7 +2520,7 @@ async def search_web(
         if config['web.search.serply_api_key']:
             return await asyncio.to_thread(
                 search_serply,
-                config['web.search.serply_api_key'],
+                await resolve_secret(config['web.search.serply_api_key']),
                 query,
                 config['web.search.result_count'],
                 filter_list=config['web.search.domain.filter_list'],
@@ -2536,7 +2540,7 @@ async def search_web(
         if config['web.search.tavily_api_key']:
             return await asyncio.to_thread(
                 search_tavily,
-                config['web.search.tavily_api_key'],
+                await resolve_secret(config['web.search.tavily_api_key']),
                 query,
                 config['web.search.result_count'],
                 config['web.search.domain.filter_list'],
@@ -2548,7 +2552,7 @@ async def search_web(
         if config['web.search.staan_api_key']:
             return await asyncio.to_thread(
                 search_staan,
-                config['web.search.staan_api_key'],
+                await resolve_secret(config['web.search.staan_api_key']),
                 query,
                 config['web.search.result_count'],
                 config['web.search.domain.filter_list'],
@@ -2561,7 +2565,7 @@ async def search_web(
         if config['web.search.exa_api_key']:
             return await asyncio.to_thread(
                 search_exa,
-                config['web.search.exa_api_key'],
+                await resolve_secret(config['web.search.exa_api_key']),
                 query,
                 config['web.search.result_count'],
                 config['web.search.domain.filter_list'],
@@ -2573,7 +2577,7 @@ async def search_web(
         if config['web.search.searchapi_api_key']:
             return await asyncio.to_thread(
                 search_searchapi,
-                config['web.search.searchapi_api_key'],
+                await resolve_secret(config['web.search.searchapi_api_key']),
                 config['web.search.searchapi_engine'],
                 query,
                 config['web.search.result_count'],
@@ -2585,7 +2589,7 @@ async def search_web(
         if config['web.search.serpapi_api_key']:
             return await asyncio.to_thread(
                 search_serpapi,
-                config['web.search.serpapi_api_key'],
+                await resolve_secret(config['web.search.serpapi_api_key']),
                 config['web.search.serpapi_engine'],
                 query,
                 config['web.search.result_count'],
@@ -2596,7 +2600,7 @@ async def search_web(
     elif engine == 'jina':
         return await asyncio.to_thread(
             search_jina,
-            config['web.search.jina_api_key'],
+            await resolve_secret(config['web.search.jina_api_key']),
             query,
             config['web.search.result_count'],
             config['web.search.jina_api_base_url'],
@@ -2604,7 +2608,7 @@ async def search_web(
     elif engine == 'bing':
         return await asyncio.to_thread(
             search_bing,
-            config['web.search.bing_search_v7_subscription_key'],
+            await resolve_secret(config['web.search.bing_search_v7_subscription_key']),
             config['web.search.bing_search_v7_endpoint'],
             str(DEFAULT_LOCALE),
             query,
@@ -2619,7 +2623,7 @@ async def search_web(
         ):
             return await asyncio.to_thread(
                 search_azure,
-                config['web.search.azure_ai_search_api_key'],
+                await resolve_secret(config['web.search.azure_ai_search_api_key']),
                 config['web.search.azure_ai_search_endpoint'],
                 config['web.search.azure_ai_search_index_name'],
                 query,
@@ -2633,7 +2637,7 @@ async def search_web(
     elif engine == 'perplexity':
         return await asyncio.to_thread(
             search_perplexity,
-            config['web.search.perplexity_api_key'],
+            await resolve_secret(config['web.search.perplexity_api_key']),
             query,
             config['web.search.result_count'],
             config['web.search.domain.filter_list'],
@@ -2645,7 +2649,7 @@ async def search_web(
             return await asyncio.to_thread(
                 search_microsoft_web_iq,
                 config['web.search.microsoft_web_iq_api_base_url'],
-                config['web.search.microsoft_web_iq_api_key'],
+                await resolve_secret(config['web.search.microsoft_web_iq_api_key']),
                 query,
                 config['web.search.result_count'],
                 config['web.search.domain.filter_list'],
@@ -2658,8 +2662,8 @@ async def search_web(
         if config['web.search.sougou_api_sid'] and config['web.search.sougou_api_sk']:
             return await asyncio.to_thread(
                 search_sougou,
-                config['web.search.sougou_api_sid'],
-                config['web.search.sougou_api_sk'],
+                await resolve_secret(config['web.search.sougou_api_sid']),
+                await resolve_secret(config['web.search.sougou_api_sk']),
                 query,
                 config['web.search.result_count'],
                 config['web.search.domain.filter_list'],
@@ -2670,7 +2674,7 @@ async def search_web(
         return await asyncio.to_thread(
             search_firecrawl,
             config['web.loader.firecrawl_api_url'],
-            config['web.loader.firecrawl_api_key'],
+            await resolve_secret(config['web.loader.firecrawl_api_key']),
             query,
             config['web.search.result_count'],
             config['web.search.domain.filter_list'],
@@ -2680,7 +2684,7 @@ async def search_web(
             search_external,
             request,
             config['web.search.external_web_search_url'],
-            config['web.search.external_web_search_api_key'],
+            await resolve_secret(config['web.search.external_web_search_api_key']),
             query,
             config['web.search.result_count'],
             config['web.search.domain.filter_list'],
@@ -2691,7 +2695,7 @@ async def search_web(
             search_yandex,
             request,
             config['web.search.yandex_web_search_url'],
-            config['web.search.yandex_web_search_api_key'],
+            await resolve_secret(config['web.search.yandex_web_search_api_key']),
             config['web.search.yandex_web_search_config'],
             query,
             config['web.search.result_count'],
@@ -2701,7 +2705,7 @@ async def search_web(
     elif engine == 'youcom':
         return await asyncio.to_thread(
             search_youcom,
-            config['web.search.youcom_api_key'],
+            await resolve_secret(config['web.search.youcom_api_key']),
             query,
             config['web.search.result_count'],
             config['web.search.domain.filter_list'],
@@ -2710,7 +2714,7 @@ async def search_web(
         if config['web.search.linkup_api_key']:
             return await asyncio.to_thread(
                 search_linkup,
-                api_key=config['web.search.linkup_api_key'],
+                api_key=await resolve_secret(config['web.search.linkup_api_key']),
                 query=query,
                 count=config['web.search.result_count'],
                 filter_list=config['web.search.domain.filter_list'],

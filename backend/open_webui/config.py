@@ -40,6 +40,7 @@ from open_webui.env import (
 from open_webui.models.config import Config
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.misc import parse_duration
+from open_webui.utils.secrets import SecretError, get_secret_env, resolve_secret
 
 
 async def seed_registered_defaults():
@@ -158,8 +159,8 @@ if frontend_loader.exists():
 STORAGE_PROVIDER = os.getenv('STORAGE_PROVIDER', 'local')  # defaults to local, s3
 STORAGE_LOCAL_CACHE = os.getenv('STORAGE_LOCAL_CACHE', 'true').lower() == 'true'
 
-S3_ACCESS_KEY_ID = os.getenv('S3_ACCESS_KEY_ID', None)
-S3_SECRET_ACCESS_KEY = os.getenv('S3_SECRET_ACCESS_KEY', None)
+S3_ACCESS_KEY_ID = get_secret_env('S3_ACCESS_KEY_ID', None)
+S3_SECRET_ACCESS_KEY = get_secret_env('S3_SECRET_ACCESS_KEY', None)
 S3_REGION_NAME = os.getenv('S3_REGION_NAME', None)
 S3_BUCKET_NAME = os.getenv('S3_BUCKET_NAME', None)
 S3_KEY_PREFIX = os.getenv('S3_KEY_PREFIX', None)
@@ -169,11 +170,11 @@ S3_ADDRESSING_STYLE = os.getenv('S3_ADDRESSING_STYLE', None)
 S3_ENABLE_TAGGING = os.getenv('S3_ENABLE_TAGGING', 'false').lower() == 'true'
 
 GCS_BUCKET_NAME = os.getenv('GCS_BUCKET_NAME', None)
-GOOGLE_APPLICATION_CREDENTIALS_JSON = os.getenv('GOOGLE_APPLICATION_CREDENTIALS_JSON', None)
+GOOGLE_APPLICATION_CREDENTIALS_JSON = get_secret_env('GOOGLE_APPLICATION_CREDENTIALS_JSON', None)
 
 AZURE_STORAGE_ENDPOINT = os.getenv('AZURE_STORAGE_ENDPOINT', None)
 AZURE_STORAGE_CONTAINER_NAME = os.getenv('AZURE_STORAGE_CONTAINER_NAME', None)
-AZURE_STORAGE_KEY = os.getenv('AZURE_STORAGE_KEY', None)
+AZURE_STORAGE_KEY = get_secret_env('AZURE_STORAGE_KEY', None)
 
 # File Upload DIR
 
@@ -494,9 +495,9 @@ if VECTOR_DB == 'chroma' and not USE_SLIM:
     CHROMA_HTTP_HOST = os.getenv('CHROMA_HTTP_HOST', '')
     CHROMA_HTTP_PORT = int(os.getenv('CHROMA_HTTP_PORT', '8000'))
     CHROMA_CLIENT_AUTH_PROVIDER = os.getenv('CHROMA_CLIENT_AUTH_PROVIDER', '')
-    CHROMA_CLIENT_AUTH_CREDENTIALS = os.getenv('CHROMA_CLIENT_AUTH_CREDENTIALS', '')
+    CHROMA_CLIENT_AUTH_CREDENTIALS = get_secret_env('CHROMA_CLIENT_AUTH_CREDENTIALS', '')
     # Comma-separated list of header=value pairs
-    CHROMA_HTTP_HEADERS = os.getenv('CHROMA_HTTP_HEADERS', '')
+    CHROMA_HTTP_HEADERS = get_secret_env('CHROMA_HTTP_HEADERS', '')
     if CHROMA_HTTP_HEADERS:
         CHROMA_HTTP_HEADERS = dict([pair.split('=') for pair in CHROMA_HTTP_HEADERS.split(',')])
     else:
@@ -506,7 +507,7 @@ if VECTOR_DB == 'chroma' and not USE_SLIM:
 
 
 # MariaDB Vector (mariadb-vector)
-MARIADB_VECTOR_DB_URL = os.getenv('MARIADB_VECTOR_DB_URL', '').strip()
+MARIADB_VECTOR_DB_URL = get_secret_env('MARIADB_VECTOR_DB_URL', '').strip()
 
 MARIADB_VECTOR_INITIALIZE_MAX_VECTOR_LENGTH = int(
     os.getenv('MARIADB_VECTOR_INITIALIZE_MAX_VECTOR_LENGTH', '1536').strip() or '1536'
@@ -575,9 +576,9 @@ if VECTOR_DB == 'mariadb-vector':
 
 
 # Milvus
-MILVUS_URI = os.getenv('MILVUS_URI', f'{DATA_DIR}/vector_db/milvus.db')
+MILVUS_URI = get_secret_env('MILVUS_URI', f'{DATA_DIR}/vector_db/milvus.db')
 MILVUS_DB = os.getenv('MILVUS_DB', 'default')
-MILVUS_TOKEN = os.getenv('MILVUS_TOKEN', None)
+MILVUS_TOKEN = get_secret_env('MILVUS_TOKEN', None)
 MILVUS_SERVER_PEM_PATH = os.getenv('MILVUS_SERVER_PEM_PATH', '')
 MILVUS_INDEX_TYPE = os.getenv('MILVUS_INDEX_TYPE', 'HNSW')
 MILVUS_METRIC_TYPE = os.getenv('MILVUS_METRIC_TYPE', 'COSINE')
@@ -592,7 +593,7 @@ MILVUS_COLLECTION_PREFIX = os.getenv('MILVUS_COLLECTION_PREFIX', 'open_webui')
 
 # Qdrant
 QDRANT_URI = os.getenv('QDRANT_URI', None)
-QDRANT_API_KEY = os.getenv('QDRANT_API_KEY', None)
+QDRANT_API_KEY = get_secret_env('QDRANT_API_KEY', None)
 QDRANT_ON_DISK = os.getenv('QDRANT_ON_DISK', 'false').lower() == 'true'
 QDRANT_PREFER_GRPC = os.getenv('QDRANT_PREFER_GRPC', 'false').lower() == 'true'
 QDRANT_GRPC_PORT = int(os.getenv('QDRANT_GRPC_PORT', '6334'))
@@ -605,7 +606,7 @@ WEAVIATE_HTTP_HOST = os.getenv('WEAVIATE_HTTP_HOST', '')
 WEAVIATE_GRPC_HOST = os.getenv('WEAVIATE_GRPC_HOST', '')
 WEAVIATE_HTTP_PORT = int(os.getenv('WEAVIATE_HTTP_PORT', '8080'))
 WEAVIATE_GRPC_PORT = int(os.getenv('WEAVIATE_GRPC_PORT', '50051'))
-WEAVIATE_API_KEY = os.getenv('WEAVIATE_API_KEY')
+WEAVIATE_API_KEY = get_secret_env('WEAVIATE_API_KEY')
 WEAVIATE_HTTP_SECURE = os.getenv('WEAVIATE_HTTP_SECURE', 'false').lower() == 'true'
 WEAVIATE_GRPC_SECURE = os.getenv('WEAVIATE_GRPC_SECURE', 'false').lower() == 'true'
 WEAVIATE_SKIP_INIT_CHECKS = os.getenv('WEAVIATE_SKIP_INIT_CHECKS', 'false').lower() == 'true'
@@ -614,20 +615,20 @@ WEAVIATE_SKIP_INIT_CHECKS = os.getenv('WEAVIATE_SKIP_INIT_CHECKS', 'false').lowe
 OPENSEARCH_URI = os.getenv('OPENSEARCH_URI', 'https://localhost:9200')
 OPENSEARCH_SSL = os.getenv('OPENSEARCH_SSL', 'true').lower() == 'true'
 OPENSEARCH_CERT_VERIFY = os.getenv('OPENSEARCH_CERT_VERIFY', 'false').lower() == 'true'
-OPENSEARCH_USERNAME = os.getenv('OPENSEARCH_USERNAME', None)
-OPENSEARCH_PASSWORD = os.getenv('OPENSEARCH_PASSWORD', None)
+OPENSEARCH_USERNAME = get_secret_env('OPENSEARCH_USERNAME', None)
+OPENSEARCH_PASSWORD = get_secret_env('OPENSEARCH_PASSWORD', None)
 
 # ElasticSearch
 ELASTICSEARCH_URL = os.getenv('ELASTICSEARCH_URL', 'https://localhost:9200')
 ELASTICSEARCH_CA_CERTS = os.getenv('ELASTICSEARCH_CA_CERTS', None)
-ELASTICSEARCH_API_KEY = os.getenv('ELASTICSEARCH_API_KEY', None)
-ELASTICSEARCH_USERNAME = os.getenv('ELASTICSEARCH_USERNAME', None)
-ELASTICSEARCH_PASSWORD = os.getenv('ELASTICSEARCH_PASSWORD', None)
+ELASTICSEARCH_API_KEY = get_secret_env('ELASTICSEARCH_API_KEY', None)
+ELASTICSEARCH_USERNAME = get_secret_env('ELASTICSEARCH_USERNAME', None)
+ELASTICSEARCH_PASSWORD = get_secret_env('ELASTICSEARCH_PASSWORD', None)
 ELASTICSEARCH_CLOUD_ID = os.getenv('ELASTICSEARCH_CLOUD_ID', None)
 SSL_ASSERT_FINGERPRINT = os.getenv('SSL_ASSERT_FINGERPRINT', None)
 ELASTICSEARCH_INDEX_PREFIX = os.getenv('ELASTICSEARCH_INDEX_PREFIX', 'open_webui_collections')
 # Pgvector
-PGVECTOR_DB_URL = os.getenv('PGVECTOR_DB_URL', DATABASE_URL)
+PGVECTOR_DB_URL = get_secret_env('PGVECTOR_DB_URL', DATABASE_URL)
 if not USE_SLIM and VECTOR_DB == 'pgvector' and not PGVECTOR_DB_URL.startswith('postgres'):
     raise ValueError(
         'Pgvector requires setting PGVECTOR_DB_URL or using Postgres with vector extension as the primary database.'
@@ -646,7 +647,7 @@ if PGVECTOR_INITIALIZE_MAX_VECTOR_LENGTH > 2000 and not PGVECTOR_USE_HALFVEC:
 
 PGVECTOR_CREATE_EXTENSION = os.getenv('PGVECTOR_CREATE_EXTENSION', 'true').lower() == 'true'
 PGVECTOR_PGCRYPTO = os.getenv('PGVECTOR_PGCRYPTO', 'false').lower() == 'true'
-PGVECTOR_PGCRYPTO_KEY = os.getenv('PGVECTOR_PGCRYPTO_KEY', None)
+PGVECTOR_PGCRYPTO_KEY = get_secret_env('PGVECTOR_PGCRYPTO_KEY', None)
 if PGVECTOR_PGCRYPTO and not PGVECTOR_PGCRYPTO_KEY:
     raise ValueError('PGVECTOR_PGCRYPTO is enabled but PGVECTOR_PGCRYPTO_KEY is not set. Please provide a valid key.')
 
@@ -728,7 +729,7 @@ if PGVECTOR_ITERATIVE_SCAN not in ('off', 'relaxed_order', 'strict_order'):
     PGVECTOR_ITERATIVE_SCAN = 'relaxed_order'
 
 # openGauss
-OPENGAUSS_DB_URL = os.getenv('OPENGAUSS_DB_URL', DATABASE_URL)
+OPENGAUSS_DB_URL = get_secret_env('OPENGAUSS_DB_URL', DATABASE_URL)
 
 OPENGAUSS_INITIALIZE_MAX_VECTOR_LENGTH = int(os.getenv('OPENGAUSS_INITIALIZE_MAX_VECTOR_LENGTH', '1536'))
 
@@ -771,7 +772,7 @@ else:
         OPENGAUSS_POOL_RECYCLE = 3600
 
 # Pinecone
-PINECONE_API_KEY = os.getenv('PINECONE_API_KEY', None)
+PINECONE_API_KEY = get_secret_env('PINECONE_API_KEY', None)
 PINECONE_ENVIRONMENT = os.getenv('PINECONE_ENVIRONMENT', None)
 PINECONE_INDEX_NAME = os.getenv('PINECONE_INDEX_NAME', 'open-webui-index')
 PINECONE_DIMENSION = int(os.getenv('PINECONE_DIMENSION', 1536))  # or 3072, 1024, 768
@@ -781,11 +782,11 @@ PINECONE_CLOUD = os.getenv('PINECONE_CLOUD', 'aws')  # or "gcp" or "azure"
 # ORACLE23AI (Oracle23ai Vector Search)
 
 ORACLE_DB_USE_WALLET = os.getenv('ORACLE_DB_USE_WALLET', 'false').lower() == 'true'
-ORACLE_DB_USER = os.getenv('ORACLE_DB_USER', None)  #
-ORACLE_DB_PASSWORD = os.getenv('ORACLE_DB_PASSWORD', None)  #
-ORACLE_DB_DSN = os.getenv('ORACLE_DB_DSN', None)  #
+ORACLE_DB_USER = get_secret_env('ORACLE_DB_USER', None)  #
+ORACLE_DB_PASSWORD = get_secret_env('ORACLE_DB_PASSWORD', None)  #
+ORACLE_DB_DSN = get_secret_env('ORACLE_DB_DSN', None)  #
 ORACLE_WALLET_DIR = os.getenv('ORACLE_WALLET_DIR', None)
-ORACLE_WALLET_PASSWORD = os.getenv('ORACLE_WALLET_PASSWORD', None)
+ORACLE_WALLET_PASSWORD = get_secret_env('ORACLE_WALLET_PASSWORD', None)
 ORACLE_VECTOR_LENGTH = os.getenv('ORACLE_VECTOR_LENGTH', 768)
 
 ORACLE_DB_POOL_MIN = int(os.getenv('ORACLE_DB_POOL_MIN', 2))
@@ -808,7 +809,7 @@ S3_VECTOR_BUCKET_NAME = os.getenv('S3_VECTOR_BUCKET_NAME', None)
 S3_VECTOR_REGION = os.getenv('S3_VECTOR_REGION', None)
 
 # Valkey Vector Store
-VALKEY_URL = os.getenv('VALKEY_URL', '')
+VALKEY_URL = get_secret_env('VALKEY_URL', '')
 VALKEY_COLLECTION_PREFIX = os.getenv('VALKEY_COLLECTION_PREFIX', 'open_webui')
 VALKEY_INDEX_TYPE = os.getenv('VALKEY_INDEX_TYPE', 'HNSW').upper()
 VALKEY_DISTANCE_METRIC = os.getenv('VALKEY_DISTANCE_METRIC', 'COSINE').upper()
@@ -2934,6 +2935,13 @@ def oauth_client_kwargs(scope: str, timeout: int | str | None, code_challenge_me
 
 async def load_oauth_providers():
     config = await Config.get_namespace('oauth')
+    for provider in ('oauth.google', 'oauth.microsoft', 'oauth.github', 'oauth', 'oauth.feishu'):
+        try:
+            config[f'{provider}.client_secret'] = await resolve_secret(config.get(f'{provider}.client_secret'))
+        except SecretError as e:
+            # Leave this provider out instead of stopping startup or signing in without its secret.
+            log.error('%s.client_secret could not be read, so this sign-in is off: %s', provider, e.reason)
+            config[f'{provider}.client_id'] = ''
     oauth_timeout = config.get('oauth.timeout')
     oauth_code_challenge_method = config.get('oauth.code_challenge_method')
     OAUTH_PROVIDERS.clear()

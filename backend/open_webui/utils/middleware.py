@@ -162,6 +162,7 @@ from open_webui.utils.response import (
 )
 from open_webui.utils.router_models import resolve_router_model
 from open_webui.utils.sanitize import sanitize_code
+from open_webui.utils.secrets import resolve_secret
 from open_webui.utils.skills import (
     apply_skills_create_prompt,
     extract_skill_ids_from_messages,
@@ -7055,12 +7056,16 @@ async def streaming_chat_response_handler(response, ctx):
                                         await Config.get('code_interpreter.jupyter.url'),
                                         code,
                                         (
-                                            await Config.get('code_interpreter.jupyter.auth_token')
+                                            await resolve_secret(
+                                                await Config.get('code_interpreter.jupyter.auth_token')
+                                            )
                                             if await Config.get('code_interpreter.jupyter.auth') == 'token'
                                             else None
                                         ),
                                         (
-                                            await Config.get('code_interpreter.jupyter.auth_password')
+                                            await resolve_secret(
+                                                await Config.get('code_interpreter.jupyter.auth_password')
+                                            )
                                             if await Config.get('code_interpreter.jupyter.auth') == 'password'
                                             else None
                                         ),

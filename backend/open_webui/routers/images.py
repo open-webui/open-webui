@@ -57,6 +57,7 @@ from open_webui.utils.images.connections import (
     resolve_image_model,
 )
 from open_webui.utils.json_codec import JSONCodec
+from open_webui.utils.secrets import resolve_secret
 from open_webui.utils.session_pool import get_session
 from open_webui.utils.validate import IMAGE_FORMATS
 from PIL import Image, ImageOps
@@ -221,7 +222,7 @@ async def set_automatic1111_model(connection: dict, model: str) -> None:
     if not model:
         return
 
-    headers = {'authorization': get_automatic1111_api_auth(connection.get('key'))}
+    headers = {'authorization': get_automatic1111_api_auth(await resolve_secret(connection.get('key')))}
     session = await get_session()
     async with session.get(
         url=f'{connection["url"]}/sdapi/v1/options',
@@ -306,7 +307,7 @@ async def get_gemini_connection_models(connection: dict) -> list[dict]:
     session = await get_session()
     async with session.get(
         url=f'{connection["url"]}/models',
-        headers={'x-goog-api-key': connection.get('key', '')},
+        headers={'x-goog-api-key': await resolve_secret(connection.get('key', ''))},
         ssl=AIOHTTP_CLIENT_SESSION_SSL,
     ) as r:
         await raise_for_provider_status(r)
@@ -330,7 +331,8 @@ async def get_gemini_connection_models(connection: dict) -> list[dict]:
 
 async def get_comfyui_connection_models(connection: dict) -> list[dict]:
     config = connection.get('config') or {}
-    headers = {'Authorization': f'Bearer {connection["key"]}'} if connection.get('key') else {}
+    key = await resolve_secret(connection.get('key'))
+    headers = {'Authorization': f'Bearer {key}'} if key else {}
     session = await get_session()
     async with session.get(
         url=f'{connection["url"]}/object_info', headers=headers, ssl=AIOHTTP_CLIENT_SESSION_SSL
@@ -362,7 +364,7 @@ async def get_automatic1111_connection_models(connection: dict) -> list[dict]:
     session = await get_session()
     async with session.get(
         url=f'{connection["url"]}/sdapi/v1/sd-models',
-        headers={'authorization': get_automatic1111_api_auth(connection.get('key'))},
+        headers={'authorization': get_automatic1111_api_auth(await resolve_secret(connection.get('key')))},
         ssl=AIOHTTP_CLIENT_SESSION_SSL,
     ) as r:
         await raise_for_provider_status(r)
@@ -627,6 +629,7 @@ async def image_generations(
     strict: bool = False,
 ):
     connection, model = await resolve_image_model(request, user, 'image_generation', form_data.model, strict=strict)
+    connection = {**connection, 'key': await resolve_secret(connection['key'])}
     set_audit_model(get_image_model_ref(connection['id'], model))
     connection_config = connection.get('config') or {}
     connection_size = connection_config.get('size') or ''
@@ -1021,6 +1024,7 @@ async def image_edits(
     strict: bool = False,
 ):
     connection, model = await resolve_image_model(request, user, 'image_edit', form_data.model, strict=strict)
+    connection = {**connection, 'key': await resolve_secret(connection['key'])}
     set_audit_model(get_image_model_ref(connection['id'], model))
     connection_config = connection.get('config') or {}
     connection_size = connection_config.get('edit_size') or ''

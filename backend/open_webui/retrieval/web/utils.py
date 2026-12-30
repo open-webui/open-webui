@@ -55,6 +55,7 @@ from open_webui.retrieval.loaders.microsoft_web_iq import MicrosoftWebIQLoader
 from open_webui.retrieval.loaders.tavily import TavilyLoader
 from open_webui.retrieval.web.firecrawl import scrape_firecrawl_url
 from open_webui.utils.misc import is_host_allowed, is_host_blocked
+from open_webui.utils.secrets import resolve_secret_sync
 
 log = logging.getLogger(__name__)
 
@@ -1240,13 +1241,13 @@ def get_web_loader(
     if engine == 'playwright':
         WebLoaderClass = SafePlaywrightURLLoader
         web_loader_args['playwright_timeout'] = cfg('web.loader.playwright_timeout')
-        playwright_ws_url = cfg('web.loader.playwright_ws_url')
+        playwright_ws_url = resolve_secret_sync(cfg('web.loader.playwright_ws_url'))
         if playwright_ws_url:
             web_loader_args['playwright_ws_url'] = playwright_ws_url
 
     if engine == 'firecrawl':
         WebLoaderClass = SafeFireCrawlLoader
-        web_loader_args['api_key'] = cfg('web.loader.firecrawl_api_key')
+        web_loader_args['api_key'] = resolve_secret_sync(cfg('web.loader.firecrawl_api_key'))
         web_loader_args['api_url'] = cfg('web.loader.firecrawl_api_url')
         firecrawl_timeout = cfg('web.loader.firecrawl_timeout')
         if firecrawl_timeout:
@@ -1257,18 +1258,18 @@ def get_web_loader(
 
     if engine == 'tavily':
         WebLoaderClass = SafeTavilyLoader
-        web_loader_args['api_key'] = cfg('web.search.tavily_api_key')
+        web_loader_args['api_key'] = resolve_secret_sync(cfg('web.search.tavily_api_key'))
         web_loader_args['extract_depth'] = cfg('web.search.tavily_extract_depth')
 
     if engine == 'exa':
         WebLoaderClass = SafeExaLoader
-        web_loader_args['api_key'] = cfg('web.search.exa_api_key')
+        web_loader_args['api_key'] = resolve_secret_sync(cfg('web.search.exa_api_key'))
         web_loader_args['timeout'] = web_loader_timeout
 
     if engine == 'microsoft_web_iq':
         WebLoaderClass = SafeMicrosoftWebIQLoader
         web_loader_args['api_base_url'] = cfg('web.search.microsoft_web_iq_api_base_url')
-        web_loader_args['api_key'] = cfg('web.search.microsoft_web_iq_api_key')
+        web_loader_args['api_key'] = resolve_secret_sync(cfg('web.search.microsoft_web_iq_api_key'))
         web_loader_args['language'] = cfg('web.search.microsoft_web_iq_language')
         if web_loader_timeout:
             try:
@@ -1279,7 +1280,7 @@ def get_web_loader(
     if engine == 'external':
         WebLoaderClass = ExternalWebLoader
         web_loader_args['external_url'] = cfg('web.loader.external_web_loader_url')
-        web_loader_args['external_api_key'] = cfg('web.loader.external_web_loader_api_key')
+        web_loader_args['external_api_key'] = resolve_secret_sync(cfg('web.loader.external_web_loader_api_key'))
 
     if WebLoaderClass:
         web_loader = WebLoaderClass(**web_loader_args)
