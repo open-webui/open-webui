@@ -1856,7 +1856,7 @@ async def token_exchange(
         )
     # Get the OAuth client for this provider
     oauth_manager = request.app.state.oauth_manager
-    client = oauth_manager.get_client(provider)
+    client = await oauth_manager.get_client(provider)
     if not client:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

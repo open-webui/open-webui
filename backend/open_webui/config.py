@@ -40,7 +40,7 @@ from open_webui.env import (
 from open_webui.models.config import Config
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.misc import parse_duration
-from open_webui.utils.secrets import SecretError, get_secret_env, resolve_secret
+from open_webui.utils.secrets import get_secret_env
 
 
 async def seed_registered_defaults():
@@ -2935,13 +2935,6 @@ def oauth_client_kwargs(scope: str, timeout: int | str | None, code_challenge_me
 
 async def load_oauth_providers():
     config = await Config.get_namespace('oauth')
-    for provider in ('oauth.google', 'oauth.microsoft', 'oauth.github', 'oauth', 'oauth.feishu'):
-        try:
-            config[f'{provider}.client_secret'] = await resolve_secret(config.get(f'{provider}.client_secret'))
-        except SecretError as e:
-            # Leave this provider out instead of stopping startup or signing in without its secret.
-            log.error('%s.client_secret could not be read, so this sign-in is off: %s', provider, e.reason)
-            config[f'{provider}.client_id'] = ''
     oauth_timeout = config.get('oauth.timeout')
     oauth_code_challenge_method = config.get('oauth.code_challenge_method')
     OAUTH_PROVIDERS.clear()
