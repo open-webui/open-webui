@@ -598,20 +598,18 @@ async def _review_memory(
     messages: list[dict],
 ) -> None:
     folder = await get_memory_folder(user, metadata)
-    existing_memories = await Memories.get_chat_memories(
-        user.id, folder.id if folder else None, folder_only=is_folder_only(folder)
+    existing_memories = sorted(
+        await Memories.get_chat_memories(user.id, folder.id if folder else None, folder_only=is_folder_only(folder))
+        or [],
+        key=lambda item: (-(item.updated_at or 0), item.id or ''),
     )
-    existing_lines = [
-        f'- id={memory.id} scope={"folder" if memory.folder_id else "account"} '
-        f'type={memory.type} path={memory.path or ""} content={memory.content}'
-        for memory in (existing_memories or [])[:80]
-    ]
 
     assistant_content = get_content_from_message(assistant_message)
     if not isinstance(assistant_content, str):
         assistant_content = ''
 
     transcript_lines = []
+    user_messages = []
     for message in messages[-16:]:
         role = message.get('role', '')
         content = message.get('content', '')
@@ -622,6 +620,8 @@ async def _review_memory(
             continue
         if len(content) > 1600:
             content = f'{content[:1000]}\n...(truncated)...\n{content[-400:]}'
+        if role == 'user':
+            user_messages.append(content)
         transcript_lines.append(f'{role}: {content}')
 
     if assistant_content.strip():
@@ -629,6 +629,34 @@ async def _review_memory(
         if len(assistant_final) > 1600:
             assistant_final = f'{assistant_final[:1000]}\n...(truncated)...\n{assistant_final[-400:]}'
         transcript_lines.append(f'assistant_final: {assistant_final}')
+
+    transcript = '\n\n'.join(transcript_lines)
+    selected_memories = existing_memories
+    if len(existing_memories) > 80:
+        selected = {}
+        query = ('\n\n'.join(user_messages) or transcript)[-4000:]
+        for hint in memory_path_hints(query, existing_memories):
+            for memory in search_memory_rows(existing_memories, path=hint, limit=4):
+                selected.setdefault(memory.id, memory)
+
+        remaining = {memory.id: memory for memory in existing_memories if memory.id not in selected}
+        try:
+            results = await search_memory_vectors(request, query, list(remaining.values()), user, limit=80)
+            # Leave 24 slots for recently updated memories when relevance_threshold is 0.
+            for memory_id in results.ids[0][: max(0, 56 - len(selected))]:
+                selected[memory_id] = remaining.pop(memory_id)
+        except Exception as e:
+            log.debug('Memory review search failed: %s', e)
+
+        selected_memories = [*selected.values(), *remaining.values()][:80]
+
+    existing_lines = [
+        f'- id={memory.id} scope={"folder" if memory.folder_id else "account"} '
+        f'type={memory.type} path={memory.path or ""} content={memory.content}'
+        for memory in selected_memories
+    ]
+    if len(existing_memories) > len(selected_memories):
+        existing_lines.insert(0, f'(showing {len(selected_memories)} of {len(existing_memories)} memories)')
 
     model_id = model.get('id') if isinstance(model, dict) else form_data.get('model')
     operations = await _generate_memory_operations(
@@ -638,7 +666,7 @@ async def _review_memory(
         metadata=metadata,
         in_folder=bool(folder),
         existing_text='\n'.join(existing_lines) if existing_lines else '(none)',
-        transcript='\n\n'.join(transcript_lines),
+        transcript=transcript,
     )
     if operations:
         if not await get_verified_user_by_id(user.id):
