@@ -31,6 +31,7 @@ from open_webui.utils.misc import sanitize_text_for_db
 from pgvector.sqlalchemy import HALFVEC, Vector
 from sqlalchemy import (
     Column,
+    Connection,
     Integer,
     LargeBinary,
     MetaData,
@@ -46,7 +47,7 @@ from sqlalchemy import (
     values,
 )
 from sqlalchemy.dialects.postgresql import JSONB, array, insert
-from sqlalchemy.exc import NoSuchTableError
+from sqlalchemy.exc import NoSuchTableError, SQLAlchemyError
 from sqlalchemy.ext.mutable import MutableDict
 from sqlalchemy.orm import declarative_base, scoped_session, sessionmaker
 from sqlalchemy.pool import NullPool, QueuePool
@@ -83,6 +84,27 @@ class DocumentChunk(Base):
     else:
         text = Column(Text, nullable=True)
         vmetadata = Column(MutableDict.as_mutable(JSONB), nullable=True)
+
+
+def check_pgvector_version(connection: Connection) -> None:
+    """Refuse a database whose pgvector is older than 0.8."""
+    version = connection.execute(text("SELECT extversion FROM pg_extension WHERE extname = 'vector'")).scalar()
+    if version and [int(part) for part in version.split('.') if part.isdigit()][:2] < [0, 8]:
+        raise RuntimeError(
+            f'pgvector 0.8 or newer is required, found {version}. Update pgvector on the database server. If the '
+            "extension is already installed in this database, also run 'ALTER EXTENSION vector UPDATE;' in it."
+        )
+
+
+def check_pgvector_on_startup() -> None:
+    """Stop the start on an old pgvector."""
+    try:
+        engine = create_engine(PGVECTOR_DB_URL, poolclass=NullPool, connect_args={'connect_timeout': 5})
+        enable_iam_token_auth(engine)
+        with engine.connect() as connection:
+            check_pgvector_version(connection)
+    except SQLAlchemyError as e:
+        log.warning('Could not check the pgvector version, it is checked on first use: %s', e)
 
 
 class PgvectorClient(VectorDBBase):
@@ -131,6 +153,8 @@ class PgvectorClient(VectorDBBase):
                     END $$;
                 """)
                 )
+
+            check_pgvector_version(self.session.connection())
 
             if PGVECTOR_PGCRYPTO:
                 # Ensure the pgcrypto extension is available for encryption
@@ -281,12 +305,6 @@ class PgvectorClient(VectorDBBase):
 
     def _iterative_scan_setting(self, index_method: str) -> Optional[str]:
         if PGVECTOR_ITERATIVE_SCAN == 'off':
-            return None
-
-        version = self.session.execute(text("SELECT extversion FROM pg_extension WHERE extname = 'vector'")).scalar()
-        version_parts = [int(part) for part in (version or '').split('.') if part.isdigit()]
-        if version_parts[:2] < [0, 8]:
-            log.info('Iterative scan needs pgvector 0.8 or newer, the server has %s.', version or 'none')
             return None
 
         # ivfflat only accepts relaxed_order
