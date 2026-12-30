@@ -1289,7 +1289,7 @@ async def manage_note(
 
     view reads a note: its markdown content, pages, properties, links, and backlinks. Omit page_id to see the complete note and its page directory.
     create makes a new standalone note from title and content, never a page inside an existing note. In a saved chat inside a folder, the note goes in that folder and everyone who can open the folder can see it, unless folder is false; otherwise it is private.
-    update edits one existing page returned by view, replacing the whole markdown content, exact text, or character ranges. View the note before editing, and read again if it changes meanwhile.
+    update edits one existing page returned by view, replacing the whole markdown content, exact text, or character ranges. View the note before editing.
     This tool cannot create, rename, or delete pages inside an existing note.
     Prefer "replace_text" when only part of the note changes. Supply either find or start/end, not both.
     find is non-empty, literal, and case-sensitive.
@@ -1340,13 +1340,6 @@ async def manage_note(
             except NotePageConflict:
                 return JSONCodec.dumps({'error': 'Page not found', 'pages': _note_pages(note.data)}, ensure_ascii=False)
             content = page['content'].get('md', '') if page else note.data['content'].get('md', '')
-            # Keep the version read by this tool run out of the model-facing interface.
-            if not hasattr(__request__.state, 'note_page_revisions'):
-                __request__.state.note_page_revisions = {}
-            for read_page in [page] if page else note.data['pages']:
-                __request__.state.note_page_revisions[(user_id, note.id, read_page['id'])] = read_page.get(
-                    'revision', 0
-                )
 
             # Links and backlinks let the model walk the note graph with this same tool.
             groups = await Groups.get_groups_by_member_id(user_id, include_inherited=True)
@@ -1439,13 +1432,6 @@ async def manage_note(
                 ensure_ascii=False,
             )
         page_id = page['id']
-        read_revisions = getattr(__request__.state, 'note_page_revisions', {})
-        read_key = (user_id, note.id, page_id)
-        if read_key not in read_revisions:
-            return JSONCodec.dumps({'error': 'View this page with manage_note before editing', 'code': 'read_required'})
-        read_revision = read_revisions[read_key]
-        if read_revision != page.get('revision', 0):
-            raise NotePageConflict('Page changed since you read it. View it again before editing')
         current_content = page['content'].get('md') or ''
         applied_operation_count = 0
         range_operations = []
@@ -1596,7 +1582,7 @@ async def manage_note(
 
         update_data = {
             'page_id': page_id,
-            'page_revision': read_revision,
+            'page_revision': page.get('revision', 0),
             'data': {
                 'content': {
                     'json': None,
@@ -1619,7 +1605,6 @@ async def manage_note(
         if not updated_note:
             return JSONCodec.dumps({'error': 'Failed to update note', 'code': 'update_failed'})
 
-        read_revisions[read_key] = get_page(updated_note.data, page_id).get('revision', 0)
         await close_changed_note_documents(note, updated_note)
         await _emit_note_updated(__request__, __user__, updated_note)
         if open is not False and __event_emitter__:
