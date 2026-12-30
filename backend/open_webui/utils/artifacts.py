@@ -30,7 +30,7 @@ from open_webui.storage.provider import Storage
 from open_webui.utils.access_control import has_permission
 from open_webui.utils.access_control.artifacts import has_artifact_access
 from open_webui.utils.access_control.files import has_access_to_file
-from open_webui.utils.auth import create_token, decode_token, is_verified_user
+from open_webui.utils.auth import create_token, decode_token, is_api_key_active, is_verified_user
 from open_webui.utils.chat_id import CHANNEL_CHAT_ID_PREFIX
 from open_webui.utils.files import FILE_CONTENT_URL_PATTERN
 from open_webui.utils.machines import get_machine_archive
@@ -559,6 +559,7 @@ async def create_artifact_view(
             'user': user.id,
             'session_stamp': auth.session_stamp,
             'sid': getattr(request.state, 'claims', {}).get('sid'),
+            'api_key_hash': getattr(request.state, 'api_key_hash', None),
             # The page's policy names its own address, which only the browser knows for sure behind a proxy.
             'origin': origin,
         }
@@ -614,6 +615,8 @@ async def get_artifact_page(token: str, path: str) -> Response:
     if data.get('sid') and (not session or session_deadline(session) <= time.time()):
         raise HTTPException(401, 'This page has expired')
     if not data.get('sid') and data['iat'] + 3600 <= time.time():
+        raise HTTPException(401, 'This page has expired')
+    if data.get('api_key_hash') and not await is_api_key_active(user, data['api_key_hash']):
         raise HTTPException(401, 'This page has expired')
     artifact = await Artifacts.get_artifact_by_id(data['artifact'])
     if (

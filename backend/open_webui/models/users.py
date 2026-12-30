@@ -956,6 +956,11 @@ class UsersTable:
             api_key = (await session.execute(select(ApiKey).where(ApiKey.user_id == id))).scalars().first()
             return (api_key.data or {}).get('hint') if api_key else None
 
+    async def has_api_key_hash(self, id: str, api_key_hash: str, db: AsyncSession | None = None) -> bool:
+        async with get_async_db_context(db) as session:
+            stmt = select(ApiKey.id).where(ApiKey.user_id == id, ApiKey.key == api_key_hash)
+            return (await session.execute(stmt)).first() is not None
+
     async def update_user_api_key_by_id(self, id: str, api_key: str, db: AsyncSession | None = None) -> bool:
         async with get_async_db_context(db) as session:
             await session.execute(delete(ApiKey).where(ApiKey.user_id == id))
