@@ -532,7 +532,7 @@ class ChannelTable:
             result = await db.execute(select(Channel).filter(Channel.id == channel_id))
             channel = result.scalars().first()
             if channel and channel.user_id == user_id:
-                return True
+                return channel.type != 'group' or await self.is_user_channel_member(channel_id, user_id, db=db)
 
             result = await db.execute(
                 select(ChannelMember).filter(
