@@ -16,6 +16,7 @@ import os
 import re
 import threading
 import time
+from concurrent.futures import Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
@@ -358,39 +359,45 @@ def is_secret_reference(value: Any) -> bool:
 
 @dataclass
 class _Entry:
-    lock: threading.Lock = field(default_factory=threading.Lock)
     secret: Secret | None = None
     error: SecretError | None = None
     expires_at: float = 0
+    read: Future | None = None
 
 
 _entries: dict[tuple, _Entry] = {}
 _entries_lock = threading.Lock()
+_executor = ThreadPoolExecutor(max_workers=32, thread_name_prefix='secrets')
 
 # Secrets read for the deployment itself, such as WEBUI_SECRET_KEY. Settings must not be able to send them out.
 _startup_secrets: set[tuple[str, str]] = set()
 
 
-def _read(reference: SecretReference) -> Secret:
+def _read(reference: SecretReference, entry: _Entry) -> None:
+    try:
+        entry.secret, entry.error = reference.provider.get_secret(reference), None
+        entry.expires_at = time.monotonic() + CACHE_TTL_SECONDS
+    except SecretError as e:
+        log.warning('Could not read secret %s: %s', reference.secret_id, e.reason)
+        entry.error = e
+        if not isinstance(e, SecretUnavailableError):
+            # Access was removed or the secret is gone, so stop using it.
+            entry.secret = None
+        entry.expires_at = time.monotonic() + RETRY_SECONDS
+    except Exception as e:
+        log.exception('Could not read secret %s', reference.secret_id)
+        entry.error = SecretUnavailableError(f'unexpected {type(e).__name__}')
+        entry.expires_at = time.monotonic() + RETRY_SECONDS
+
+
+def _start_read(reference: SecretReference) -> _Entry:
+    _check_allowed(reference, reference.secret_id)
     with _entries_lock:
         entry = _entries.setdefault(reference.cache_key, _Entry())
-
-    # Requests for the same secret wait for one read.
-    with entry.lock:
-        if time.monotonic() >= entry.expires_at:
-            try:
-                entry.secret, entry.error = reference.provider.get_secret(reference), None
-                entry.expires_at = time.monotonic() + CACHE_TTL_SECONDS
-            except SecretError as e:
-                log.warning('Could not read secret %s: %s', reference.secret_id, e.reason)
-                if not isinstance(e, SecretUnavailableError):
-                    # Access was removed or the secret is gone, so stop using it.
-                    entry.secret = None
-                entry.error = e
-                entry.expires_at = time.monotonic() + RETRY_SECONDS
-        if entry.secret is None:
-            raise type(entry.error)(entry.error.reason)
-        return entry.secret
+        # Requests for the same secret wait for one read.
+        if time.monotonic() >= entry.expires_at and (entry.read is None or entry.read.done()):
+            entry.read = _executor.submit(_read, reference, entry)
+    return entry
 
 
 def _value(reference: SecretReference, secret: Secret) -> str:
@@ -422,14 +429,15 @@ def _check_allowed(reference: SecretReference, secret_id: str) -> None:
         )
 
 
-def _is_cached(reference: SecretReference) -> bool:
-    entry = _entries.get(reference.cache_key)
-    return entry is not None and time.monotonic() < entry.expires_at
-
-
-def _resolve(reference: SecretReference) -> str:
-    _check_allowed(reference, reference.secret_id)
-    secret = _read(reference)
+def _resolve(reference: SecretReference, entry: _Entry) -> str:
+    # While a read takes too long, a value read earlier is still good enough.
+    secret = entry.secret
+    if secret is None:
+        error = entry.error
+        if error is None:
+            error = entry.error = SecretUnavailableError('no answer yet')
+            log.warning('Could not read secret %s: %s', reference.secret_id, error.reason)
+        raise type(error)(error.reason)
     # The reference may have spelled the name differently.
     _check_allowed(reference, secret.id)
     return _value(reference, secret)
@@ -441,7 +449,11 @@ def _resolve(reference: SecretReference) -> str:
 def resolve_secret_sync(value: Any) -> Any:
     """``resolve_secret`` for code that already runs in a worker thread."""
     reference = parse_secret_reference(value)
-    return value if reference is None else _resolve(reference)
+    if reference is None:
+        return value
+    entry = _start_read(reference)
+    wait([entry.read], timeout=1 if entry.secret else 30)
+    return _resolve(reference, entry)
 
 
 async def resolve_secret(value: Any) -> Any:
@@ -452,9 +464,10 @@ async def resolve_secret(value: Any) -> Any:
     reference = parse_secret_reference(value)
     if reference is None:
         return value
-    if _is_cached(reference):
-        return _resolve(reference)
-    return await asyncio.to_thread(_resolve, reference)
+    entry = _start_read(reference)
+    if not entry.read.done():
+        await asyncio.wait([asyncio.wrap_future(entry.read)], timeout=1 if entry.secret else 30)
+    return _resolve(reference, entry)
 
 
 def resolve_header_secrets_sync(headers: Any) -> Any:
@@ -498,7 +511,12 @@ def get_secret_env(name: str, default: Any = None) -> Any:
         reference = parse_secret_reference(value)
         if reference is None:
             return value
-        secret = _read(reference)
+        entry = _entries.setdefault(reference.cache_key, _Entry())
+        if entry.secret is None:
+            _read(reference, entry)
+        secret = entry.secret
+        if secret is None:
+            raise entry.error
         resolved = _value(reference, secret)
     except SecretError as e:
         raise SystemExit(f'{name} refers to a secret that could not be read: {e.reason}') from e
