@@ -74,10 +74,12 @@ from open_webui.config import (
     ONEDRIVE_CLIENT_ID_PERSONAL,
     ONEDRIVE_SHAREPOINT_TENANT_ID,
     ONEDRIVE_SHAREPOINT_URL,
+    PGVECTOR_DB_URL,
     SAML_IDP_METADATA_URL,
     STATIC_DIR,
     THREAD_POOL_SIZE,
     THREAD_POOL_THREAD_NAME_PREFIX,
+    VECTOR_DB,
     WEBUI_AUTH,
     WEBUI_NAME,
     async_reset_config,
@@ -460,6 +462,10 @@ async def lifespan(app: FastAPI):
                 'WEBUI_AUTH is on, but the single-user account still has its built-in password. '
                 'Start with WEBUI_AUTH=False, set a new password in Settings > Account and turn WEBUI_AUTH on again.'
             )
+    if VECTOR_DB == 'pgvector' and PGVECTOR_DB_URL.startswith('postgres'):
+        from open_webui.retrieval.vector.dbs.pgvector import check_pgvector_on_startup
+
+        await asyncio.to_thread(check_pgvector_on_startup)
     await initialize_runtime_config(app)
     await migrate_legacy_webhook_config()
     await migrate_legacy_image_config()
