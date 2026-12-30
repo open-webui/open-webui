@@ -38,6 +38,10 @@
 	export let minimized = false;
 	/** Bound by the window: the least height, in pixels, that the full layout fits in. */
 	export let minHeight = 184;
+	/** Bound by the window: whether the call shows an avatar, in any layout. */
+	export let hasAvatar = false;
+	/** Bound by the window: the avatar is shown by itself, with the controls over it on hover. */
+	export let windowless = false;
 	/** Keeps tooltips and menus above the window the call is in. */
 	export let overlayZIndex = 9999;
 
@@ -72,8 +76,10 @@
 	let playbackFrame = 0;
 	$: avatar = ($models ?? []).find((m) => m.id === modelId)?.info?.meta?.voice_avatar;
 	$: showAvatar = !!avatar?.file_id && failedAvatar !== avatar.file_id;
+	$: hasAvatar = showAvatar;
+	$: windowless = showAvatar && !camera && !minimized;
 	$: minHeight = camera ? 320 : 184;
-	$: controlClass = `flex size-8 shrink-0 cursor-pointer items-center justify-center text-base-500 outline-none transition-colors hover:bg-base-100 hover:text-base-800 focus-visible:ring-2 focus-visible:ring-base-300 dark:text-base-400 dark:hover:bg-base-800 dark:hover:text-base-100 dark:focus-visible:ring-base-600 ${minimized ? 'rounded-full' : 'rounded-lg'}`;
+	$: controlClass = `flex size-8 shrink-0 cursor-pointer items-center justify-center text-base-500 outline-none transition-colors hover:bg-base-100 hover:text-base-800 focus-visible:ring-2 focus-visible:ring-base-300 dark:text-base-400 dark:hover:bg-base-800 dark:hover:text-base-100 dark:focus-visible:ring-base-600 ${minimized || windowless ? 'rounded-full' : 'rounded-lg'}`;
 	$: loudness = [1, 2, 4].filter((threshold) => rmsLevel * 100 > threshold).length;
 	// The picture grows with the space it is in (cqmin), and with the caller's voice.
 	const pictureSize = (share: number) => `calc(min(100cqmin, 20rem) * ${share})`;
@@ -1022,8 +1028,31 @@
 	<div
 		class="flex w-full {minimized
 			? 'items-center gap-2.5'
-			: 'min-h-0 flex-auto flex-col px-3 pb-3'}"
+			: windowless
+				? 'relative min-h-0 flex-auto flex-col'
+				: 'min-h-0 flex-auto flex-col px-3 pb-3'}"
 	>
+		{#if windowless && muted}
+			<div
+				class="pointer-events-none absolute end-3 top-2 flex size-7 items-center justify-center rounded-full border border-base-100 bg-base-0/90 text-base-700 dark:border-base-800 dark:bg-base-850/90 dark:text-base-200"
+				aria-hidden="true"
+			>
+				<svg
+					class="size-4"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.5"
+				>
+					<path
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						d="M12 15.75a3 3 0 0 0 3-3V4.5a3 3 0 0 0-6 0v8.25a3 3 0 0 0 3 3Zm-6-4.5v1.5a6 6 0 0 0 12 0v-1.5M12 18.75v3M9 21.75h6"
+					/>
+					<path stroke-linecap="round" d="m3 3 18 18" />
+				</svg>
+			</div>
+		{/if}
 		{#if camera && !minimized}
 			<button
 				type="button"
@@ -1248,11 +1277,22 @@
 		<div
 			class="flex min-w-0 items-center justify-between gap-2 {minimized
 				? 'flex-1'
-				: 'w-full shrink-0 ps-1'}"
+				: windowless
+					? ''
+					: 'w-full shrink-0 ps-1'}"
 		>
-			<div class="z-10 line-clamp-1 text-[0.8125rem] font-normal" role="status" aria-live="polite">
+			<div
+				class="z-10 text-[0.8125rem] font-normal {!windowless
+					? 'line-clamp-1'
+					: bridge?.connecting || bridge?.approval
+						? 'absolute bottom-14 left-1/2 -translate-x-1/2 rounded-full border border-base-100 bg-base-0/90 px-2.5 py-1 whitespace-nowrap dark:border-base-800 dark:bg-base-850/90'
+						: 'sr-only'}"
+				role="status"
+				aria-live="polite"
+			>
 				<button
 					type="button"
+					tabindex={windowless ? -1 : undefined}
 					on:click={() => {
 						if (assistantSpeaking) {
 							stopAllAudio();
@@ -1275,7 +1315,11 @@
 				</button>
 			</div>
 
-			<div class="z-10 flex shrink-0 items-center gap-0.5">
+			<div
+				class="z-10 flex shrink-0 items-center gap-0.5 {windowless
+					? 'call-chrome absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full border border-base-100 bg-base-0/90 p-1 shadow-sm backdrop-blur-xl dark:border-base-800 dark:bg-base-850/90'
+					: ''}"
+			>
 				{#if minimized}
 					<!-- The camera's controls are in the full window. -->
 				{:else if camera}

@@ -26,10 +26,26 @@
 	// A small screen starts with the small window, so that the chat stays readable.
 	let minimized = $mobile;
 	let minHeight = 184;
+	let hasAvatar = false;
+	// The avatar stands on the page by itself, and the controls show when it is pointed at.
+	let windowless = false;
+	// An avatar stands at the bottom of the page. On a small screen that would cover the message box.
+	$: atBottom = hasAvatar && !$mobile;
+	// The full window's controls need this much width. The avatar alone can be narrower.
+	const minWidth = 256;
+	// Touch cannot hover, so a tap shows the controls for a while.
+	let revealed = false;
+	let touched = false;
+	let revealTimer: ReturnType<typeof setTimeout> | undefined;
+	const reveal = () => {
+		revealed = true;
+		clearTimeout(revealTimer);
+		revealTimer = setTimeout(() => (revealed = false), 4000);
+	};
 	const { position, size, floating, dragHandle, resizeHandle, endedDrag } = createFloatingPanel(
 		() => 12,
 		{
-			min: () => ({ width: 256, height: minHeight }),
+			min: () => ({ width: windowless ? 160 : minWidth, height: minHeight }),
 			storageKey: 'callWindow'
 		}
 	);
@@ -72,6 +88,7 @@
 	});
 
 	onDestroy(() => {
+		clearTimeout(revealTimer);
 		tick().then(() => focusIfLost(returnFocus));
 	});
 
@@ -91,7 +108,10 @@
 	<div
 		use:floating
 		use:dragHandle={minimized}
+		on:pointerdown|capture={(event) => (touched = event.pointerType !== 'mouse')}
 		on:click|capture={(event) => {
+			// Not on the press, which could then click a control that was still hidden.
+			if (windowless && touched && event.detail) reveal();
 			// The small window is dragged by any part of it, its buttons included.
 			// A click from the keyboard has no detail, and never ends a drag.
 			if (!minimized || !event.detail || !endedDrag()) return;
@@ -99,6 +119,8 @@
 			event.stopPropagation();
 		}}
 		id="call-panel"
+		class:windowless
+		data-revealed={revealed || undefined}
 		role="region"
 		aria-label={$i18n.t('Voice call')}
 		aria-describedby={minimized ? 'call-panel-move-hint' : undefined}
@@ -106,14 +128,23 @@
 		style:left={$position ? `${$position.x}px` : undefined}
 		style:top={$position ? `${$position.y}px` : undefined}
 		style:right={$position ? 'auto' : undefined}
-		style:width={!minimized && $size.width ? `${$size.width}px` : undefined}
+		style:width={!minimized && $size.width
+			? `${windowless ? $size.width : Math.max(minWidth, $size.width)}px`
+			: undefined}
 		style:height={!minimized && $size.height ? `${$size.height}px` : undefined}
 		style:min-height={minimized ? undefined : `min(${minHeight}px, calc(100dvh - 2.25rem))`}
-		style:max-height={`calc(100dvh - ${$position ? 2.25 : 4.25}rem)`}
+		style:max-height={`calc(100dvh - ${$position || atBottom ? 2.25 : 4.25}rem)`}
 		style:z-index={zIndex}
-		class="fixed top-14 end-3 flex max-w-[calc(100vw-1.5rem)] border border-base-100 bg-base-0/75 text-base-700 shadow-lg backdrop-blur-xl outline-none dark:border-base-800 dark:bg-base-850/75 dark:text-base-200 {minimized
+		class="fixed end-3 flex max-w-[calc(100vw-1.5rem)] text-base-700 outline-none dark:text-base-200 {atBottom &&
+		!$position
+			? 'bottom-6'
+			: 'top-14'} {windowless
+			? 'h-96 w-52 flex-col'
+			: 'border border-base-100 bg-base-0/75 shadow-lg backdrop-blur-xl dark:border-base-800 dark:bg-base-850/75'} {minimized
 			? 'w-64 cursor-grab touch-none items-center gap-0.5 rounded-full p-1.5 select-none active:cursor-grabbing'
-			: 'w-72 flex-col rounded-2xl'}"
+			: windowless
+				? ''
+				: 'w-72 flex-col rounded-2xl'}"
 	>
 		<span id="call-panel-move-hint" class="sr-only">
 			{$i18n.t('Use arrow keys to move.')}
@@ -126,7 +157,7 @@
 				aria-label={$i18n.t('Move')}
 				aria-describedby="call-panel-move-hint"
 				title={$i18n.t('Drag to move')}
-				class="group flex h-6 w-full shrink-0 cursor-grab touch-none items-center justify-center outline-none select-none active:cursor-grabbing"
+				class="call-chrome group flex h-6 w-full shrink-0 cursor-grab touch-none items-center justify-center outline-none select-none active:cursor-grabbing"
 			>
 				<span
 					class="h-1 w-8 rounded-full bg-base-200 transition-colors group-hover:bg-base-300 group-focus-visible:bg-base-500 dark:bg-base-700 dark:group-hover:bg-base-600 dark:group-focus-visible:bg-base-400"
@@ -134,7 +165,7 @@
 			</button>
 		{/if}
 		<div
-			class="flex min-h-0 min-w-0 flex-1 flex-col {minimized
+			class="flex min-h-0 min-w-0 flex-1 flex-col {minimized || windowless
 				? ''
 				: 'overflow-y-auto rounded-b-2xl'}"
 		>
@@ -144,6 +175,8 @@
 					{modelId}
 					{minimized}
 					bind:minHeight
+					bind:hasAvatar
+					bind:windowless
 					on:toggle={() => (minimized = !minimized)}
 					on:close
 				/>
@@ -158,6 +191,8 @@
 					{eventTarget}
 					{minimized}
 					bind:minHeight
+					bind:hasAvatar
+					bind:windowless
 					overlayZIndex={zIndex + 1}
 					on:toggle={() => (minimized = !minimized)}
 					on:close
@@ -173,7 +208,7 @@
 				></div>
 			{/each}
 			<svg
-				class="pointer-events-none absolute right-1.5 bottom-1.5 size-2.5 text-base-400 dark:text-base-500"
+				class="call-chrome pointer-events-none absolute right-1.5 bottom-1.5 size-2.5 text-base-400 dark:text-base-500"
 				viewBox="0 0 10 10"
 				fill="none"
 				stroke="currentColor"
@@ -186,3 +221,28 @@
 		{/if}
 	</div>
 {/if}
+
+<style>
+	/* Anything marked `call-chrome`, here or in the call itself, hides until it is needed. */
+	:global(#call-panel.windowless .call-chrome) {
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity 160ms ease;
+	}
+	:global(#call-panel.windowless[data-revealed] .call-chrome),
+	:global(#call-panel.windowless:has(:focus-visible) .call-chrome) {
+		opacity: 1;
+		pointer-events: auto;
+	}
+	@media (hover: hover) {
+		:global(#call-panel.windowless:hover .call-chrome) {
+			opacity: 1;
+			pointer-events: auto;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		:global(#call-panel.windowless .call-chrome) {
+			transition: none;
+		}
+	}
+</style>

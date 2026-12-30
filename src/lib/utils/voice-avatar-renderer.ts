@@ -348,6 +348,8 @@ export async function createAvatarRenderer(
 				renderer.setSize(width, height, false);
 				camera.aspect = width / height;
 				camera.updateProjectionMatrix();
+				// The distance only grows, so one kept from another shape could leave the avatar small.
+				cameraDistance = 0;
 			}
 
 			const smooth = 1 - Math.exp(-dt * 5);

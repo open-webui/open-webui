@@ -17,6 +17,10 @@
 	export let minimized = false;
 	/** Bound by the window: the least height, in pixels, that the full layout fits in. */
 	export let minHeight = 184;
+	/** Bound by the window: whether the call shows an avatar, in any layout. */
+	export let hasAvatar = false;
+	/** Bound by the window: the avatar is shown by itself, with the controls over it on hover. */
+	export let windowless = false;
 	$: minHeight = bridge.error ? 300 : 184;
 	let failedAvatar = '';
 	let avatarView: VoiceAvatar;
@@ -24,7 +28,9 @@
 		showAvatar ? (avatarView?.playAnimation(name) ?? 'unavailable') : 'unavailable';
 	let readyAvatar = '';
 	$: avatar = ($models ?? []).find((model) => model.id === modelId)?.info?.meta?.voice_avatar;
-	$: showAvatar = avatar?.file_id && failedAvatar !== avatar.file_id;
+	$: showAvatar = !!avatar?.file_id && failedAvatar !== avatar.file_id;
+	$: hasAvatar = showAvatar;
+	$: windowless = showAvatar && !bridge.error && !minimized;
 
 	const i18n = getContext<any>('i18n');
 	const dispatch = createEventDispatcher();
@@ -33,11 +39,13 @@
 		? $i18n.t('Call disconnected')
 		: bridge.connecting
 			? $i18n.t('Connecting...')
-			: bridge.speaking
-				? $i18n.t('Speaking')
-				: bridge.muted
-					? $i18n.t('Microphone off')
-					: $i18n.t('Listening');
+			: bridge.approval
+				? $i18n.t('Waiting for approval')
+				: bridge.speaking
+					? $i18n.t('Speaking')
+					: bridge.muted
+						? $i18n.t('Microphone off')
+						: $i18n.t('Listening');
 
 	const endCall = () => {
 		bridge.end();
@@ -70,7 +78,28 @@
 	});
 </script>
 
-<div class="bridge-call" class:avatar-call={showAvatar} class:minimized>
+<div
+	class="bridge-call"
+	class:avatar-call={showAvatar}
+	class:minimized
+	class:relative={windowless}
+	class:windowless
+>
+	{#if windowless && bridge.muted}
+		<div
+			class="pointer-events-none absolute end-3 top-2 flex size-7 items-center justify-center rounded-full border border-base-100 bg-base-0/90 text-base-700 dark:border-base-800 dark:bg-base-850/90 dark:text-base-200"
+			aria-hidden="true"
+		>
+			<svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+				<path
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					d="M12 15.75a3 3 0 0 0 3-3V4.5a3 3 0 0 0-6 0v8.25a3 3 0 0 0 3 3Zm-6-4.5v1.5a6 6 0 0 0 12 0v-1.5M12 18.75v3M9 21.75h6"
+				/>
+				<path stroke-linecap="round" d="m3 3 18 18" />
+			</svg>
+		</div>
+	{/if}
 	<div class="sr-only" aria-live="polite" aria-atomic="true">{bridge.error ?? ''}</div>
 
 	<div class="call-stage">
@@ -79,9 +108,12 @@
 				type="button"
 				class="orb-button"
 				class:avatar-button={showAvatar}
-				disabled={!bridge.speaking}
+				disabled={!showAvatar && !bridge.speaking}
+				aria-disabled={!bridge.speaking}
 				aria-label={$i18n.t('Stop speaking')}
-				on:click={() => bridge.stopSpeaking()}
+				on:click={() => {
+					if (bridge.speaking) bridge.stopSpeaking();
+				}}
 			>
 				{#if showAvatar && avatar}
 					{@const selectedAvatar = avatar}
@@ -141,7 +173,16 @@
 	</div>
 
 	<footer>
-		<div class="call-status" role="status" aria-live="polite" aria-atomic="true">
+		<div
+			class="call-status {!windowless
+				? ''
+				: bridge.connecting || bridge.approval
+					? 'absolute bottom-14 left-1/2 -translate-x-1/2 rounded-full border border-base-100 bg-base-0/90 px-2.5 py-1 whitespace-nowrap dark:border-base-800 dark:bg-base-850/90'
+					: 'sr-only'}"
+			role="status"
+			aria-live="polite"
+			aria-atomic="true"
+		>
 			<p class="status-label">
 				{#if bridge.connecting}<span class="connecting-dot" aria-hidden="true"></span>{/if}
 				{status}
@@ -155,7 +196,11 @@
 			</p>
 		</div>
 
-		<div class="call-controls">
+		<div
+			class="call-controls {windowless
+				? 'call-chrome absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full border border-base-100 bg-base-0/90 p-1 shadow-sm backdrop-blur-xl dark:border-base-800 dark:bg-base-850/90'
+				: ''}"
+		>
 			<button
 				type="button"
 				class="call-control"
@@ -417,6 +462,18 @@
 		display: none;
 	}
 	.minimized .call-controls :global(.call-control) {
+		border-radius: 999px;
+	}
+	.windowless {
+		padding: 0;
+	}
+	.windowless .call-stage {
+		padding: 0;
+	}
+	.windowless .call-status:not(:global(.sr-only)) {
+		padding: 4px 10px;
+	}
+	.windowless .call-controls :global(.call-control) {
 		border-radius: 999px;
 	}
 	button:focus-visible {
