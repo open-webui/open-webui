@@ -1299,6 +1299,7 @@ google-auth==2.62.1 \
     --hash=sha256:015399a5abde39033c69404cc1c079e6d4c2de2993e164c9f4eac6e5376ad72b \
     --hash=sha256:3c8e1ce2553784ae17fd220e6f88df3281d86ab98019278f436d06dffab17a9e
     # via
+    #   -r requirements.txt
     #   google-api-core
     #   google-cloud-core
     #   google-cloud-storage

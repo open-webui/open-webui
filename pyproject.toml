@@ -97,6 +97,7 @@ dependencies = [
 
     "ddgs==9.14.4",
 
+    "google-auth==2.62.1",
     "google-cloud-storage==3.9.0",
 
     "azure-identity==1.25.3",

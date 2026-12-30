@@ -72,6 +72,7 @@ youtube-transcript-api==1.2.4
 azure-ai-documentintelligence==1.0.2
 azure-identity==1.25.3
 azure-search-documents==12.0.0
+google-auth==2.62.1
 
 ## Databases
 psycopg2-binary==2.9.12

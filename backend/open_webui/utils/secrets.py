@@ -9,6 +9,7 @@ This module is imported by ``open_webui.env``, so it must not import other Open 
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import logging
 import os
@@ -168,6 +169,141 @@ class AWSSecretsManagerProvider:
         return Secret(response['ARN'], response['SecretString'])
 
 
+def _get_json(name: str, url: str, token: str) -> dict:
+    """GET a secret manager's REST API. ``name`` is for error messages."""
+    import requests
+
+    try:
+        # Never follow a redirect with the access token.
+        response = requests.get(
+            url, headers={'Authorization': f'Bearer {token}'}, timeout=(3, 5), allow_redirects=False
+        )
+    except requests.RequestException as e:
+        raise SecretUnavailableError(f'{name} could not be reached ({type(e).__name__})') from e
+    if response.status_code != 200:
+        # Answers about the secret itself, rather than a failure to get one.
+        error = SecretError if response.status_code in (400, 403, 404) else SecretUnavailableError
+        raise error(f'{name} returned HTTP {response.status_code}')
+    try:
+        return response.json()
+    except ValueError as e:
+        raise SecretUnavailableError(f'{name} returned an unexpected response') from e
+
+
+class AzureKeyVaultProvider:
+    """``https://VAULT.vault.azure.net/secrets/NAME[/VERSION]``, the secret identifier Azure shows."""
+
+    name = 'azure_key_vault'
+    label = 'Azure'
+    # Only Microsoft's own hosts, since they are sent an access token.
+    pattern = re.compile(r'https://[A-Za-z0-9-]+\.vault\.(?:azure\.net|azure\.cn|usgovcloudapi\.net)(?=[:/]|$)')
+
+    REFERENCE = re.compile(
+        r'(?P<secret_id>https://[A-Za-z0-9-]+\.(?P<domain>vault\.[a-z.]+)/secrets/[A-Za-z0-9-]+)'
+        r'(?:/(?P<version_id>[A-Za-z0-9]+))?/?'
+    )
+
+    def __init__(self):
+        self._credential = None
+        self._lock = threading.Lock()
+
+    def parse_reference(self, value: str) -> SecretReference | None:
+        if not self.pattern.match(value):
+            return None
+        match = self.REFERENCE.fullmatch(value)
+        if not match:
+            raise SecretReferenceError(
+                'Invalid Azure Key Vault reference. Use the secret identifier: '
+                'https://VAULT.vault.azure.net/secrets/NAME, optionally followed by /VERSION.'
+            )
+        # Azure ignores case in vault and secret names.
+        return SecretReference(self, match['secret_id'].lower(), version_id=(match['version_id'] or '').lower())
+
+    def _token(self, domain: str) -> str:
+        from azure.core.exceptions import AzureError
+        from azure.identity import DefaultAzureCredential
+
+        try:
+            with self._lock:
+                if self._credential is None:
+                    self._credential = DefaultAzureCredential()
+            return self._credential.get_token(f'https://{domain}/.default').token
+        except (AzureError, ValueError) as e:
+            raise SecretUnavailableError(f'could not sign in to Azure ({type(e).__name__})') from e
+
+    def get_secret(self, reference: SecretReference) -> Secret:
+        token = self._token(self.REFERENCE.fullmatch(reference.secret_id)['domain'])
+        url = f'{reference.secret_id}/{reference.version_id}'.rstrip('/')
+        data = _get_json('Azure Key Vault', f'{url}?api-version=7.4', token)
+        if not isinstance(data.get('value'), str):
+            raise SecretError('Azure Key Vault returned no value')
+        return Secret(reference.secret_id, data['value'])
+
+
+class GoogleSecretManagerProvider:
+    """``projects/PROJECT[/locations/LOCATION]/secrets/NAME/versions/VERSION``, Google's own resource name."""
+
+    name = 'google_secret_manager'
+    label = 'Google'
+    pattern = re.compile(r'projects/[^/]+/(?:locations/[^/]+/)?secrets/')
+
+    REFERENCE = re.compile(
+        r'(?P<secret_id>projects/[a-z0-9][a-z0-9.:-]*/(?:locations/(?P<location>[a-z0-9-]+)/)?secrets/[A-Za-z0-9_-]+)'
+        r'/versions/(?P<version_id>[A-Za-z0-9_-]+)'
+    )
+
+    def __init__(self):
+        self._credentials = None
+        self._lock = threading.Lock()
+
+    def parse_reference(self, value: str) -> SecretReference | None:
+        if not self.pattern.match(value):
+            return None
+        match = self.REFERENCE.fullmatch(value)
+        if not match:
+            raise SecretReferenceError(
+                'Invalid Google Secret Manager reference. Use the version resource name: '
+                'projects/PROJECT/secrets/NAME/versions/VERSION, where VERSION can be latest.'
+            )
+        return SecretReference(self, match['secret_id'], version_id=match['version_id'])
+
+    def _token(self) -> str:
+        import google.auth
+        from google.auth.exceptions import GoogleAuthError
+        from google.auth.transport.requests import Request
+
+        try:
+            # Refreshing credentials is not thread-safe.
+            with self._lock:
+                if self._credentials is None:
+                    self._credentials, _ = google.auth.default(
+                        scopes=['https://www.googleapis.com/auth/cloud-platform']
+                    )
+                if not self._credentials.valid:
+                    self._credentials.refresh(Request())
+                return self._credentials.token
+        except (GoogleAuthError, OSError, ValueError) as e:
+            raise SecretUnavailableError(f'could not sign in to Google Cloud ({type(e).__name__})') from e
+
+    def get_secret(self, reference: SecretReference) -> Secret:
+        location = self.REFERENCE.fullmatch(f'{reference.secret_id}/versions/{reference.version_id}')['location']
+        host = f'secretmanager.{location}.rep.googleapis.com' if location else 'secretmanager.googleapis.com'
+        # Not google.auth's AuthorizedSession, which logs whole responses at debug level.
+        data = _get_json(
+            'Google Secret Manager',
+            f'https://{host}/v1/{reference.secret_id}/versions/{reference.version_id}:access',
+            self._token(),
+        )
+        try:
+            value = base64.b64decode(data['payload']['data']).decode()
+            # Google answers with the project number, even if the reference has the project ID.
+            return Secret(data['name'].split('/versions/')[0], value)
+        except UnicodeDecodeError as e:
+            raise SecretError('binary secrets are not supported') from e
+        except (KeyError, TypeError, ValueError) as e:
+            raise SecretError('Google Secret Manager returned no value') from e
+
+
 class FileSecretProvider:
     """``file:///run/secrets/NAME``: Docker and Kubernetes secrets, and anything else that writes files there."""
 
@@ -195,7 +331,12 @@ class FileSecretProvider:
         return Secret(str(path), value.removesuffix('\n').removesuffix('\r'))
 
 
-SECRET_PROVIDERS: list[SecretProvider] = [AWSSecretsManagerProvider(), FileSecretProvider()]
+SECRET_PROVIDERS: list[SecretProvider] = [
+    AWSSecretsManagerProvider(),
+    AzureKeyVaultProvider(),
+    GoogleSecretManagerProvider(),
+    FileSecretProvider(),
+]
 
 
 def parse_secret_reference(value: Any) -> SecretReference | None:
