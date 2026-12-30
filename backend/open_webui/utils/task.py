@@ -7,7 +7,12 @@ from typing import Any, Optional
 
 from open_webui.config import DEFAULT_RETRIEVAL_PROMPT_TEMPLATE
 from open_webui.utils.json_codec import JSONCodec
-from open_webui.utils.misc import get_content_from_message, get_last_user_message, get_messages_content
+from open_webui.utils.misc import (
+    get_content_from_message,
+    get_last_user_message,
+    get_messages_content,
+    is_user_text_part,
+)
 
 log = logging.getLogger(__name__)
 
@@ -194,11 +199,15 @@ def apply_content_filter(messages: list[dict], filter_str: str) -> list[dict]:
     for msg in messages:
         new_msg = dict(msg)
         if isinstance(new_msg.get('content'), str):
-            new_msg['content'] = truncate_content(new_msg['content'], max_chars, mode)
+            text = get_content_from_message(new_msg) or '' if new_msg.get('role') == 'user' else new_msg['content']
+            new_msg['content'] = truncate_content(text, max_chars, mode)
         elif isinstance(new_msg.get('content'), list):
+            is_user = new_msg.get('role') == 'user'
             new_content = []
             for item in new_msg['content']:
                 if isinstance(item, dict) and item.get('type') == 'text':
+                    if is_user and not is_user_text_part(item):
+                        continue
                     new_item = dict(item)
                     new_item['text'] = truncate_content(item.get('text', ''), max_chars, mode)
                     new_content.append(new_item)
@@ -345,7 +354,10 @@ async def follow_up_generation_template(
             content = '\n'.join(
                 item['text']
                 for item in content
-                if isinstance(item, dict) and item.get('type') == 'text' and isinstance(item.get('text'), str)
+                if isinstance(item, dict)
+                and item.get('type') == 'text'
+                and isinstance(item.get('text'), str)
+                and (message.get('role') != 'user' or is_user_text_part(item))
             )
         else:
             content = get_content_from_message(message) or ''

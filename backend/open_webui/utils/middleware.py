@@ -122,13 +122,15 @@ from open_webui.utils.memory import (
     review_memory_after_turn,
 )
 from open_webui.utils.misc import (
+    CONTEXT_TAG_RE,
     add_or_update_system_message,
     add_or_update_user_message,
+    append_user_context,
     convert_output_to_messages,
     extract_urls,
     get_content_from_message,
+    get_context_blocks,
     get_last_assistant_message,
-    get_last_tool_result,
     get_last_user_message,
     get_last_user_message_item,
     get_media_capability,
@@ -139,9 +141,9 @@ from open_webui.utils.misc import (
     get_response_error_detail,
     get_system_message,
     get_system_prompt_from_message,
-    get_tool_results,
     is_empty_reply,
     is_raster_image_content_type,
+    is_user_text_part,
     merge_system_messages,
     prepend_to_first_user_message_content,
     set_last_user_message_content,
@@ -2375,6 +2377,20 @@ def strip_tool_images(output: list, model: dict) -> list:
     return stripped_output
 
 
+def append_context_items(messages: list[dict], output: list | None) -> None:
+    """Fold saved hidden context items into the preceding user message."""
+    if not isinstance(output, list) or not messages or messages[-1].get('role') != 'user':
+        return
+    for item in output:
+        if (
+            isinstance(item, dict)
+            and item.get('type') == 'open_webui:context'
+            and isinstance(item.get('text'), str)
+            and item['text']
+        ):
+            append_user_context(messages[-1], item['text'])
+
+
 def process_messages_with_output(
     messages: list[dict],
     reasoning_format: str | None = None,
@@ -2417,6 +2433,7 @@ def process_messages_with_output(
             processed.extend(speech)
             continue
         if message.get('role') == 'assistant' and message.get('output'):
+            append_context_items(processed, message['output'])
             # Use output items for clean OpenAI-format messages
             output_messages = convert_output_to_messages(
                 message['output'],
@@ -2571,7 +2588,7 @@ async def process_chat_payload(request, form_data, user, metadata, model):
             regeneration_message_id = metadata.get('regeneration_message_id')
             if regeneration_message_id:
                 regenerated_message = await Chats.get_message_by_id_and_message_id(chat_id, regeneration_message_id)
-                if regenerated_message and (regenerated_message.get('content') or regenerated_message.get('output')):
+                if regenerated_message and not is_empty_reply({**regenerated_message, 'role': 'assistant'}):
                     regenerated_message = {k: v for k, v in regenerated_message.items() if k in MESSAGE_REPLAY_KEYS}
                     regenerated_message['role'] = regenerated_message.get('role') or 'assistant'
                     db_messages.append(regenerated_message)
@@ -2626,8 +2643,7 @@ async def process_chat_payload(request, form_data, user, metadata, model):
     )
     event_emitter = await get_event_emitter(metadata)
     initial_output = []
-    # What the model is told is available, by the hidden tool that reports it; added after compaction, and only
-    # when the history the model sees does not already end with the same manifest.
+    # Added after compaction, and only when the history the model sees does not already end with the same manifest.
     manifests: dict[str, str] = {}
 
     async def emit_initial_output():
@@ -3100,7 +3116,9 @@ async def process_chat_payload(request, form_data, user, metadata, model):
 
         if skill_tools_enabled and skill_manifest:
             if not metadata.get('assistant_message_id'):
-                manifests['list_available_skills'] = f'<available_skills>\n{skill_manifest}</available_skills>'
+                manifests['available_skills'] = (
+                    f'<available_skills>\n{CONTEXT_TAG_RE.sub(r"&lt;\1&gt;", skill_manifest)}</available_skills>'
+                )
         elif skill_manifest:
             form_data['messages'] = add_or_update_system_message(
                 f'<available_skills>\n{skill_manifest}</available_skills>',
@@ -3327,7 +3345,7 @@ async def process_chat_payload(request, form_data, user, metadata, model):
                     knowledge_tags.append(f'<knowledge {attrs}/>')
 
                 if knowledge_tags and not metadata.get('assistant_message_id'):
-                    manifests['list_attached_knowledge'] = (
+                    manifests['attached_knowledge'] = (
                         '<attached_knowledge>\n' + '\n'.join(knowledge_tags) + '\n</attached_knowledge>'
                     )
 
@@ -3463,6 +3481,7 @@ async def process_chat_payload(request, form_data, user, metadata, model):
             assistant_message['output'] = strip_reasoning_details(assistant_message['output'])
         if isinstance(assistant_message.get('output'), list):
             assistant_message['output'] = strip_tool_images(assistant_message['output'], model)
+        append_context_items(form_data['messages'], assistant_message.get('output'))
         form_data['messages'].extend(
             process_messages_with_output([assistant_message], reasoning_format=get_reasoning_format(model))
         )
@@ -3521,13 +3540,21 @@ async def process_chat_payload(request, form_data, user, metadata, model):
     metadata['context_summary'] = context_summary
 
     # Added after compaction: it can summarize away the copy the model had, and it should not summarize this turn's.
-    if use_builtin_tools and not metadata.get('assistant_message_id') and await memory_context_enabled(user, features):
-        initial_output.extend(
-            await preload_memory(request, form_data['messages'], user, model, await get_memory_folder(user, metadata))
-        )
-    for name, manifest in manifests.items():
-        if get_last_tool_result(form_data['messages'], name) != manifest:
-            initial_output.extend(hidden_tool_result(name, manifest))
+    if form_data['messages'] and form_data['messages'][-1].get('role') == 'user':
+        if (
+            use_builtin_tools
+            and not metadata.get('assistant_message_id')
+            and await memory_context_enabled(user, features)
+        ):
+            initial_output.extend(
+                await preload_memory(
+                    request, form_data['messages'], user, model, await get_memory_folder(user, metadata)
+                )
+            )
+        for tag, manifest in manifests.items():
+            blocks = get_context_blocks(form_data['messages'][:-1], tag)
+            if not blocks or blocks[-1] != manifest:
+                initial_output.append({'type': 'open_webui:context', 'id': output_id('ctx'), 'text': manifest})
     if skill_tools_enabled and not metadata.get('assistant_message_id'):
         initial_output.extend(
             await preload_skills(
@@ -3537,6 +3564,8 @@ async def process_chat_payload(request, form_data, user, metadata, model):
             )
         )
     if initial_output:
+        append_context_items(form_data['messages'], initial_output)
+        strip_empty_content_blocks(form_data['messages'][-1:])
         form_data['messages'].extend(
             convert_output_to_messages(initial_output, raw=True, reasoning_format=get_reasoning_format(model))
         )
@@ -3557,37 +3586,14 @@ async def process_chat_payload(request, form_data, user, metadata, model):
 
 
 async def preload_memory(request, messages: list[dict], user, model: dict, folder=None) -> list[dict]:
-    """Keep automatic recall in ordinary tool history so later turns replay it unchanged.
+    """Keep automatic recall in hidden turn context so later turns replay it unchanged.
 
     Memories whose line is still in an earlier recall are left out, so each is sent again only once
     it changes, was cut off by the character limit, or its earlier copy was compacted away.
     """
-    sent = ''.join(f'{result}\n' for result in get_tool_results(messages, 'recall_memories'))
+    sent = ''.join(f'{result}\n' for result in get_context_blocks(messages[:-1], 'memory_context'))
     result = await recall_memories(request, messages, user, model, sent=sent, folder=folder)
-    return hidden_tool_result('recall_memories', result) if result else []
-
-
-def hidden_tool_result(name: str, result: str) -> list[dict]:
-    """Use ordinary saved tool output for internal context without displaying it in chat."""
-    call_id = output_id('fc')
-    return [
-        {
-            'type': 'function_call',
-            'id': call_id,
-            'call_id': call_id,
-            'name': name,
-            'hidden': True,
-            'arguments': '{}',
-            'status': 'completed',
-        },
-        {
-            'type': 'function_call_output',
-            'id': output_id('fco'),
-            'call_id': call_id,
-            'output': [{'type': 'input_text', 'text': result}],
-            'status': 'completed',
-        },
-    ]
+    return [{'type': 'open_webui:context', 'id': output_id('ctx'), 'text': result}] if result else []
 
 
 async def preload_skills(messages: list[dict], skill_ids: set[str], tool: dict | None) -> list[dict]:
@@ -3793,15 +3799,12 @@ async def resume_tool_calls(request, form_data, user, model, metadata, message) 
     assistant_message = dict(message)
     if assistant_message.get('model') != model['id']:
         assistant_message['output'] = strip_reasoning_details(output)
-    form_data = {
-        **form_data,
-        'messages': copy.deepcopy(
-            [
-                *form_data['messages'],
-                *process_messages_with_output([assistant_message], reasoning_format=get_reasoning_format(model)),
-            ]
-        ),
-    }
+    resume_messages = copy.deepcopy(form_data['messages'])
+    append_context_items(resume_messages, assistant_message.get('output'))
+    resume_messages.extend(
+        copy.deepcopy(process_messages_with_output([assistant_message], reasoning_format=get_reasoning_format(model)))
+    )
+    form_data = {**form_data, 'messages': resume_messages}
     await convert_url_images_to_base64(form_data, user=user)
     if ENABLE_FUNCTIONS:
         filter_functions = await get_filter_functions(request, model, metadata['enabled_filter_ids'])
@@ -4460,13 +4463,20 @@ async def outlet_filter_handler(ctx):
             form_messages = ctx.get('form_data', {}).get('messages', [])
             assistant_message = ctx.get('assistant_message', {})
 
-            message_list = [
-                {
-                    'role': m.get('role'),
-                    'content': m.get('content') or get_output_text(m.get('output')),
-                }
-                for m in form_messages
-            ]
+            message_list = []
+            for message in form_messages:
+                content = message.get('content')
+                if message.get('role') == 'user' and isinstance(content, str):
+                    content = get_content_from_message(message) or ''
+                elif message.get('role') == 'user' and isinstance(content, list):
+                    content = [
+                        item
+                        for item in content
+                        if not (isinstance(item, dict) and item.get('type') == 'text') or is_user_text_part(item)
+                    ]
+                else:
+                    content = content or get_output_text(message.get('output'))
+                message_list.append({'role': message.get('role'), 'content': content})
 
             if assistant_message:
                 message_list.append(
