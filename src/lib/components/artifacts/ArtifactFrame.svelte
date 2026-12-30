@@ -346,6 +346,10 @@
 	);
 
 	onMount(() => {
+		// Artifact pages must not reach the site that opened this tab, but imports still need it.
+		const opener = window.opener;
+		window.opener = null;
+		window.opener = opener;
 		window.addEventListener('message', onMessage);
 		themeObserver.observe(document.documentElement, {
 			attributes: true,
