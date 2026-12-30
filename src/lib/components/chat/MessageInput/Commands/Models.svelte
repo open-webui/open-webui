@@ -1,6 +1,4 @@
 <script lang="ts">
-	import Fuse from 'fuse.js';
-
 	import { createEventDispatcher, onDestroy, onMount } from 'svelte';
 	import { tick, getContext } from 'svelte';
 
@@ -11,6 +9,7 @@
 		resolveLocalizedModelName
 	} from '$lib/utils/localizedContent';
 	import { getChatContext } from '$lib/components/chat/context';
+	import { createModelFuse } from '$lib/utils/modelSearch';
 
 	const { models } = getChatContext();
 
@@ -22,7 +21,7 @@
 	let selectedIdx = 0;
 	export let filteredItems = [];
 
-	$: fuse = new Fuse(
+	$: fuse = createModelFuse(
 		($models ?? [])
 			.filter((model) => !model?.info?.meta?.hidden)
 			.map((model) => {
@@ -34,10 +33,7 @@
 				};
 				return _item;
 			}),
-		{
-			keys: ['value', 'tags', 'modelName'],
-			threshold: 0.5
-		}
+		0.5
 	);
 
 	$: filteredItems = query

@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { getAccessToken } from '$lib/stores/session';
 	import { resolveMachineTarget, type MachineTarget } from '$lib/apis/machines';
-	import Fuse from 'fuse.js';
 	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import type { Readable } from 'svelte/store';
 
@@ -11,6 +10,7 @@
 	import { searchKnowledgeBases, searchKnowledgeFiles } from '$lib/apis/knowledge';
 	import { searchFiles, filesystemFile } from '$lib/apis/machines';
 	import { decodeString, isValidHttpUrl, isYoutubeUrl } from '$lib/utils';
+	import { createModelFuse } from '$lib/utils/modelSearch';
 	import {
 		resolveLocalizedModelDescription,
 		resolveLocalizedModelName
@@ -57,10 +57,7 @@
 			desc: resolveLocalizedModelDescription(model, $i18n.language)
 		}));
 
-	$: fuse = new Fuse(modelItems, {
-		keys: ['value', 'tags', 'modelName'],
-		threshold: 0.5
-	});
+	$: fuse = createModelFuse(modelItems, 0.5);
 
 	$: filteredModels = query ? fuse.search(query).map((e) => e.item) : modelItems;
 	let webUploadEnabled: boolean = true;

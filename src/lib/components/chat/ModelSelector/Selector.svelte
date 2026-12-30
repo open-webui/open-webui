@@ -4,7 +4,6 @@
 	import type { CommentsRequest } from '$lib/components/comments/CommentsPanel.svelte';
 	let comments: CommentsRequest | null = null;
 	import { marked } from 'marked';
-	import Fuse from 'fuse.js';
 	import { autoUpdate, computePosition, flip, offset, shift, size } from '@floating-ui/dom';
 
 	import dayjs from '$lib/dayjs';
@@ -14,6 +13,7 @@
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import { flyAndScale } from '$lib/utils/transitions';
+	import { createModelFuse } from '$lib/utils/modelSearch';
 
 	import { getContext, tick } from 'svelte';
 
@@ -268,7 +268,7 @@
 	const getProviderPoolKey = (connection, model: string) =>
 		`${connection.provider}:${connection.idx}:${model}`;
 
-	$: fuse = new Fuse(
+	$: fuse = createModelFuse(
 		items.map((item) => {
 			const _item = {
 				...item,
@@ -278,10 +278,7 @@
 			};
 			return _item;
 		}),
-		{
-			keys: ['value', 'tags', 'modelName'],
-			threshold: 0.4
-		}
+		0.4
 	);
 
 	$: filteredItems = (
