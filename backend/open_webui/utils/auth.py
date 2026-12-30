@@ -480,6 +480,7 @@ async def get_current_user(
         # Scope-backed, so outer middleware (audit) can reuse the resolved user
         request.state.user = user
         request.state.auth_type = 'api_key'
+        request.state.api_key_hash = hashlib.sha256(token.encode()).hexdigest()
         return user
 
     # auth by jwt token
@@ -608,6 +609,16 @@ async def get_current_user_by_api_key(request, api_key: str):
 
     await Users.update_last_active_by_id(user.id)
     return user
+
+
+async def is_api_key_active(user: UserModel, api_key_hash: str) -> bool:
+    """Whether the user still has this API key and may use it."""
+    config_values = await Config.get_many('auth.enable_api_keys', 'user.permissions')
+    if not config_values.get('auth.enable_api_keys') or not await Users.has_api_key_hash(user.id, api_key_hash):
+        return False
+    return user.role == 'admin' or await has_permission(
+        user.id, 'features.api_keys', config_values.get('user.permissions')
+    )
 
 
 VERIFIED_USER_ROLES = {'user', 'admin'}

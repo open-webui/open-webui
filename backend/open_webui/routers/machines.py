@@ -641,6 +641,7 @@ async def _proxy_machine(server_id, path, request, user, *, context, browser_aut
                 return JSONResponse({'error': 'Invalid token'}, status_code=401)
             session_stamp = auth.session_stamp
             sid = None
+        api_key_hash = getattr(request.state, 'api_key_hash', None)
 
     if connection.get('template_id') and safe_path == 'files/preview' and request.method == 'POST':
         page_path = _sanitize_proxy_path(request.query_params.get('path', ''))
@@ -657,6 +658,7 @@ async def _proxy_machine(server_id, path, request, user, *, context, browser_aut
             resource='files',
             session_stamp=session_stamp,
             sid=sid,
+            api_key_hash=api_key_hash,
         )
         base = request.url.path.removesuffix('/files/preview')
         return {'url': f'{base}/browser/view/files/{quote(browser_token, safe="")}/'}
@@ -729,6 +731,7 @@ async def _proxy_machine(server_id, path, request, user, *, context, browser_aut
                     cookies,
                     session_stamp=session_stamp,
                     sid=sid,
+                    api_key_hash=api_key_hash,
                 )
                 response_body = json.dumps(browser_session).encode()
         status_code = upstream_response.status
