@@ -38,6 +38,7 @@ OUTPUT_METADATA_KEYS = {
     'id',
     'original_arguments',
     'display_labels',
+    'embeds',
     'tool_id',
     'tool_type',
     'started_at',
