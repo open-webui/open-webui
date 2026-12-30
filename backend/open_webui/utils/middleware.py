@@ -3117,7 +3117,7 @@ async def process_chat_payload(request, form_data, user, metadata, model):
         if skill_tools_enabled and skill_manifest:
             if not metadata.get('assistant_message_id'):
                 manifests['available_skills'] = (
-                    f'<available_skills>\n{CONTEXT_TAG_RE.sub(r"&lt;\1&gt;", skill_manifest)}</available_skills>'
+                    '<available_skills>\n' + CONTEXT_TAG_RE.sub(r'&lt;\1&gt;', skill_manifest) + '</available_skills>'
                 )
         elif skill_manifest:
             form_data['messages'] = add_or_update_system_message(
