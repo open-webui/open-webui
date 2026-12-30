@@ -77,22 +77,22 @@
 	});
 	$: hasWidgetPage = !!artifact.data.files?.some((file) => file.path === 'widget.html');
 
-	const sandboxOf = (view: ArtifactView) => (view.closed ? SANDBOX : OPEN_SANDBOX);
-
 	// The page has no origin of its own and runs inside this wrapper. A page's policy can't stop it from
 	// navigating itself, which would carry what it read to another site; the frame around it can.
 	const wrap = (view: ArtifactView) => {
 		const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 		const base = new URL(view.path, window.location.href).href;
 		const page = widget && hasWidgetPage ? 'widget.html' : '';
-		const csp = `default-src 'none'; style-src 'unsafe-inline'; frame-src ${new URL('..', base).href}`;
-		return `<!doctype html>${
-			view.closed ? `<meta http-equiv="Content-Security-Policy" content="${escape(csp)}">` : ''
-		}<style>html,body{margin:0;height:100%}iframe{display:block;width:100%;height:100%;border:0}</style><iframe title="${escape(
+		const csp = view.closed
+			? `default-src 'none'; style-src 'unsafe-inline'; frame-src ${new URL('..', base).href}`
+			: "script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
+		return `<!doctype html><meta http-equiv="Content-Security-Policy" content="${escape(
+			csp
+		)}"><style>html,body{margin:0;height:100%}iframe{display:block;width:100%;height:100%;border:0}</style><iframe title="${escape(
 			artifact.title
 		)}" src="${escape(
 			`${base}${page}?${new URLSearchParams(getContextOfPage())}`
-		)}" sandbox="${sandboxOf(view)}" referrerpolicy="no-referrer" allow="fullscreen"></iframe>`;
+		)}" sandbox="${view.closed ? SANDBOX : OPEN_SANDBOX}" referrerpolicy="no-referrer" allow="fullscreen"></iframe>`;
 	};
 
 	let opening = 0;
@@ -381,6 +381,7 @@
 	<div class="flex h-full items-center justify-center"><Spinner className="size-5" /></div>
 {:else}
 	{#key view.path}
+		<!-- Firefox blocks blob downloads inside a nested sandboxed frame. -->
 		<iframe
 			bind:this={frame}
 			title={artifact.title}
@@ -390,7 +391,7 @@
 					? 'h-full w-full'
 					: 'h-[200%] w-[200%] origin-top-left scale-50 rounded-[2rem] bg-base-0 rtl:origin-top-right'}"
 			style={widget ? 'color-scheme: light' : ''}
-			sandbox={sandboxOf(view)}
+			sandbox={view.closed ? SANDBOX : undefined}
 			srcdoc={wrap(view)}
 			referrerpolicy="no-referrer"
 			allow="fullscreen"
