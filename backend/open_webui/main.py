@@ -2727,7 +2727,7 @@ async def get_app_config(request: Request, response: Response):
                 ),
                 'google_drive': {
                     'client_id': GOOGLE_DRIVE_CLIENT_ID,
-                    'api_key': await get_google_drive_api_key(),
+                    'api_key': await get_google_drive_api_key() if config.get('google_drive.enable') else '',
                 },
                 'onedrive': {
                     'client_id_personal': ONEDRIVE_CLIENT_ID_PERSONAL,
