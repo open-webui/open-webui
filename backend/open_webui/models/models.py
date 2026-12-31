@@ -51,16 +51,15 @@ def normalize_model_tags(tags: Any) -> list[dict[str, str]]:
     return normalized
 
 
-def strip_extracted_content_from_model_knowledge(knowledge: Any) -> Any:
-    """Drop duplicated extracted text from ModelMeta.knowledge."""
+def strip_extracted_content_from_model_knowledge(knowledge: Any) -> list[dict[str, Any]] | None:
+    """Drop non-object entries and duplicated extracted text from ModelMeta.knowledge."""
     if not isinstance(knowledge, list):
-        return knowledge
+        return None if knowledge is None else []
 
     sanitized = []
 
     for item in knowledge:
         if not isinstance(item, dict):
-            sanitized.append(item)
             continue
 
         next_item = item
@@ -170,7 +169,7 @@ class ModelMeta(BaseModel):
     description: str | None = Field(default=None, description='User-facing description of the model.')
     i18n: dict[str, Any] | None = None
     capabilities: dict | None = None
-    knowledge: list[Any] | None = None
+    knowledge: list[dict[str, Any]] | None = None
     subagents: ModelSubagents | None = None
     voice: ModelVoice | None = None
     voice_avatar: ModelVoiceAvatar | None = None

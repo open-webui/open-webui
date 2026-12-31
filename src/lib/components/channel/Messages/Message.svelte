@@ -215,7 +215,12 @@
 		loadMessageData();
 	}
 
+	$: messageFiles = Array.isArray(message?.data?.files)
+		? message.data.files.filter((file) => file && typeof file === 'object' && !Array.isArray(file))
+		: [];
 	$: messageOutput = Array.isArray(message?.data?.output) ? message.data.output : [];
+	$: appEmbeds = Array.isArray(message?.data?.app?.embeds) ? message.data.app.embeds : [];
+	$: appActions = Array.isArray(message?.data?.app?.actions) ? message.data.app.actions : [];
 	$: hasStructuredOutput = buildOutputDisplayItems(messageOutput).length > 0;
 </script>
 
@@ -605,25 +610,30 @@
 						<div class=" my-2">
 							<Skeleton />
 						</div>
-					{:else if (message?.data?.files ?? []).length > 0}
+					{:else if messageFiles.length > 0}
 						<div class="my-2.5 w-full flex overflow-x-auto gap-2 flex-wrap">
-							{#each message.data.files.filter(Boolean) as file}
+							{#each messageFiles as file}
+								{@const url = typeof file.url === 'string' ? file.url : ''}
+								{@const contentType =
+									typeof file.content_type === 'string' ? file.content_type : ''}
+								{@const name = typeof file.name === 'string' ? file.name : ''}
+								{@const type = typeof file.type === 'string' ? file.type : ''}
 								{@const fileUrl =
-									file.url?.startsWith('data') || file.url?.startsWith('http')
-										? file.url
-										: `${WEBUI_API_BASE_URL}/files/${file.url}${file?.content_type ? '/content' : ''}`}
+									url.startsWith('data') || url.startsWith('http')
+										? url
+										: `${WEBUI_API_BASE_URL}/files/${url}${contentType ? '/content' : ''}`}
 								<div>
-									{#if file.type === 'image' || (file?.content_type ?? '').startsWith('image/')}
-										<Image src={fileUrl} alt={file.name} imageClassName=" max-h-96 rounded-lg" />
-									{:else if file.type === 'video' || (file?.content_type ?? '').startsWith('video/')}
+									{#if (type === 'image' || contentType.startsWith('image/')) && url}
+										<Image src={fileUrl} alt={name} imageClassName=" max-h-96 rounded-lg" />
+									{:else if (type === 'video' || contentType.startsWith('video/')) && url}
 										<video src={fileUrl} controls class=" max-h-96 rounded-lg"></video>
 									{:else}
 										<FileItem
 											item={file}
-											url={file.url}
-											name={file.name}
-											type={file.type}
-											size={file?.size}
+											{url}
+											{name}
+											{type}
+											size={Number.isFinite(file.size) ? file.size : undefined}
 											small={true}
 										/>
 									{/if}
@@ -706,14 +716,14 @@
 							</slot>
 						</div>
 
-						{#if message.app_id && (message?.data?.app?.embeds?.length || message?.data?.app?.actions?.length)}
+						{#if message.app_id && (appEmbeds.length || appActions.length)}
 							<div class="mt-2">
 								<AppChannelReply
 									on:reply
 									appId={message.app_id}
 									channelId={channel.id}
 									source={message}
-									reply={{ embeds: message.data.app.embeds, actions: message.data.app.actions }}
+									reply={{ embeds: appEmbeds, actions: appActions }}
 								/>
 							</div>
 						{/if}

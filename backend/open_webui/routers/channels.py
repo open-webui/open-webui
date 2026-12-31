@@ -1,5 +1,6 @@
 import base64
 import logging
+import math
 import time
 import uuid
 from typing import Optional
@@ -1328,7 +1329,8 @@ async def has_access_to_message_files(
         return entries is None
 
     # The author may have lost access since posting; only additions need permission.
-    existing_entries = ((message.data or {}).get('files') or []) if message else []
+    raw_existing = message.data.get('files') if message and isinstance(message.data, dict) else None
+    existing_entries = raw_existing if isinstance(raw_existing, list) else []
     added_entries = [entry for entry in entries if entry not in existing_entries]
     return len(await get_accessible_message_files(added_entries, user, db=db)) == len(added_entries)
 
@@ -1424,19 +1426,23 @@ async def model_response_handler(request, channel, message, user, db=None):
 
                     thread_message_files = (
                         await get_accessible_message_files(
-                            (thread_message.data or {}).get('files'), message_user, db=db
+                            thread_message.data.get('files') if isinstance(thread_message.data, dict) else None,
+                            message_user,
+                            db=db,
                         )
                         if message_user
                         else []
                     )
                     for file in thread_message_files:
                         if file.get('type', '') == 'image':
-                            images.append(file.get('url', ''))
-                        elif file.get('content_type', '').startswith('image/'):
-                            image = await get_image_base64_from_file_id(file.get('id', ''), user=user)
-                            if image:
-                                images.append(image)
-                        elif file.get('id'):
+                            if isinstance(file.get('url'), str) and file['url']:
+                                images.append(file['url'])
+                        elif isinstance(file.get('content_type'), str) and file['content_type'].startswith('image/'):
+                            if isinstance(file.get('id'), str) and file['id']:
+                                image = await get_image_base64_from_file_id(file['id'], user=user)
+                                if image:
+                                    images.append(image)
+                        elif isinstance(file.get('id'), str) and file['id']:
                             files.append(file)
 
                 thread_history_string = '\n\n'.join(thread_history)
@@ -1586,6 +1592,33 @@ async def new_message_handler(request: Request, id: str, form_data: MessageForm,
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=ERROR_MESSAGES.DEFAULT())
 
 
+def normalize_user_message_data(data: Optional[dict]) -> Optional[dict]:
+    """Keep only validated file attachments on user-submitted channel messages."""
+    if data is None:
+        return None
+    if 'files' not in data:
+        return {}
+    files = data['files']
+    if files is None:
+        return {'files': []}
+    if not isinstance(files, list):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=ERROR_MESSAGES.DEFAULT())
+    string_fields = ('id', 'type', 'url', 'name', 'content_type')
+    for entry in files:
+        if not isinstance(entry, dict) or any(
+            entry.get(field) is not None and not isinstance(entry.get(field), str) for field in string_fields
+        ):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=ERROR_MESSAGES.DEFAULT())
+        size = entry.get('size')
+        if size is not None and (
+            isinstance(size, bool)
+            or not isinstance(size, (int, float))
+            or (isinstance(size, float) and not math.isfinite(size))
+        ):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=ERROR_MESSAGES.DEFAULT())
+    return {'files': files}
+
+
 @router.post('/{id}/messages/post', response_model=Optional[MessageModel])
 async def post_new_message(
     request: Request,
@@ -1598,15 +1631,15 @@ async def post_new_message(
     await check_channels_access(request, user)
     # Message metadata is set by the server only.
     form_data.meta = None
+    form_data.data = normalize_user_message_data(form_data.data)
 
     try:
         message, channel = await new_message_handler(request, id, form_data, user, db)
         try:
-            if files := message.data.get('files', []):
+            if isinstance(message.data, dict) and (files := message.data.get('files', [])):
                 for file in files:
-                    await Channels.set_file_message_id_in_channel_by_id(
-                        channel.id, file.get('id', ''), message.id, db=db
-                    )
+                    if file_id := file.get('id'):
+                        await Channels.set_file_message_id_in_channel_by_id(channel.id, file_id, message.id, db=db)
         except Exception as e:
             log.debug(e)
 
@@ -1889,6 +1922,7 @@ async def update_message_by_id(
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())
 
     form_data.meta = None
+    form_data.data = normalize_user_message_data(form_data.data)
 
     if not await has_access_to_message_files(message, (form_data.data or {}).get('files'), user, db=db):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())

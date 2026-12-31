@@ -21,6 +21,12 @@ def normalize_canvas_data(data: dict | None) -> dict:
     """The canvas maps, with the text search reads: node text and labels, edge labels."""
     data = data if isinstance(data, dict) else {}
     canvas = {key: data[key] if isinstance(data.get(key), dict) else {} for key in CANVAS_MAPS}
+    canvas['nodes'] = {node_id: node for node_id, node in canvas['nodes'].items() if isinstance(node, dict)}
+    canvas['edges'] = {
+        edge_id: edge
+        for edge_id, edge in canvas['edges'].items()
+        if isinstance(edge, dict) and isinstance(edge.get('fromNode'), str) and isinstance(edge.get('toNode'), str)
+    }
     words = [
         element.get(field)
         for key in ('nodes', 'edges')

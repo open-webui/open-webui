@@ -299,7 +299,7 @@ function getResourceFromToolOutput(callItem?: OutputItem, resultItem?: OutputIte
 
 /** The method a manage_ tool was called with. */
 function getToolMethod(item: OutputItem): string | undefined {
-	if (!item.name?.startsWith('manage_')) return undefined;
+	if (typeof item.name !== 'string' || !item.name.startsWith('manage_')) return undefined;
 	const args = parseJSONStringValue(item.arguments);
 	// Arguments still streaming in are not valid JSON yet, but the method comes first.
 	const method =
@@ -499,6 +499,7 @@ export function isHiddenToolCall(item: OutputItem): boolean {
 }
 
 export function buildOutputDisplayItems(output: OutputItem[] = []): OutputDisplayItem[] {
+	if (!Array.isArray(output)) return [];
 	const displayItems: OutputDisplayItem[] = [];
 	const currentDetailTokens: OutputDetailToken[] = [];
 	const toolOutputByCallId: Record<string, OutputItem> = {};
@@ -534,7 +535,7 @@ export function buildOutputDisplayItems(output: OutputItem[] = []): OutputDispla
 	};
 
 	output.forEach((item, index) => {
-		if (!item) {
+		if (!item || typeof item !== 'object' || Array.isArray(item)) {
 			return;
 		}
 
@@ -711,7 +712,7 @@ export function foldOutputSteps(displayItems: OutputDisplayItem[]): OutputDispla
 }
 
 export function getOutputText(output?: OutputItem[] | null): string {
-	return (output ?? [])
+	return (Array.isArray(output) ? output : [])
 		.filter((item) => item?.type === 'message')
 		.map(getMessageText)
 		.filter((text) => text.trim())

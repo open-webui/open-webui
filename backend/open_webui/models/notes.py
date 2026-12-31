@@ -4,7 +4,7 @@ import time
 import uuid
 from copy import deepcopy
 from html import escape
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 
 import markdown
 from bs4 import BeautifulSoup
@@ -568,6 +568,11 @@ class NoteModel(BaseModel):
     created_at: int  # timestamp in epoch
     updated_at: int  # timestamp in epoch
 
+    @field_validator('title', mode='before')
+    @classmethod
+    def default_title(cls, title: Any) -> Any:
+        return 'Untitled' if title is None else title
+
     @field_validator('data', mode='before')
     @classmethod
     def sanitize_data(cls, data):
@@ -1037,9 +1042,10 @@ class NoteTable:
                         form_data.page_generation,
                         form_data.page_revision,
                     )
+                title = changes['title'] if changes.get('title') is not None else note.title
                 data = normalize_pages(
                     {**data, **{k: v for k, v in incoming.items() if k not in ('content', 'files')}},
-                    changes.get('title', note.title),
+                    title,
                 )
                 added_tags, removed_tags = [], []
                 if 'content' in incoming:
@@ -1053,7 +1059,7 @@ class NoteTable:
                         (previous_inline & text_tags.keys()) | {get_tag_id(name) for name in added_tags}
                     )
                 values = {'data': data, 'updated_at': max(time.time_ns(), (previous_updated_at or 0) + 1)}
-                if 'title' in changes:
+                if changes.get('title') is not None:
                     values['title'] = changes['title']
                 if 'meta' in changes:
                     values['meta'] = merge_note_meta(note.meta, changes['meta'])

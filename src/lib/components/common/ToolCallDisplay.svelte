@@ -578,14 +578,14 @@
 
 	<!-- Files display (images etc.) when done -->
 	{#if isDone}
-		{#if typeof files === 'object'}
-			{#each files ?? [] as file, idx}
+		{#if Array.isArray(files)}
+			{#each files as file, idx}
 				{#if typeof file === 'string'}
 					{#if file.startsWith('data:image/')}
 						<Image id={`${componentId}-tool-call-result-${idx}`} src={file} alt="Image" />
 					{/if}
 				{:else if typeof file === 'object' && file !== null}
-					{#if (file.type === 'image' || (file?.content_type ?? '').startsWith('image/')) && file.url}
+					{#if (file.type === 'image' || (typeof file.content_type === 'string' && file.content_type.startsWith('image/'))) && typeof file.url === 'string' && file.url}
 						<Image id={`${componentId}-tool-call-result-${idx}`} src={file.url} alt="Image" />
 					{/if}
 				{/if}

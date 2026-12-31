@@ -318,6 +318,13 @@ def get_app_message_data(message):
         author = {'type': 'model', 'id': meta['model_id']}
     else:
         author = {'type': 'user', 'id': message.user_id}
+    data = message.data if isinstance(message.data, dict) else {}
+    files = data.get('files')
+    app_data = data.get('app') if message.app_id else None
+    if not isinstance(app_data, dict):
+        app_data = {}
+    actions = app_data.get('actions')
+    embeds = app_data.get('embeds')
     return {
         'id': message.id,
         'channel_id': message.channel_id,
@@ -325,9 +332,9 @@ def get_app_message_data(message):
         'content': message.content,
         'parent_id': message.parent_id,
         'reply_to_id': message.reply_to_id,
-        'files': (message.data or {}).get('files', []),
-        'actions': (message.data or {}).get('app', {}).get('actions', []),
-        'embeds': (message.data or {}).get('app', {}).get('embeds', []),
+        'files': files if isinstance(files, list) else [],
+        'actions': actions if isinstance(actions, list) else [],
+        'embeds': embeds if isinstance(embeds, list) else [],
         'created_at': str(message.created_at),
         'updated_at': str(message.updated_at),
         'etag': str(message.updated_at),
