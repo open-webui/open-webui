@@ -50,7 +50,6 @@ from open_webui.routers.retrieval import (
 )
 from open_webui.storage.provider import Storage
 from open_webui.utils.access_control import filter_allowed_access_grants, has_permission, validate_access_grants
-from open_webui.utils.access_control.files import has_access_to_file
 from open_webui.utils.auth import get_admin_user, get_verified_user, get_verified_user_by_id
 from open_webui.utils.json_codec import JSONCodec
 from pydantic import BaseModel, Field
@@ -1608,13 +1607,11 @@ async def add_file_to_knowledge_by_id(
             detail=ERROR_MESSAGES.FILE_NOT_PROCESSED,
         )
 
-    # KB write-access alone is not enough — caller must also be able to read the file.
     if file.user_id != user.id and user.role != 'admin':
-        if not await has_access_to_file(file.id, 'read', user, db=db):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=ERROR_MESSAGES.ACCESS_PROHIBITED,
-            )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=ERROR_MESSAGES.ACCESS_PROHIBITED,
+        )
 
     already_linked = await Knowledges.has_file(knowledge_id=id, file_id=form_data.file_id, db=db)
     if not already_linked:
@@ -2255,10 +2252,9 @@ async def add_files_to_knowledge_batch(
             detail=f'File {missing_ids[0]} not found',
         )
 
-    # Per-file read-access check — same gate as the single-file endpoint.
     if user.role != 'admin':
         for file in files:
-            if file.user_id != user.id and not await has_access_to_file(file.id, 'read', user, db=db):
+            if file.user_id != user.id:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail=ERROR_MESSAGES.ACCESS_PROHIBITED,
