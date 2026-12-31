@@ -63,6 +63,7 @@ from open_webui.utils.payload import (
     apply_model_params_to_body_openai,
     apply_system_prompt_to_body,
     normalize_payload_keys,
+    remove_model_fallback_params,
 )
 from open_webui.utils.response import convert_responses_usage_to_chat_completions, get_responses_finish_reason
 from open_webui.utils.secrets import resolve_secret
@@ -436,6 +437,8 @@ async def get_anthropic_request_target(request: Request, form_data: dict, user: 
         raise HTTPException(status_code=400, detail='model is required')
 
     payload = {**form_data}
+    if user.role != 'admin':
+        remove_model_fallback_params(payload)
     model_id = requested_model
     model_info = await get_model_info(request, model_id)
     await check_model_access(user, model_info, BYPASS_MODEL_ACCESS_CONTROL)
@@ -1558,6 +1561,16 @@ async def generate_chat_completion(
         if request.app.state.MODELS.get(model_id) is not None:
             tether_model = None
     model_info = None if tether_model is not None else await get_model_info(request, model_id)
+    # Dispatched payloads are already cleaned and may carry admin defaults, unless the chat uses the user's own model.
+    if (
+        user.role != 'admin'
+        and tether_model is None
+        and (
+            not hasattr(request.state, 'bypass_filter')
+            or (metadata and not metadata.get('task') and (metadata.get('model') or {}).get('owner_id') == user.id)
+        )
+    ):
+        remove_model_fallback_params(payload)
 
     # Check model info and override the payload
     if model_info:
@@ -1842,6 +1855,8 @@ async def embeddings(request: Request, form_data: dict, user):
     # Find correct backend url/key based on model
     model_id = form_data.get('model')
     tether_model = await get_tether_model(request, user, model_id)
+    if user.role != 'admin' and tether_model is None:
+        remove_model_fallback_params(form_data)
     relay = None
     if tether_model is not None:
         url, key, api_config = tether_model['base_url'], '', {}
@@ -1974,6 +1989,8 @@ async def responses(
     Routes to the correct upstream backend based on the model field.
     """
     payload = form_data.model_dump(exclude_none=True)
+    if user.role != 'admin':
+        remove_model_fallback_params(payload)
     is_streaming_request = bool(payload.get('stream', False))
 
     model_id = form_data.model
@@ -2097,6 +2114,8 @@ async def proxy(path: str, request: Request, user=Depends(get_verified_user)):
             payload = JSONCodec.loads(body)
         except (JSONCodec.JSONDecodeError, ValueError):
             payload = None
+    if user.role != 'admin' and isinstance(payload, dict) and remove_model_fallback_params(payload):
+        body = JSONCodec.dumps(payload).encode()
     is_streaming_request = bool(payload.get('stream', False)) if isinstance(payload, dict) else False
 
     idx = 0

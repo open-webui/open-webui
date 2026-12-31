@@ -45,6 +45,7 @@ from open_webui.utils.payload import (
     apply_model_params_to_body_openai,
     apply_system_prompt_to_body,
     normalize_payload_keys,
+    remove_model_fallback_params,
 )
 from open_webui.utils.session_pool import cleanup_response, get_client_timeout, get_session, stream_wrapper
 from pydantic import BaseModel, ConfigDict, validator
@@ -979,9 +980,13 @@ async def embed(
     prefix_id = api_config.get('prefix_id')
     form_data.model = strip_provider_model_prefix(form_data.model, prefix_id)
 
+    payload = form_data.model_dump(exclude_none=True)
+    if user.role != 'admin':
+        remove_model_fallback_params(payload)
+
     return await send_request(
         f'{url}/api/embed',
-        payload=form_data.model_dump(exclude_none=True),
+        payload=payload,
         key=key,
         user=user,
         api_config=api_config,
@@ -1199,6 +1204,8 @@ async def generate_chat_completion(
         payload = form_data.model_dump(exclude_none=True)
 
     payload.pop('metadata', None)
+    if user.role != 'admin' and not hasattr(request.state, 'bypass_filter'):
+        remove_model_fallback_params(payload)
 
     model_id = payload['model']
     set_audit_model(model_id)
@@ -1299,6 +1306,8 @@ async def generate_openai_completion(
         raise HTTPException(status_code=400, detail=str(exc))
 
     payload = form_data.model_dump(exclude_none=True, exclude=['metadata'])
+    if user.role != 'admin':
+        remove_model_fallback_params(payload)
 
     model_id = form_data.model
     set_audit_model(model_id)
@@ -1355,6 +1364,8 @@ async def generate_openai_embeddings(
 
     payload = form_data.model_dump(exclude_none=True)
     payload.pop('metadata', None)
+    if user.role != 'admin':
+        remove_model_fallback_params(payload)
 
     model_id = form_data.model
     set_audit_model(model_id)
@@ -1402,6 +1413,8 @@ async def generate_openai_chat_completion(
         raise HTTPException(status_code=400, detail=str(exc))
 
     payload = form_data.model_dump(exclude_none=True, exclude=['metadata'])
+    if user.role != 'admin':
+        remove_model_fallback_params(payload)
 
     model_id = form_data.model
     set_audit_model(model_id)
@@ -1461,6 +1474,8 @@ async def generate_anthropic_messages(
         raise HTTPException(status_code=503, detail=ERROR_MESSAGES.OLLAMA_API_DISABLED)
 
     payload = {**form_data}
+    if user.role != 'admin':
+        remove_model_fallback_params(payload)
     model_id = payload.get('model', '')
     set_audit_model(model_id)
 
@@ -1520,6 +1535,8 @@ async def generate_responses(
         raise HTTPException(status_code=503, detail=ERROR_MESSAGES.OLLAMA_API_DISABLED)
 
     payload = form_data.model_dump()
+    if user.role != 'admin':
+        remove_model_fallback_params(payload)
     model_id = form_data.model
     set_audit_model(model_id)
 

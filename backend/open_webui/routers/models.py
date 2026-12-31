@@ -47,7 +47,7 @@ from open_webui.models.models import (
     ModelResponse,
     Models,
 )
-from open_webui.models.users import Users
+from open_webui.models.users import UserModel, Users
 from open_webui.storage.provider import Storage
 from open_webui.utils.access_control import (
     filter_allowed_access_grants,
@@ -59,6 +59,7 @@ from open_webui.utils.access_control.notes import has_note_access
 from open_webui.utils.auth import get_admin_user, get_verified_user
 from open_webui.utils.chat_variables import get_chat_variables_schema
 from open_webui.utils.models import get_all_models
+from open_webui.utils.payload import remove_model_fallback_params
 from open_webui.utils.validate import BACKGROUND_IMAGE_MAX_BYTES, validate_background_image
 from open_webui.utils.voice_avatar import (
     ANIMATION_MAX_BYTES,
@@ -77,6 +78,26 @@ router = APIRouter()
 
 def model_response(model):
     return model.model_dump() if model is not None else None
+
+
+def _check_model_fallback_params(form: ModelForm, previous: ModelModel | None, user: UserModel) -> None:
+    if user.role == 'admin':
+        return
+
+    def remove_fallback_params(params: dict) -> dict:
+        fallback_params = remove_model_fallback_params(params)
+        for control_key, control in params.get('model_controls', {}).items():
+            for option_key, option in control['options'].items():
+                for key, value in remove_model_fallback_params(option['params']).items():
+                    fallback_params[f'model_controls.{control_key}.{option_key}.{key}'] = value
+        return fallback_params
+
+    params = form.params.model_dump()
+    fallback_params = remove_fallback_params(params)
+    if previous is None:
+        form.params = ModelParams(**params)
+    elif not fallback_params.items() <= remove_fallback_params(previous.params.model_dump()).items():
+        raise HTTPException(403, 'Only admins can change fallback and model list parameters.')
 
 
 async def _check_model_controls(form, previous, user, request):
@@ -481,6 +502,7 @@ async def create_new_model(
     )
 
     await _check_model_controls(form_data, None, user, request)
+    _check_model_fallback_params(form_data, None, user)
     model = await Models.insert_new_model(form_data, user.id, db=db)
     if not model:
         raise HTTPException(
@@ -712,6 +734,7 @@ async def import_models(
                         existing_model.meta.knowledge if existing_model else None,
                     )
                     await _check_model_controls(imported_model, existing_model, user, request)
+                    _check_model_fallback_params(imported_model, existing_model, user)
                     uploaded = None
                     save_attempted = False
                     try:
@@ -1034,6 +1057,7 @@ async def set_model_version(
     if (user.role != 'admin' or model.user_id != user.id) and model.base_model_id and not form.base_model_id:
         raise HTTPException(403, ERROR_MESSAGES.ACCESS_PROHIBITED)
     await _check_model_controls(form, model, user, request)
+    _check_model_fallback_params(form, model, user)
     await _verify_version_dependencies(request, form, user, db, model.meta.knowledge)
     await _verify_images(request, form.meta, user, model.user_id, db)
     await _verify_voice_avatar(request, form.meta.voice_avatar, user, model.user_id, db)
@@ -1321,6 +1345,7 @@ async def update_model_by_id(
     await _verify_images(request, form_data.meta, user, model.user_id, db, model.meta)
 
     await _check_model_controls(form_data, model, user, request)
+    _check_model_fallback_params(form_data, model, user)
     model = await Models.update_model_by_id(form_data.id, form_data, db=db, user_id=user.id)
     if model:
         await publish_event(

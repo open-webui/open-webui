@@ -303,7 +303,7 @@ from open_webui.utils.models import (
     get_filtered_models,
 )
 from open_webui.routers.openai import get_tether_model, get_tether_models
-from open_webui.utils.payload import apply_chat_model_params
+from open_webui.utils.payload import apply_chat_model_params, remove_model_fallback_params
 from open_webui.utils.oauth import (
     OAuthClientInformationFull,
     OAuthClientManager,
@@ -1771,6 +1771,11 @@ async def chat_completion(
                 else:
                     target_params = model_params
 
+                if user.role != 'admin' and model.get('owner_id') != user.id:
+                    form_data['params'] = dict(form_data['params'])
+                    remove_model_fallback_params(form_data['params'])
+                    remove_model_fallback_params(form_data)
+
                 preset = merge_model_params(default_params, target_params)
                 metadata['model'] = model
                 metadata['params'] = {
@@ -1993,7 +1998,11 @@ async def chat_completion(
             }
 
             # Resolve the model object for this specific model
-            resolved_model = request.app.state.MODELS.get(target_model_id, model)
+            resolved_model = (
+                request.app.state.MODELS.get(target_model_id)
+                or await get_tether_model(request, user, target_model_id)
+                or model
+            )
 
             # Only the first model runs chat-level background tasks;
             # subsequent models only run follow-ups.

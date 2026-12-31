@@ -201,6 +201,32 @@ def remove_open_webui_params(params: dict) -> dict:
     return params
 
 
+def remove_model_fallback_params(payload: dict) -> dict:
+    """Remove the fallback and model list params in place and return them, nested ones as 'extra_body.models'."""
+    fallback_params = {}
+    for key, value in list(payload.items()):
+        if key.casefold() in ('models', 'fallbacks', 'context_window_fallbacks', 'content_policy_fallbacks'):
+            fallback_params[key] = payload.pop(key)
+        elif key.casefold() in ('extra_body', 'custom_params'):
+            if isinstance(value, str):
+                try:
+                    value = JSONCodec.loads(value)
+                except JSONCodec.JSONDecodeError:
+                    continue
+            if not isinstance(value, dict):
+                continue
+            value = dict(value)
+            if nested_params := remove_model_fallback_params(value):
+                for nested_key, nested_value in nested_params.items():
+                    fallback_params[f'{key}.{nested_key}'] = nested_value
+                # An empty dict would replace the one saved on the model.
+                if value:
+                    payload[key] = value
+                else:
+                    del payload[key]
+    return fallback_params
+
+
 def normalize_payload_keys(payload: dict) -> dict:
     """Drop keys that are also there in lowercase, in the payload and its messages."""
     payload = {key: value for key, value in payload.items() if key == key.casefold() or key.casefold() not in payload}
