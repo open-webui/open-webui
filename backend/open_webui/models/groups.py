@@ -495,7 +495,12 @@ class GroupTable:
         return users
 
     async def set_group_user_ids_by_id(
-        self, group_id: str, user_ids: list[str], db: Optional[AsyncSession] = None
+        self,
+        group_id: str,
+        user_ids: list[str],
+        db: Optional[AsyncSession] = None,
+        *,
+        changes: Optional[dict] = None,
     ) -> None:
         async with hierarchy_transaction() as session:
             if not await session.get(Group, group_id):
@@ -504,16 +509,18 @@ class GroupTable:
                 (await session.execute(select(GroupMember.user_id).where(GroupMember.group_id == group_id))).scalars()
             )
             requested = set(user_ids)
+            added = requested - previous
+            removed = previous - requested
+            if changes is not None:
+                changes.update(added_user_ids=list(added), removed_user_ids=list(removed))
             await session.execute(
-                delete(GroupMember).where(
-                    GroupMember.group_id == group_id, GroupMember.user_id.in_(previous - requested)
-                )
+                delete(GroupMember).where(GroupMember.group_id == group_id, GroupMember.user_id.in_(removed))
             )
             now = int(time.time())
             session.add_all(
                 [
                     GroupMember(id=str(uuid.uuid4()), group_id=group_id, user_id=uid, created_at=now, updated_at=now)
-                    for uid in requested - previous
+                    for uid in added
                 ]
             )
             await session.execute(update(Group).where(Group.id == group_id).values(updated_at=now))
@@ -713,7 +720,12 @@ class GroupTable:
         return result
 
     async def remove_users_from_group(
-        self, id: str, user_ids: Optional[list[str]] = None, db: Optional[AsyncSession] = None
+        self,
+        id: str,
+        user_ids: Optional[list[str]] = None,
+        db: Optional[AsyncSession] = None,
+        *,
+        changes: Optional[dict] = None,
     ) -> Optional[GroupModel]:
         async with hierarchy_transaction() as session:
             group = await session.get(Group, id)
@@ -728,6 +740,8 @@ class GroupTable:
                     )
                 ).scalars()
             )
+            if changes is not None:
+                changes.update(removed_user_ids=removed)
             await session.execute(
                 delete(GroupMember).where(GroupMember.group_id == id, GroupMember.user_id.in_(removed))
             )

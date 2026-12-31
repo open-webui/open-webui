@@ -7,6 +7,7 @@ NOTE: This is an experimental implementation and may not fully comply with SCIM 
 
 import hmac
 import logging
+import re
 import time
 import uuid
 from datetime import datetime, timezone
@@ -1014,17 +1015,27 @@ def validate_display_name(display_name: Any) -> None:
         raise GroupHierarchyError('displayName must be a non-empty string')
 
 
-async def validate_user_members(members, db):
+def validate_member_entries(members: Optional[List[Any]]) -> List[str]:
+    """Validate SCIM group member objects and return their user IDs."""
     ids = []
     for member in members or []:
         if not isinstance(member, (dict, SCIMGroupMember)):
             raise GroupHierarchyError('Members must be a list of users.')
         value = member if isinstance(member, dict) else member.model_dump(by_alias=True)
-        if value.get('type') not in (None, 'User') or '/Groups/' in (value.get('$ref') or ''):
+        ref = value.get('$ref')
+        if value.get('type') not in (None, 'User') or (
+            ref is not None and (not isinstance(ref, str) or '/Groups/' in ref)
+        ):
             raise GroupHierarchyError('Only direct User members are supported by SCIM.')
-        if not value.get('value'):
+        member_id = value.get('value')
+        if not isinstance(member_id, str) or not member_id.strip():
             raise GroupHierarchyError('A member user ID is required.')
-        ids.append(value['value'])
+        ids.append(member_id)
+    return ids
+
+
+async def validate_user_members(members, db):
+    ids = validate_member_entries(members)
     if set(await Users.get_valid_user_ids(ids, db=db)) != set(ids):
         raise GroupHierarchyError('One or more member users were not found.')
 
@@ -1207,9 +1218,24 @@ async def patch_group(
             await validate_user_members(operation.value, db)
         if operation.path == 'displayName' and operation.op.lower() == 'replace':
             validate_display_name(operation.value)
-        if operation.path and operation.path.startswith('members[value eq') and operation.op.lower() == 'remove':
-            if not get_quoted_value(operation.path):
-                return scim_error(400, f'Invalid PATCH path: {operation.path}', 'invalidPath')
+        if operation.op.lower() == 'remove':
+            path = operation.path
+            value = operation.value
+            if not path:
+                return scim_error(400, 'Remove requires a path', 'noTarget')
+            if path == 'members':
+                if value is not None:
+                    if not isinstance(value, list):
+                        raise GroupHierarchyError('Members must be a list of users.')
+                    validate_member_entries(value)
+            elif path == 'displayName':
+                return scim_error(400, f'Removing {path} is not supported', 'mutability')
+            elif path.startswith('members['):
+                match = re.fullmatch(r'members\[ *value +eq +"([^"]+)" *\]', path, re.IGNORECASE)
+                if not match or not match.group(1).strip():
+                    return scim_error(400, f'Invalid PATCH path: {path}', 'invalidPath')
+            else:
+                return scim_error(400, f'Unsupported PATCH path: {path}', 'invalidPath')
 
     for operation in patch_data.Operations:
         op = operation.op.lower()
@@ -1237,11 +1263,14 @@ async def patch_group(
                         await Groups.add_users_to_group(group_id, member_ids, db=db)
                         added_member_ids.extend(member_ids)
         elif op == 'remove':
-            if path and path.startswith('members[value eq'):
-                # Remove specific member
-                member_id = get_quoted_value(path)
-                await Groups.remove_users_from_group(group_id, [member_id], db=db)
-                removed_member_ids.append(member_id)
+            changes = {}
+            if path == 'members' and value is None:
+                await Groups.set_group_user_ids_by_id(group_id, [], db=db, changes=changes)
+            else:
+                member_ids = [member['value'] for member in value] if path == 'members' else [get_quoted_value(path)]
+                if member_ids:
+                    await Groups.remove_users_from_group(group_id, member_ids, db=db, changes=changes)
+            removed_member_ids.extend(changes.get('removed_user_ids', []))
 
     # Update group
     updated_group = await Groups.update_group_by_id(group_id, update_form, db=db)
