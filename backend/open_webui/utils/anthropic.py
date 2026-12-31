@@ -243,18 +243,21 @@ def convert_anthropic_payload_to_chat_completions(
                         )
                 elif block_type == 'tool_use':
                     tool_calls.append(
-                        {
-                            'id': block.get('id', ''),
-                            'type': 'function',
-                            'function': {
-                                'name': block.get('name', ''),
-                                'arguments': (
-                                    JSONCodec.dumps(block.get('input', {}))
-                                    if isinstance(block.get('input'), dict)
-                                    else str(block.get('input', '{}'))
-                                ),
+                        _copy_cache_control(
+                            block,
+                            {
+                                'id': block.get('id', ''),
+                                'type': 'function',
+                                'function': {
+                                    'name': block.get('name', ''),
+                                    'arguments': (
+                                        JSONCodec.dumps(block.get('input', {}))
+                                        if isinstance(block.get('input'), dict)
+                                        else str(block.get('input', '{}'))
+                                    ),
+                                },
                             },
-                        }
+                        )
                     )
                 elif block_type == 'tool_result':
                     # Tool results become separate tool messages in OpenAI format
@@ -321,7 +324,9 @@ def convert_anthropic_payload_to_chat_completions(
                                     document_text += f'\n{document_context}'
                                 if document_source.get('type') == 'text' and document_source.get('data'):
                                     document_text += f'\n{document_source["data"]}'
-                                converted_parts.append({'type': 'text', 'text': document_text})
+                                converted_parts.append(
+                                    _copy_cache_control(content_block, {'type': 'text', 'text': document_text})
+                                )
                             elif content_type == 'search_result':
                                 # Convert search results to a text
                                 # representation with source attribution.
@@ -338,7 +343,9 @@ def convert_anthropic_payload_to_chat_completions(
                                     search_text += f'\nSource: {search_url}'
                                 if search_body:
                                     search_text += f'\n{search_body}'
-                                converted_parts.append({'type': 'text', 'text': search_text})
+                                converted_parts.append(
+                                    _copy_cache_control(content_block, {'type': 'text', 'text': search_text})
+                                )
 
                         # Flatten to string when only text parts are present
                         if all(part.get('type') == 'text' for part in converted_parts) and not _has_cache_control(
@@ -364,11 +371,14 @@ def convert_anthropic_payload_to_chat_completions(
                             )
 
                     messages.append(
-                        {
-                            'role': 'tool',
-                            'tool_call_id': block.get('tool_use_id', ''),
-                            'content': tool_content,
-                        }
+                        _copy_cache_control(
+                            block,
+                            {
+                                'role': 'tool',
+                                'tool_call_id': block.get('tool_use_id', ''),
+                                'content': tool_content,
+                            },
+                        )
                     )
 
             # Build the message
@@ -521,12 +531,13 @@ def convert_chat_completions_response_to_anthropic(
             continue
 
         thinking = block.get('thinking') or block.get('content') or block.get('text')
-        if not thinking:
+        signature = block.get('signature')
+        if not thinking and not signature:
             continue
 
-        thinking_block = {'type': 'thinking', 'thinking': thinking}
-        if block.get('signature'):
-            thinking_block['signature'] = block['signature']
+        thinking_block = {'type': 'thinking', 'thinking': thinking or ''}
+        if signature:
+            thinking_block['signature'] = signature
         content.append(thinking_block)
         has_thinking = True
 
@@ -641,6 +652,9 @@ async def convert_chat_completions_stream_to_anthropic(
     # Each text block or tool_use block gets its own index.
     current_block_index = 0
     thinking_block_open = False
+    thinking_signature_emitted = False
+    thinking_block_index = None
+    has_streamed_thinking = False
     text_block_open = False
 
     # Accumulated state for each tool call, keyed by tool call id.
@@ -746,37 +760,108 @@ async def convert_chat_completions_stream_to_anthropic(
                 finish_reason = choices[0].get('finish_reason')
                 message = choices[0].get('message') or {}
 
-                reasoning_content = (
-                    delta.get('reasoning_content')
-                    or delta.get('reasoning')
-                    or delta.get('thinking')
-                    or message.get('reasoning_content')
-                    or message.get('reasoning')
-                )
-                if not reasoning_content:
-                    thinking_blocks = delta.get('thinking_blocks') or message.get('thinking_blocks') or []
-                    for block in thinking_blocks:
-                        if isinstance(block, dict):
-                            reasoning_content = block.get('thinking') or block.get('content') or block.get('text')
+                if not text_block_open and not has_tool_calls:
+                    sources = (delta,) if has_streamed_thinking else (delta, message)
+                    thinking_blocks = []
+                    for source in sources:
+                        source_thinking = source.get('thinking')
+                        raw_blocks = source.get('thinking_blocks') or (
+                            source_thinking.get('blocks') if isinstance(source_thinking, dict) else None
+                        )
+                        thinking_blocks = [
+                            block
+                            for block in (raw_blocks or [])
+                            if isinstance(block, dict)
+                            and (
+                                block.get('data')
+                                if block.get('type') == 'redacted_thinking'
+                                else (
+                                    block.get('thinking')
+                                    or block.get('content')
+                                    or block.get('text')
+                                    or block.get('signature')
+                                )
+                            )
+                        ]
+                        if thinking_blocks:
+                            break
+
+                    if not thinking_blocks:
+                        for source in sources:
+                            source_thinking = source.get('thinking')
+                            reasoning_content = (
+                                source.get('reasoning_content')
+                                or source.get('reasoning')
+                                or (source_thinking if isinstance(source_thinking, str) else None)
+                            )
                             if reasoning_content:
+                                thinking_blocks = [{'type': 'thinking', 'thinking': reasoning_content}]
                                 break
 
-                if reasoning_content and not text_block_open and not has_tool_calls:
-                    if not thinking_block_open:
-                        block_start = {
-                            'type': 'content_block_start',
-                            'index': current_block_index,
-                            'content_block': {'type': 'thinking', 'thinking': ''},
-                        }
-                        yield f'event: content_block_start\ndata: {JSONCodec.dumps(block_start)}\n\n'.encode()
-                        thinking_block_open = True
+                    if thinking_blocks:
+                        has_streamed_thinking = True
+                    for entry_index, block in enumerate(thinking_blocks):
+                        if block.get('type') == 'redacted_thinking':
+                            if thinking_block_open:
+                                block_stop = {'type': 'content_block_stop', 'index': current_block_index}
+                                yield f'event: content_block_stop\ndata: {JSONCodec.dumps(block_stop)}\n\n'.encode()
+                                thinking_block_open = False
+                                current_block_index += 1
 
-                    block_delta = {
-                        'type': 'content_block_delta',
-                        'index': current_block_index,
-                        'delta': {'type': 'thinking_delta', 'thinking': reasoning_content},
-                    }
-                    yield f'event: content_block_delta\ndata: {JSONCodec.dumps(block_delta)}\n\n'.encode()
+                            block_start = {
+                                'type': 'content_block_start',
+                                'index': current_block_index,
+                                'content_block': {'type': 'redacted_thinking', 'data': block['data']},
+                            }
+                            yield f'event: content_block_start\ndata: {JSONCodec.dumps(block_start)}\n\n'.encode()
+                            block_stop = {'type': 'content_block_stop', 'index': current_block_index}
+                            yield f'event: content_block_stop\ndata: {JSONCodec.dumps(block_stop)}\n\n'.encode()
+                            current_block_index += 1
+                            continue
+
+                        thinking = block.get('thinking') or block.get('content') or block.get('text')
+                        signature = block.get('signature')
+                        block_index = block.get('index')
+                        same_index = block_index is not None and block_index == thinking_block_index
+                        index_changed = block_index is not None and thinking_block_index is not None and not same_index
+                        if thinking_block_open and (
+                            index_changed
+                            or (thinking_signature_emitted and (thinking or (entry_index > 0 and not same_index)))
+                        ):
+                            block_stop = {'type': 'content_block_stop', 'index': current_block_index}
+                            yield f'event: content_block_stop\ndata: {JSONCodec.dumps(block_stop)}\n\n'.encode()
+                            thinking_block_open = False
+                            current_block_index += 1
+
+                        if not thinking_block_open:
+                            block_start = {
+                                'type': 'content_block_start',
+                                'index': current_block_index,
+                                'content_block': {'type': 'thinking', 'thinking': ''},
+                            }
+                            yield f'event: content_block_start\ndata: {JSONCodec.dumps(block_start)}\n\n'.encode()
+                            thinking_block_open = True
+                            thinking_signature_emitted = False
+                            thinking_block_index = block_index
+                        elif thinking_block_index is None and block_index is not None:
+                            thinking_block_index = block_index
+
+                        if thinking:
+                            block_delta = {
+                                'type': 'content_block_delta',
+                                'index': current_block_index,
+                                'delta': {'type': 'thinking_delta', 'thinking': thinking},
+                            }
+                            yield f'event: content_block_delta\ndata: {JSONCodec.dumps(block_delta)}\n\n'.encode()
+
+                        if signature:
+                            block_delta = {
+                                'type': 'content_block_delta',
+                                'index': current_block_index,
+                                'delta': {'type': 'signature_delta', 'signature': signature},
+                            }
+                            yield f'event: content_block_delta\ndata: {JSONCodec.dumps(block_delta)}\n\n'.encode()
+                            thinking_signature_emitted = True
 
                 # Handle text content
                 # Anthropic expects text blocks before tool blocks, so skip
