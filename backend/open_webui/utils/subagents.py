@@ -173,14 +173,20 @@ async def queue_user_message(
             if not chat or chat.user_id != user.id:
                 return False
             messages = await ChatMessages.get_messages_map_by_chat_id(chat_id, db=session) or {}
+            if user_message['id'] in messages:
+                return False
             last_id = Chats._last_descendant_id(messages, parent_id)
             if (messages.get(last_id) or {}).get('role') == 'assistant':
                 parent_id = user_message['parentId'] = last_id
             reply = messages.get(parent_id)
             # Checked under the lock the reply's own cleanup takes, so the message can't be left unanswered.
-            if not reply or not (
-                await ChatMessages.has_queued_message(chat_id, parent_id)
-                or (reply.get('done') is False and await has_active_runs(request.app.state.redis, chat_id))
+            if (
+                not reply
+                or (reply.get('user_id') or chat.user_id) != user.id
+                or not (
+                    await ChatMessages.has_queued_message(chat_id, parent_id)
+                    or (reply.get('done') is False and await has_active_runs(request.app.state.redis, chat_id))
+                )
             ):
                 return False
             message = {
