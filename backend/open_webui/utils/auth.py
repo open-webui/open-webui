@@ -19,6 +19,7 @@ import requests
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from fastapi import BackgroundTasks, Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.security.utils import get_authorization_scheme_param
 from open_webui.constants import ERROR_MESSAGES
 from open_webui.env import (
     DATABASE_USER_ACTIVE_STATUS_UPDATE_INTERVAL,
@@ -413,13 +414,10 @@ def create_api_key():
 
 
 def get_http_authorization_cred(auth_header: str | None):
-    if not auth_header:
+    scheme, credentials = get_authorization_scheme_param(auth_header)
+    if not credentials or scheme.lower() != 'bearer':
         return None
-    try:
-        scheme, credentials = auth_header.split(' ')
-        return HTTPAuthorizationCredentials(scheme=scheme, credentials=credentials)
-    except Exception:
-        return None
+    return HTTPAuthorizationCredentials(scheme=scheme, credentials=credentials)
 
 
 def _request_token(request: Request, auth_token: HTTPAuthorizationCredentials | None) -> str | None:
