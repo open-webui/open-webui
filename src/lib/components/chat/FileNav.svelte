@@ -3,7 +3,7 @@
 	export let modelId: string | null = null;
 	export let target: MachineTarget | null | undefined = undefined;
 	import { resolveMachineTarget } from '$lib/apis/machines';
-	import { readDroppedFiles, type DroppedEntry } from '$lib/utils/drop';
+	import { getDragData, readDroppedFiles, setDragData, type DroppedEntry } from '$lib/utils/drop';
 	import type { MachineContext } from '$lib/types';
 	import type { MachineTarget } from '$lib/apis/machines';
 	import { gitRequest, type GitStatus, type GitFile } from '$lib/apis/machines/git';
@@ -1663,7 +1663,7 @@
 		const machine = selectedMachine;
 		if (selectedFile || !machine || !currentWritable) return;
 
-		const rawMove = e.dataTransfer?.getData('application/x-machine-file-move');
+		const rawMove = getDragData(e.dataTransfer, 'application/x-machine-file-move');
 		if (rawMove) {
 			try {
 				const data = JSON.parse(rawMove);
@@ -2087,7 +2087,7 @@
 				filesystemFile({ ...entry, path: entry.fullPath }, effectiveMachineId!, chatId ?? null)
 			);
 		if (attachments.length)
-			event.dataTransfer?.setData('application/x-machine-file', JSON.stringify(attachments));
+			setDragData(event, 'application/x-machine-file', JSON.stringify(attachments));
 	};
 
 	$: selectedCount = selectedEntries.size;

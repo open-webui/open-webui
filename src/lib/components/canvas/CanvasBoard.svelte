@@ -39,6 +39,7 @@
 		type CanvasStroke
 	} from '$lib/apis/canvases';
 	import { convertHeicToJpeg, isHeicImage } from '$lib/utils';
+	import { getDragData } from '$lib/utils/drop';
 	import { CanvasSession, type CanvasPerson } from './session';
 	import { FileLinks } from './fileLinks';
 	import {
@@ -1443,7 +1444,7 @@
 			event.preventDefault();
 	}}
 	on:drop={(event) => {
-		const onMachine = event.dataTransfer?.getData('application/x-machine-file');
+		const onMachine = getDragData(event.dataTransfer, 'application/x-machine-file');
 		const files = onMachine
 			? machineFiles(JSON.parse(onMachine))
 			: localFiles(event.dataTransfer?.files);
