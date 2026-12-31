@@ -402,9 +402,15 @@ def marked_id(node: dict) -> str | None:
     return on['id'] if box[2] > 0 and box[3] > 0 else None
 
 
-def refit_ink(nodes: dict) -> None:
+def _check_budget(deadline: float | None) -> None:
+    if deadline is not None and time.monotonic() > deadline:
+        raise CanvasOperationError(f'Operations exceeded {OPERATIONS_BUDGET_SECONDS}s, send fewer at once')
+
+
+def refit_ink(nodes: dict, deadline: float | None = None) -> None:
     """Move and stretch drawings with the elements they mark. Keep in step with refitInk in elements.ts."""
     for id, node in nodes.items():
+        _check_budget(deadline)
         target = nodes.get(marked_id(node))
         if not target or not _box(node):
             continue
@@ -442,10 +448,6 @@ def apply_operations(data: dict, operations: list[dict], user_id: str) -> tuple[
     deadline = time.monotonic() + OPERATIONS_BUDGET_SECONDS
     added = 0
 
-    def check_budget():
-        if time.monotonic() > deadline:
-            raise CanvasOperationError(f'Operations exceeded {OPERATIONS_BUDGET_SECONDS}s, send fewer at once')
-
     def count_added():
         nonlocal added
         added += 1
@@ -461,7 +463,7 @@ def apply_operations(data: dict, operations: list[dict], user_id: str) -> tuple[
         if not isinstance(id, str) or id in nodes or id in edges:
             raise CanvasOperationError(f'Id "{id}" is already used on this canvas')
         node = _clean_node(node)
-        if needs_place(node) and 'layout' not in node:
+        if needs_place(node) and not node.get('layout'):
             node['layout'] = {'batch': added_batch, 'direction': 'TB'}
         nodes[id] = {**node, **stamp}
         return id
@@ -548,7 +550,7 @@ def apply_operations(data: dict, operations: list[dict], user_id: str) -> tuple[
         laid_out = {}
         depth: dict[str, int] = {}
         for id in ids:
-            check_budget()
+            _check_budget(deadline)
             node = nodes[id]
             layout = {'batch': batch, 'direction': direction or 'TB'}
             if node.get('type') == 'group' and boxes[id]:
@@ -578,7 +580,7 @@ def apply_operations(data: dict, operations: list[dict], user_id: str) -> tuple[
         try:
             if not isinstance(operation, dict):
                 raise CanvasOperationError('Each operation is an object with an action')
-            check_budget()
+            _check_budget(deadline)
             action = operation.get('action')
             if action == 'add_node':
                 applied.append({'action': action, 'id': add_node(operation.get('node') or {})})
@@ -642,8 +644,9 @@ def apply_operations(data: dict, operations: list[dict], user_id: str) -> tuple[
         except CanvasOperationError as e:
             raise CanvasOperationError(f'Operation {index}: {e}') from None
 
-    place_unplaced(nodes, edges)
-    refit_ink(nodes)
+    _check_budget(deadline)
+    place_unplaced(nodes, edges, deadline=deadline)
+    refit_ink(nodes, deadline=deadline)
     return {**data, 'nodes': nodes, 'edges': edges}, applied
 
 
@@ -796,28 +799,30 @@ SMALLEST = {'sticky': (96, 96)}
 SMALLEST_BOX = (64, 36)
 
 
-def _rank(ids: list[str], edges: dict) -> dict[str, int]:
+def _rank(ids: list[str], edges: list[tuple[str, str]]) -> dict[str, int]:
     """Longest path from the sources, so arrows point down the ranks; edges back up a cycle are skipped."""
-    in_batch = set(ids)
     out: dict[str, list[str]] = {}
-    for edge in edges.values():
-        if edge['fromNode'] in in_batch and edge['toNode'] in in_batch and edge['fromNode'] != edge['toNode']:
-            out.setdefault(edge['fromNode'], []).append(edge['toNode'])
-    state: dict[str, str] = {}
+    for from_node, to_node in edges:
+        out.setdefault(from_node, []).append(to_node)
+    visited: set[str] = set()
     order: list[str] = []
-
-    def visit(id: str):
-        if id in state:
-            return
-        state[id] = 'visiting'
-        for next in out.get(id, []):
-            if state.get(next) != 'visiting':
-                visit(next)
-        state[id] = 'done'
-        order.append(id)
-
-    for id in ids:
-        visit(id)
+    for start in ids:
+        if start in visited:
+            continue
+        stack: list[tuple[str, int]] = [(start, 0)]
+        visited.add(start)
+        while stack:
+            id, index = stack[-1]
+            targets = out.get(id, [])
+            if index < len(targets):
+                stack[-1] = (id, index + 1)
+                next = targets[index]
+                if next not in visited:
+                    visited.add(next)
+                    stack.append((next, 0))
+            else:
+                order.append(id)
+                stack.pop()
     position = {id: index for index, id in enumerate(order)}
     rank: dict[str, int] = {}
     for id in reversed(order):
@@ -833,13 +838,17 @@ def needs_place(node: dict) -> bool:
     return node.get('type') in ('text', 'ref', 'file', 'html', 'group') and node.get('x') is None
 
 
-def place_unplaced(nodes: dict, edges: dict) -> None:
+def place_unplaced(nodes: dict, edges: dict, deadline: float | None = None) -> None:
     """Give every node still waiting for a place one, beside what is already placed."""
     # A box someone added without a place, before boxes were marked for layout, is laid out too.
     for id, node in nodes.items():
-        if needs_place(node) and 'layout' not in node:
+        if needs_place(node) and (not isinstance(node.get('layout'), dict) or not node['layout']):
             nodes[id] = {**node, 'layout': {'batch': 'unplaced', 'direction': 'TB'}}
-    pending = [(id, node) for id, node in nodes.items() if node.get('layout') and node.get('x') is None]
+    pending = [
+        (id, node)
+        for id, node in nodes.items()
+        if isinstance(node.get('layout'), dict) and node['layout'] and node.get('x') is None
+    ]
     if not pending:
         return
     sizes = {
@@ -855,10 +864,31 @@ def place_unplaced(nodes: dict, edges: dict) -> None:
     origin_x = right
 
     batches: dict[str, list] = {}
+    node_batch: dict[str, str] = {}
     for id, node in pending:
-        batches.setdefault(node['layout']['batch'], []).append((id, node))
+        batch_id = node['layout'].get('batch')
+        if not isinstance(batch_id, str) or not batch_id:
+            batch_id = 'unplaced'
+            node = {**node, 'layout': {**node['layout'], 'batch': batch_id}}
+            nodes[id] = node
+        batches.setdefault(batch_id, []).append((id, node))
+        if node.get('type') != 'group':
+            node_batch[id] = batch_id
 
-    for batch in batches.values():
+    if not node_batch:
+        return
+    batch_edges: dict[str, list[tuple[str, str]]] = {}
+    for edge in edges.values():
+        from_node, to_node = edge['fromNode'], edge['toNode']
+        if (
+            from_node != to_node
+            and (batch_id := node_batch.get(from_node)) is not None
+            and node_batch.get(to_node) == batch_id
+        ):
+            batch_edges.setdefault(batch_id, []).append((from_node, to_node))
+
+    for batch_id, batch in batches.items():
+        _check_budget(deadline)
         members = [(id, node) for id, node in batch if node.get('type') != 'group']
         if not members:
             continue
@@ -876,7 +906,7 @@ def place_unplaced(nodes: dict, edges: dict) -> None:
         else:
             across_first = members[0][1]['layout'].get('direction', 'TB') == 'TB'
             ids = [id for id, _ in members]
-            rank = _rank(ids, edges)
+            rank = _rank(ids, batch_edges.get(batch_id, []))
             ranks: dict[int, list[str]] = {}
             for id in ids:
                 ranks.setdefault(rank[id], []).append(id)
@@ -913,6 +943,7 @@ def place_unplaced(nodes: dict, edges: dict) -> None:
         for id, node in batch:
             if node.get('type') != 'group':
                 continue
+            _check_budget(deadline)
             inside = [boxes[member] for member in node['layout'].get('members', []) if member in boxes]
             if not inside:
                 nodes[id] = {**node, 'x': round(origin_x), 'y': round(top), 'width': gap * 4, 'height': gap * 2}
