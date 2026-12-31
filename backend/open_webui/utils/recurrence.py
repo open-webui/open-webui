@@ -199,15 +199,27 @@ async def next_n_runs_ns(s: str, n: int = 5, tz: str = None) -> list[int]:
     return result
 
 
+def rrule_intervals(rrules: list[str], skip_invalid: bool = False) -> list[Optional[int]]:
+    """Approximate intervals in seconds for a batch of RRULEs."""
+    now = datetime.now()
+    intervals = []
+    for rrule in rrules:
+        stripped = '\n'.join(part for part in rrule.split() if not part.upper().startswith('DTSTART')) or rrule
+        try:
+            occurrences = _next_occurrences(stripped, now, 2)
+        except Exception:
+            if not skip_invalid:
+                raise
+            intervals.append(-1)
+            continue
+        intervals.append(int((occurrences[1] - occurrences[0]).total_seconds()) if len(occurrences) >= 2 else None)
+    return intervals
+
+
 async def rrule_interval_seconds(s: str) -> Optional[int]:
     """Approximate interval between recurrences in seconds.
 
     Returns None for one-shot (COUNT=1) schedules or rules
     with fewer than two future occurrences.
     """
-    s = '\n'.join(part for part in s.split() if not part.upper().startswith('DTSTART')) or s
-    now = datetime.now()
-    occurrences = await evaluate_recurrence(_next_occurrences, s, now, 2)
-    if len(occurrences) < 2:
-        return None
-    return int((occurrences[1] - occurrences[0]).total_seconds())
+    return (await evaluate_recurrence(rrule_intervals, [s]))[0]

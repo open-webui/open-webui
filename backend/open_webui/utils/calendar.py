@@ -100,30 +100,38 @@ def expand_recurring_event(
     return instances
 
 
+def _expand_recurring_events(
+    events: list[dict],
+    start_ns: int,
+    end_ns: int,
+    tz: str | None,
+    max_instances: int,
+) -> list[list[dict]]:
+    # An imported event repeats in its own timezone.
+    return [
+        expand_recurring_event(event, start_ns, end_ns, (event.get('data') or {}).get('tzid') or tz, max_instances)
+        for event in events
+    ]
+
+
 async def expand_events(events: list, start_ns: int, end_ns: int, tz: str | None) -> list[dict]:
     """List each event once per occurrence in the range. Repeating events share MAX_EXPANDED_OCCURRENCES evenly."""
-    recurring_count = sum(1 for event in events if event.rrule)
-    max_instances = max(1, min(5000, MAX_EXPANDED_OCCURRENCES // max(recurring_count, 1)))
+    event_dicts = [event.model_dump() for event in events]
+    recurring = [event_dict for event_dict in event_dicts if event_dict.get('rrule')]
+    if not recurring:
+        return event_dicts
+    max_instances = max(1, min(5000, MAX_EXPANDED_OCCURRENCES // len(recurring)))
+    try:
+        expanded_groups = await evaluate_recurrence(
+            _expand_recurring_events, recurring, start_ns, end_ns, tz, max_instances
+        )
+    except RecurrenceEvaluationTimeout:
+        log.warning('Timed out expanding %s recurring calendar events', len(recurring))
+        return event_dicts
+    groups = iter(expanded_groups)
     expanded = []
-    for event in events:
-        event_dict = event.model_dump()
-        if not event.rrule:
-            expanded.append(event_dict)
-            continue
-        try:
-            # An imported event repeats in its own timezone.
-            instances = await evaluate_recurrence(
-                expand_recurring_event,
-                event_dict,
-                start_ns,
-                end_ns,
-                (event.data or {}).get('tzid') or tz,
-                max_instances,
-            )
-        except RecurrenceEvaluationTimeout:
-            log.warning(f'Timed out expanding RRULE for event {event.id}: {event.rrule}')
-            instances = [event_dict]
-        expanded.extend(instances)
+    for event_dict in event_dicts:
+        expanded.extend(next(groups) if event_dict.get('rrule') else [event_dict])
     return expanded
 
 
