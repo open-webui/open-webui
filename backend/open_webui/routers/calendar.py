@@ -4,6 +4,8 @@ import hmac
 import logging
 import secrets
 import time
+import weakref
+from collections import OrderedDict
 from typing import Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile, status
@@ -59,6 +61,10 @@ log = logging.getLogger(__name__)
 router = APIRouter()
 
 SCHEDULED_TASKS_CALENDAR_ID = '__scheduled_tasks__'
+PUBLISHED_ICS_CACHE_MAX_ITEMS = 16
+PUBLISHED_ICS_CACHE_MAX_BYTES = 32 * 1024 * 1024
+_published_ics_cache: OrderedDict[str, tuple[str, bytes]] = OrderedDict()
+_published_ics_locks: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()
 
 
 async def check_calendar_permission(request: Request, user):
@@ -763,6 +769,7 @@ async def unpublish_calendar(request: Request, calendar_id: str, user: UserModel
     await check_calendar_permission(request, user)
     await _check_calendar_owner(calendar_id, user)
     cal = await Calendars.update_calendar_data(calendar_id, 'publish', None)
+    _published_ics_cache.pop(calendar_id, None)
     await publish_event(request, EVENTS.CALENDAR_UPDATED, actor=user, subject_id=cal.id, data={'name': cal.name})
     return _hide_calendar_secrets(cal, user)
 
@@ -787,13 +794,44 @@ async def get_published_calendar(request: Request, calendar_id: str, token: str)
     ):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
 
-    body = build_ics(cal, await CalendarEvents.get_events_by_calendar(calendar_id), owner.timezone)
-    # DTSTAMP is the time of the request, so it stays out of the ETag
-    stable_body = b''.join(line for line in body.splitlines(keepends=True) if not line.startswith(b'DTSTAMP'))
-    etag = f'W/"{hashlib.sha256(stable_body).hexdigest()}"'
+    count, latest = await CalendarEvents.get_events_version_by_calendar(calendar_id)
+    version_key = '\0'.join((cal.name, owner.timezone or '', str(count), str(latest))).encode()
+    etag = f'W/"{hashlib.sha256(version_key).hexdigest()}"'
     headers = {'ETag': etag, 'Cache-Control': 'private, no-cache'}
     if request.headers.get('If-None-Match') == etag:
         return Response(status_code=304, headers=headers)
+
+    if request.method == 'HEAD':
+        response = Response(media_type='text/calendar; charset=utf-8', headers=headers)
+        del response.headers['Content-Length']
+        return response
+
+    entry = _published_ics_cache.get(calendar_id)
+    if entry and entry[0] == etag:
+        _published_ics_cache.move_to_end(calendar_id)
+        return Response(content=entry[1], media_type='text/calendar; charset=utf-8', headers=headers)
+
+    async with _published_ics_locks.setdefault(calendar_id, asyncio.Lock()):
+        entry = _published_ics_cache.get(calendar_id)
+        if entry and entry[0] == etag:
+            _published_ics_cache.move_to_end(calendar_id)
+            return Response(content=entry[1], media_type='text/calendar; charset=utf-8', headers=headers)
+        events = await CalendarEvents.get_events_by_calendar(calendar_id)
+        latest = max((event.updated_at for event in events), default=0)
+        version_key = '\0'.join((cal.name, owner.timezone or '', str(len(events)), str(latest))).encode()
+        etag = f'W/"{hashlib.sha256(version_key).hexdigest()}"'
+        headers['ETag'] = etag
+        body = await asyncio.to_thread(build_ics, cal, events, owner.timezone)
+        if len(body) <= PUBLISHED_ICS_CACHE_MAX_BYTES:
+            _published_ics_cache[calendar_id] = (etag, body)
+            _published_ics_cache.move_to_end(calendar_id)
+            while (
+                len(_published_ics_cache) > PUBLISHED_ICS_CACHE_MAX_ITEMS
+                or sum(len(item[1]) for item in _published_ics_cache.values()) > PUBLISHED_ICS_CACHE_MAX_BYTES
+            ):
+                _published_ics_cache.popitem(last=False)
+        else:
+            _published_ics_cache.pop(calendar_id, None)
     return Response(content=body, media_type='text/calendar; charset=utf-8', headers=headers)
 
 
@@ -818,6 +856,7 @@ async def delete_calendar(request: Request, calendar_id: str, user: UserModel = 
     result = await Calendars.delete_calendar_by_id(calendar_id)
     if not result:
         raise HTTPException(status_code=500, detail='Failed to delete')
+    _published_ics_cache.pop(calendar_id, None)
     await publish_event(
         request,
         EVENTS.CALENDAR_DELETED,

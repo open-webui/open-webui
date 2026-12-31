@@ -571,6 +571,19 @@ class CalendarEventTable:
             )
             return [CalendarEventModel.model_validate(e) for e in result.scalars().all()]
 
+    async def get_events_version_by_calendar(
+        self, calendar_id: str, db: Optional[AsyncSession] = None
+    ) -> tuple[int, int]:
+        async with get_async_db_context(db) as db:
+            count, latest = (
+                await db.execute(
+                    select(func.count(CalendarEvent.id), func.max(CalendarEvent.updated_at)).filter(
+                        CalendarEvent.calendar_id == calendar_id, CalendarEvent.is_cancelled == False
+                    )
+                )
+            ).one()
+            return count, latest or 0
+
     async def sync_calendar_events(
         self,
         calendar_id: str,
