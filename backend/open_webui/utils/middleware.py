@@ -2131,11 +2131,15 @@ async def get_resolved_media_part(part: dict, user=None) -> dict:
 
 def get_audio_size(parts: list) -> int:
     """Size of the loaded audio in these content parts."""
-    return sum(
-        len(str(part['input_audio'].get('data')))
-        for part in parts
-        if isinstance(part, dict) and part.get('type') == 'input_audio' and isinstance(part.get('input_audio'), dict)
-    )
+    size = 0
+    for part in parts:
+        if not isinstance(part, dict):
+            continue
+        if part.get('type') == 'input_audio' and isinstance(part.get('input_audio'), dict):
+            size += len(str(part['input_audio'].get('data')))
+        elif part == AUDIO_NOT_LOADED_PART:
+            size += MAX_AUDIO_BYTES // 10
+    return size
 
 
 async def convert_url_images_to_base64(form_data, user=None):

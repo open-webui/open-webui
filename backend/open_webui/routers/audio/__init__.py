@@ -970,6 +970,39 @@ async def _transcribe_whisper(request, file_path, languages, file_dir, id):
     model = request.app.state.faster_whisper_model
 
     def _run():
+        import av
+
+        max_seconds = AUDIO_INPUT_MAX_SECONDS * 2
+        total_seconds = 0.0
+        try:
+            with av.open(
+                file_path,
+                mode='r',
+                metadata_errors='ignore',
+                options={'protocol_whitelist': 'file', 'format_whitelist': ALLOWED_AUDIO_FORMATS},
+            ) as container:
+                frames = iter(container.decode(audio=0))
+                while True:
+                    try:
+                        frame = next(frames)
+                    except StopIteration:
+                        break
+                    except av.error.InvalidDataError:
+                        continue
+                    if frame.sample_rate:
+                        total_seconds += frame.samples / frame.sample_rate
+                    if total_seconds > max_seconds:
+                        raise HTTPException(
+                            status_code=status.HTTP_400_BAD_REQUEST,
+                            detail=f'Audio is longer than {max_seconds} seconds.',
+                        )
+        except av.FFmpegError as e:
+            log.warning('Audio decoding failed: %s', e)
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=ERROR_MESSAGES.FILE_NOT_SUPPORTED,
+            ) from None
+
         segments, info = model.transcribe(
             file_path,
             beam_size=5,
@@ -1469,9 +1502,12 @@ async def transcribe(request: Request, file_path: str, metadata: Optional[dict] 
             )
 
     try:
-        tasks = [transcription_handler(request, chunk_path, metadata, user) for chunk_path in chunk_paths]
-        # gather keeps results in chunk order, unlike as_completed
-        results = await asyncio.gather(*tasks)
+        if await Config.get('audio.stt.engine') == '':
+            results = [await transcription_handler(request, chunk_path, metadata, user) for chunk_path in chunk_paths]
+        else:
+            tasks = [transcription_handler(request, chunk_path, metadata, user) for chunk_path in chunk_paths]
+            # gather keeps results in chunk order, unlike as_completed
+            results = await asyncio.gather(*tasks)
     except HTTPException:
         raise
     except Exception as transcribe_exc:
