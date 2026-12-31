@@ -338,7 +338,7 @@ async def hydrate(rows, db):
     for message in objects.get('chat_message', {}).values():
         user_ids.update(mentioned_users(chat_message_text(message)))
     users = {
-        u.id: {'id': u.id, 'name': u.name}
+        u.id: {'id': u.id, 'name': u.name[:300] if u.name else u.name}
         for u in (
             await db.scalars(select(User).options(load_only(User.id, User.name)).where(User.id.in_(user_ids)))
         ).all()
