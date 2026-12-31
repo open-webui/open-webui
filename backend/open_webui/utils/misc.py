@@ -1551,7 +1551,7 @@ async def stream_wrapper(response, session, content_handler=None):
 def stream_chunks_handler(stream: aiohttp.StreamReader):
     """
     Assemble lines from raw chunks, so a line over aiohttp's reader limit no longer aborts the stream.
-    When CHAT_STREAM_RESPONSE_CHUNK_MAX_BUFFER_SIZE is set, a line exceeding it is dropped.
+    When CHAT_STREAM_RESPONSE_CHUNK_MAX_BUFFER_SIZE is positive, a line exceeding it is dropped.
 
     :param stream: The stream reader to handle.
     :return: An async generator that yields the stream one line at a time.
@@ -1559,13 +1559,20 @@ def stream_chunks_handler(stream: aiohttp.StreamReader):
 
     max_buffer_size = CHAT_STREAM_RESPONSE_CHUNK_MAX_BUFFER_SIZE
     if max_buffer_size is None or max_buffer_size <= 0:
-        max_buffer_size = float('inf')  # unset: no line is too long
+        max_buffer_size = float('inf')  # non-positive: no line is too long
 
     async def yield_safe_stream_chunks():
         buffer = bytearray()  # bytearray, not bytes: `+=` on bytes reallocates, quadratic on long lines
         dropping_line_tail = False
 
         async for data, _ in stream.iter_chunks():
+            if dropping_line_tail:
+                newline_idx = data.find(b'\n')
+                if newline_idx == -1:
+                    continue
+                dropping_line_tail = False
+                data = data[newline_idx + 1 :]
+
             if not data:
                 continue
 
@@ -1577,21 +1584,18 @@ def stream_chunks_handler(stream: aiohttp.StreamReader):
                 buffer = bytearray(rest)
 
                 for line in lines:
-                    if dropping_line_tail:
-                        dropping_line_tail = False
-                    elif len(line) > max_buffer_size:
+                    if len(line) > max_buffer_size:
                         log.info('Dropped line over max buffer size: %s bytes', len(line))
                     else:
                         yield line + b'\n'
 
             # Oversized line still arriving: drop it instead of buffering the rest
             if len(buffer) > max_buffer_size:
-                if not dropping_line_tail:
-                    log.info('Dropping line over max buffer size, buffered so far: %s bytes', len(buffer))
+                log.info('Dropping line over max buffer size, buffered so far: %s bytes', len(buffer))
                 dropping_line_tail = True
                 buffer.clear()
 
-        if buffer and not dropping_line_tail:
+        if buffer:
             yield bytes(buffer)
 
     return yield_safe_stream_chunks()
