@@ -20,7 +20,7 @@ from open_webui.models.users import UserModel, Users
 from open_webui.runs import has_active_runs
 from open_webui.utils.auth import is_verified_user
 from open_webui.utils.json_codec import JSONCodec
-from open_webui.utils.misc import get_message_list
+from open_webui.utils.misc import get_message_list, strip_file_owners
 from open_webui.utils.tool_calling import strip_tool_approval_prompt
 from open_webui.utils.tool_search import strip_deferred_tools_manifest
 from sqlalchemy import select
@@ -112,7 +112,7 @@ async def create_timer(
         'filter_ids': copy.deepcopy(metadata.get('filter_ids') or []),
         'machine_id': metadata.get('machine_id'),
         'features': copy.deepcopy(metadata.get('features') or {}),
-        'files': copy.deepcopy(metadata.get('files') or []),
+        'files': strip_file_owners(metadata.get('files') or []),
         'variables': copy.deepcopy(metadata.get('variables') or {}),
     }
 

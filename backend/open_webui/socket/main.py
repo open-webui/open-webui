@@ -62,7 +62,7 @@ from open_webui.utils.auth import get_verified_user_by_token
 from open_webui.utils.channels import get_user_ids_with_channels_permission
 from open_webui.utils.chat_id import is_saved_chat_id, is_temporary_chat_id
 from open_webui.utils.json_codec import SOCKETIO_JSON, JSONCodec, dumps_bytes
-from open_webui.utils.misc import get_output_text
+from open_webui.utils.misc import get_output_text, strip_chat_file_owners, strip_file_owners
 from open_webui.utils.redis import (
     build_sentinel_kwargs,
     build_sentinel_url,
@@ -1899,6 +1899,12 @@ async def get_event_emitter(request_info, update_db=True):
 
         if internal and event_data.get('type') == 'notification':
             return
+
+        event_type = event_data.get('type')
+        if event_type in ('source', 'citation'):
+            event_data = {**event_data, 'data': strip_file_owners(event_data.get('data', {}))}
+        else:
+            event_data = {**event_data, 'data': strip_chat_file_owners(event_data.get('data', {}))}
 
         if event_data.get('type') == 'chat:active' and is_saved_chat_id(chat_id):
             pending_approval_ids = await ChatMessages.get_chat_ids_with_pending_approval([chat_id])

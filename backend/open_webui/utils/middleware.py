@@ -148,6 +148,7 @@ from open_webui.utils.misc import (
     prepend_to_first_user_message_content,
     set_last_user_message_content,
     strip_empty_content_blocks,
+    strip_file_owners,
 )
 from open_webui.utils.models import check_model_access
 from open_webui.utils.oauth import get_system_oauth_token
@@ -3467,7 +3468,7 @@ async def process_chat_payload(request, form_data, user, metadata, model):
     ]
 
     if len(sources) > 0:
-        events.append({'sources': sources})
+        events.append({'sources': strip_file_owners(sources)})
 
     if model_knowledge:
         await event_emitter(
