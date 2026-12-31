@@ -4,7 +4,7 @@ from typing import Optional
 
 from open_webui.models.notifications import emit_changes
 from open_webui.internal.db import Base, JSONField, get_async_db_context
-from open_webui.models.channels import ChannelMember, Channels
+from open_webui.models.channels import ChannelFile, ChannelMember, Channels
 from open_webui.models.tags import Tag, TagModel, Tags
 from open_webui.models.users import User, UserNameResponse, Users
 from pydantic import BaseModel, ConfigDict, ValidationInfo, computed_field, field_validator
@@ -793,6 +793,9 @@ class MessageTable:
             recipients = await delete_notifications(
                 object_type='message', object_ids=select(Message.id).where(Message.parent_id == id), db=db
             )
+            await db.execute(
+                delete(ChannelFile).where(ChannelFile.message_id.in_(select(Message.id).where(Message.parent_id == id)))
+            )
             await db.execute(delete(Message).filter_by(parent_id=id))
             await db.commit()
             await emit_changes(recipients)
@@ -808,6 +811,7 @@ class MessageTable:
             from open_webui.models.notifications import delete_notifications
 
             recipients = await delete_notifications(object_type='message', object_ids=[id], db=db)
+            await db.execute(delete(ChannelFile).filter_by(message_id=id))
             await db.execute(delete(Message).filter_by(id=id))
 
             # Delete all reactions to this message
