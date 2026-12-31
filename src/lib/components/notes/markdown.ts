@@ -85,6 +85,51 @@ const footnoteReference: TokenizerExtension & RendererExtension = {
 		`<sup data-type="footnote-reference" data-label="${escape(token.label)}">${escape(token.label)}</sup>`
 };
 
+// HTML tags the note editor parses as elements; any other `<word>` (such as `<file>` or `<host>`)
+// is escaped so ProseMirror renders it as text instead of dropping it on open.
+const KNOWN_HTML_TAGS = new Set([
+	'a',
+	'b',
+	'blockquote',
+	'br',
+	'code',
+	'del',
+	'details',
+	'div',
+	'em',
+	'h1',
+	'h2',
+	'h3',
+	'h4',
+	'h5',
+	'h6',
+	'hr',
+	'i',
+	'img',
+	'input',
+	'label',
+	'li',
+	'mark',
+	'ol',
+	'p',
+	'pre',
+	's',
+	'span',
+	'strong',
+	'sub',
+	'summary',
+	'sup',
+	'table',
+	'tbody',
+	'td',
+	'tfoot',
+	'th',
+	'thead',
+	'tr',
+	'u',
+	'ul'
+]);
+
 /** Note Markdown, as the editor writes it, back into the HTML its nodes parse. */
 export const notesMarked = new Marked(
 	{ ...emptyTaskExtension, breaks: true, gfm: true },
@@ -92,6 +137,11 @@ export const notesMarked = new Marked(
 		extensions: [mathBlock, mathInline, footnoteDefinition, footnoteReference],
 		renderer: {
 			...taskListRenderer,
+			html({ text }) {
+				const match = text.match(/^\s*<\/?\s*([a-zA-Z][\w-]*)/);
+				if (match && KNOWN_HTML_TAGS.has(match[1].toLowerCase())) return text;
+				return escape(text);
+			},
 			blockquote({ text, tokens }) {
 				// `> [!type]± title` is a callout, as in Obsidian and GitHub alerts.
 				const match = text.match(/^\[!(\w+)\]([+-])?[ \t]*(.*)(?:\n|$)/);
