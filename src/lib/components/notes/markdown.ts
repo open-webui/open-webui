@@ -92,6 +92,11 @@ export const notesMarked = new Marked(
 		extensions: [mathBlock, mathInline, footnoteDefinition, footnoteReference],
 		renderer: {
 			...taskListRenderer,
+			// The editor stores text, not raw HTML. Escaping HTML tokens keeps
+			// literal text such as `<file>` from being dropped when parsed.
+			html({ text }) {
+				return escape(text);
+			},
 			blockquote({ text, tokens }) {
 				// `> [!type]± title` is a callout, as in Obsidian and GitHub alerts.
 				const match = text.match(/^\[!(\w+)\]([+-])?[ \t]*(.*)(?:\n|$)/);
