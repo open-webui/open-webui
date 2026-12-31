@@ -1628,7 +1628,7 @@ def bm25_scores(corpus: Sequence[Sequence[str]], query: Sequence[str]) -> list[f
 
     length_norms = [k1 * (1 - b + b * length / avg_doc_length) for length in doc_lengths]
     scores = [0.0] * corpus_size
-    for term in query:
+    for term, weight in Counter(query).items():
         idf = raw_idf.get(term)
         if not idf:
             continue
@@ -1637,5 +1637,5 @@ def bm25_scores(corpus: Sequence[Sequence[str]], query: Sequence[str]) -> list[f
         for index, counts in enumerate(doc_term_counts):
             freq = counts.get(term, 0)
             if freq:
-                scores[index] += idf * (freq * (k1 + 1) / (freq + length_norms[index]))
+                scores[index] += weight * idf * (freq * (k1 + 1) / (freq + length_norms[index]))
     return scores
