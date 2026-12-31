@@ -4786,7 +4786,7 @@
 	"settings.admin.web.searchResultCount.description": "동시 검색 쿼리 수를 제한합니다. 0은 무제한(기본값)입니다. 순차 실행하려면 1로 설정하세요(Brave 무료 요금제처럼 엄격한 속도 제한이 있는 API에 권장됩니다).",
 	"settings.admin.web.searchResultCount.label": "검색 결과 수",
 	"settings.admin.web.searxngQueryUrl.label": "Searxng 쿼리 URL",
-	"settings.admin.web.searxngSearchLanguageAllEnEsDeFrEtc.label": "Searxng 검색 언어 (all, en, es, de, fr, etc.)",
+	"settings.admin.web.searxngSearchLanguageAllEnEsDeFrEtc.label": "Searxng 검색 언어 (all, en, es, de, fr 등)",
 	"settings.admin.web.sections.loader.title": "로더",
 	"settings.admin.web.sections.search.title": "검색",
 	"settings.admin.web.serpapiApiKey.label": "SerpApi API 키",

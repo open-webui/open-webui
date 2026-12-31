@@ -3920,7 +3920,7 @@
 	"settings.admin.audio.outputFormat.label": "آؤٹ پٹ فارمیٹ",
 	"settings.admin.audio.requestFormat.description": "منتخب کریں کہ OpenAI سے مطابقت رکھنے والے اینڈ پوائنٹ کو آڈیو کیسے بھیجا جائے۔",
 	"settings.admin.audio.requestFormat.label": "درخواست کا فارمیٹ",
-	"settings.admin.audio.responseSplitting.description": "TTS درخواستوں کے لیے پیغام کے متن کی تقسیم کو کنٹرول کریں 'Punctuation' جملوں میں تقسیم کرتا ہے، 'paragraphs' پیراگراف میں تقسیم کرتا ہے، اور 'none' پیغام کو ایک ہی سٹرنگ کے طور پر رکھتا ہے",
+	"settings.admin.audio.responseSplitting.description": "TTS درخواستوں کے لیے پیغام کے متن کی تقسیم کو کنٹرول کریں۔ 'رموز اوقاف' جملوں میں تقسیم کرتا ہے، 'پیراگراف' پیراگراف میں تقسیم کرتا ہے، اور 'کوئی نہیں' پیغام کو ایک ہی اسٹرنگ کے طور پر رکھتا ہے۔",
 	"settings.admin.audio.responseSplitting.label": "جواب کی تقسیم",
 	"settings.admin.audio.sections.speechToText.title": "تقریر-سے-متن",
 	"settings.admin.audio.sections.textToSpeech.title": "متن-سے-تقریر",

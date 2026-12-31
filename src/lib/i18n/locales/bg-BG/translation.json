@@ -5486,7 +5486,7 @@
 	"Tabs": "Раздели",
 	"Tag": "Таг",
 	"Tags": "Тагове",
-	"Tail free sampling is used to reduce the impact of less probable tokens from the output. A higher value (e.g., 2.0) will reduce the impact more, while a value of 1.0 disables this setting.": "Tail free sampling намалява влиянието на по-малко вероятните токени върху изхода. По-висока стойност (напр. 2.0) намалява влиянието им повече, а стойност 1.0 изключва тази настройка.",
+	"Tail free sampling is used to reduce the impact of less probable tokens from the output. A higher value (e.g., 2.0) will reduce the impact more, while a value of 1.0 disables this setting.": "Семплирането Tail free намалява влиянието на по-малко вероятните токени върху изхода. По-висока стойност (напр. 2.0) намалява влиянието им повече, а стойност 1.0 изключва тази настройка.",
 	"Taking browser screenshot": "Заснемане на екранна снимка на браузъра",
 	"Taking canvas screenshot": "Заснемане на екранна снимка на платното",
 	"Taking desktop screenshot": "Заснемане на екранна снимка на работния плот",

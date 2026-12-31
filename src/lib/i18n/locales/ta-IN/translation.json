@@ -3954,7 +3954,7 @@
 	"settings.admin.audio.ttsOpenaiApiKey.label": "API திறவுகோல்",
 	"settings.admin.audio.ttsVoice.label": "TTS குரல்",
 	"settings.admin.audio.updateModel.label": "மாதிரியைப் புதுப்பிக்கவும்",
-	"settings.admin.audio.useChatCompletionsApi.description": "சிறந்த துல்லியத்திற்கு /v1/audio/transscriptions க்குப் பதிலாக /v1/chat/completions இறுதிப்புள்ளியைப் பயன்படுத்தவும்.",
+	"settings.admin.audio.useChatCompletionsApi.description": "சிறந்த துல்லியத்திற்கு /v1/audio/transcriptions க்குப் பதிலாக /v1/chat/completions இறுதிப்புள்ளியைப் பயன்படுத்தவும்.",
 	"settings.admin.audio.useChatCompletionsApi.label": "அரட்டை நிறைவுகளைப் பயன்படுத்தவும் API",
 	"settings.admin.authentication.adminContactEmail.description": "நிலுவையிலுள்ள கணக்கின் மேலடுக்கில் காட்டப்படும் மின்னஞ்சல்.",
 	"settings.admin.authentication.adminContactEmail.label": "நிர்வாகி தொடர்பு மின்னஞ்சல்",

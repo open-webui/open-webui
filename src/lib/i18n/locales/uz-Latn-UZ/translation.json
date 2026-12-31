@@ -1585,7 +1585,7 @@
 	"Enter additional headers in JSON format (e.g. {\"X-Custom-Header\": \"value\"}": "Qöşimça sarlavhalarni JSON formatida kiriting (masalan, {\"X-Custom-Header\": \"value\"}",
 	"Enter additional parameters in JSON format": "Qöşimça parametrlarni JSON formatida kiriting",
 	"Enter an HTTP or HTTPS URL without credentials.": "Hisob maʼlumotlarisiz HTTP yoki HTTPS URL manzilini kiriting.",
-	"Enter api auth string (e.g. username:password)": "API auth satrini kiriting (masalan, username:password)",
+	"Enter api auth string (e.g. username:password)": "API autentifikatsiya satrini kiriting (masalan, username:password)",
 	"Enter Application DN": "Ilova DN-ini kiriting",
 	"Enter Application DN Password": "Ilova DN parolini kiriting",
 	"Enter Azure AI Search API Key": "Azure AI Search API kalitini kiriting",
