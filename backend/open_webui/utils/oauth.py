@@ -104,7 +104,7 @@ from open_webui.utils.auth import (
 from open_webui.utils.groups import apply_default_group_assignment
 from open_webui.utils.mfa import CHALLENGE_SECONDS
 from open_webui.utils.misc import parse_duration
-from open_webui.utils.secrets import resolve_secret
+from open_webui.utils.secrets import SecretError, resolve_secret
 from open_webui.utils.validate import validate_image_url
 from starlette.responses import PlainTextResponse, RedirectResponse
 
@@ -1008,7 +1008,7 @@ class OAuthSessionRefresher:
                     log.error(f'Failed to refresh token for session {session.id}')
                     return None
 
-            except (aiohttp.ClientError, asyncio.TimeoutError):
+            except (aiohttp.ClientError, asyncio.TimeoutError, SecretError):
                 # Transient provider failure: the grant is still valid, keep the session
                 raise
             except Exception as e:
@@ -1568,10 +1568,11 @@ class OAuthManager(OAuthSessionRefresher):
                 continue
             self._clients[name] = client
 
-    def get_client(self, provider_name):
-        if provider_name not in self._clients:
-            self._clients[provider_name] = self.oauth.create_client(provider_name)
-        return self._clients[provider_name]
+    async def get_client(self, provider_name):
+        client = copy.copy(self._clients.get(provider_name))
+        if client:
+            client.client_secret = await resolve_secret(client.client_secret)
+        return client
 
     def get_server_metadata_url(self, provider_name):
         if provider_name in self._clients:
@@ -1666,7 +1667,7 @@ class OAuthManager(OAuthSessionRefresher):
             return None
 
         try:
-            client = self.get_client(provider)
+            client = await self.get_client(provider)
             if not client:
                 log.error(f'No OAuth client found for provider {provider}')
                 return None
@@ -1749,7 +1750,7 @@ class OAuthManager(OAuthSessionRefresher):
                             r.raise_for_status()
                         return None
 
-        except (aiohttp.ClientError, asyncio.TimeoutError):
+        except (aiohttp.ClientError, asyncio.TimeoutError, SecretError):
             raise
         except Exception as e:
             log.error(f'Exception during token refresh for provider {provider}: {e}')
@@ -2034,7 +2035,7 @@ class OAuthManager(OAuthSessionRefresher):
         if not access_token or picture_url == OAUTH_PROVIDERS[provider].get('picture_url'):
             return access_token
 
-        userinfo_endpoint = self.get_client(provider).server_metadata.get('userinfo_endpoint')
+        userinfo_endpoint = self._clients[provider].server_metadata.get('userinfo_endpoint')
         _, base_url = get_parsed_and_base_url(userinfo_endpoint)
         return access_token if str(picture_url).startswith(f'{base_url}/') else None
 
@@ -2093,7 +2094,7 @@ class OAuthManager(OAuthSessionRefresher):
         if provider not in OAUTH_PROVIDERS:
             raise HTTPException(404)
         # If the provider has a custom redirect URL, use that, otherwise automatically generate one
-        client = self.get_client(provider)
+        client = self._clients.get(provider)
         if client is None:
             raise HTTPException(404)
         redirect_uri = (client.server_metadata or {}).get('redirect_uri') or request.url_for(
@@ -2124,7 +2125,7 @@ class OAuthManager(OAuthSessionRefresher):
         return await client.authorize_redirect(request, redirect_uri, **kwargs)
 
     async def _get_oidc_token(self, request, provider) -> dict:
-        client = self.get_client(provider)
+        client = await self.get_client(provider)
 
         auth_params = {}
 
@@ -2168,7 +2169,7 @@ class OAuthManager(OAuthSessionRefresher):
         return token
 
     async def _get_oidc_user_data(self, request, provider, auth_config) -> tuple[dict, dict]:
-        client = self.get_client(provider)
+        client = await self.get_client(provider)
         token = await self._get_oidc_token(request, provider)
         # Try to get userinfo from the token first, some providers include it there
         user_data: UserInfo = token.get('userinfo')
@@ -2628,7 +2629,7 @@ class OAuthManager(OAuthSessionRefresher):
         matched_jwks_uri = None
 
         for provider_name in OAUTH_PROVIDERS:
-            client = self.get_client(provider_name)
+            client = self._clients.get(provider_name)
             if not client:
                 continue
 
