@@ -507,6 +507,7 @@
 			);
 			if (res?.chat?.history) {
 				history = res.chat.history;
+				history.messages = Object.assign(Object.create(null), history.messages);
 			}
 
 			await refreshChatList(getAccessToken());

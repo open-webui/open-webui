@@ -205,7 +205,7 @@ export const splitStream = (splitOn) => {
 
 export const convertMessagesToHistory = (messages) => {
 	const history = {
-		messages: {},
+		messages: Object.create(null),
 		currentId: null
 	};
 
@@ -262,7 +262,7 @@ export const sanitizeHistory = (history) => {
 	}
 
 	// Build reverse lookup: parent, indexed by child id
-	const parentByChildId = {};
+	const parentByChildId = Object.create(null);
 	for (const [id, message] of Object.entries(history.messages)) {
 		for (const childId of message.childrenIds) {
 			parentByChildId[childId] = id;
