@@ -6,7 +6,7 @@ from copy import deepcopy
 from html import escape
 from typing import Literal, Optional
 
-import markdown
+from markdown_it import MarkdownIt
 from bs4 import BeautifulSoup
 from open_webui.models.notifications import emit_changes
 from open_webui.models.comments import delete_resource_comments
@@ -112,6 +112,9 @@ def page_paths(pages: list[dict]) -> dict[str, str]:
     return paths
 
 
+_markdown = MarkdownIt()
+
+
 def get_content_files(content: dict | None) -> list[dict]:
     """Attachment blocks are authoritative; HTML/Markdown support external note writers."""
     if not isinstance(content, dict):
@@ -136,12 +139,12 @@ def get_content_files(content: dict | None) -> list[dict]:
                     }
             stack.extend(reversed(node.get('content') or []))
     else:
-        html = content.get('html') or markdown.markdown(content.get('md') or '')
+        html = content.get('html') or _markdown.render(content.get('md') or '')
         for link in BeautifulSoup(html, 'html.parser').find_all('a', href=True):
             match = re.fullmatch(r'/api/v1/files/([\w-]+)/content', link['href'])
             if match:
                 file_id = match[1]
-                files[file_id] = {'type': 'file', 'id': file_id, 'name': link.get_text() or file_id, 'size': 0}
+                files[file_id] = {'type': 'file', 'id': file_id, 'name': file_id, 'size': 0}
     return list(files.values())
 
 
@@ -199,7 +202,7 @@ def get_content_links(content: dict | None) -> list[dict]:
                     add((mark.get('attrs') or {}).get('href'), 'link', block, context)
             stack.extend((child, block, context) for child in reversed(children))
     else:
-        html = content.get('html') or markdown.markdown(content.get('md') or '')
+        html = content.get('html') or _markdown.render(content.get('md') or '')
         soup = BeautifulSoup(html, 'html.parser')
         contexts = {}
         # Children first, so nested text is only joined once.
@@ -264,7 +267,7 @@ def migrate_page_files(page: dict, files: list[dict]) -> None:
             attrs = {'id': file['id'], 'name': file.get('name') or file['id'], 'size': file.get('size') or 0}
             href = f'/api/v1/files/{file["id"]}/content'
             block = f'<div data-file-id="{escape(file["id"], quote=True)}"><a href="{escape(href, quote=True)}">{escape(attrs["name"])}</a></div>'
-            content['html'] = (content.get('html') or markdown.markdown(content.get('md') or '')) + block
+            content['html'] = (content.get('html') or _markdown.render(content.get('md') or '')) + block
             content['md'] = (
                 (content.get('md') or '') + '\n\n' + f'[{attrs["name"].replace("[", "").replace("]", "")}]({href})'
             )
@@ -1244,7 +1247,7 @@ class NoteTable:
     async def get_history(self, note_id: str, page_id: str, db: Optional[AsyncSession] = None) -> list[dict]:
         async with get_async_db_context(db) as db:
             result = await db.execute(
-                select(NoteHistory.id, NoteHistory.title, NoteHistory.created_at)
+                select(NoteHistory.id, func.substr(NoteHistory.title, 1, 200).label('title'), NoteHistory.created_at)
                 .where(NoteHistory.note_id == note_id, NoteHistory.page_id == page_id)
                 .order_by(NoteHistory.created_at.desc())
             )

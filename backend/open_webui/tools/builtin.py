@@ -1541,7 +1541,7 @@ async def manage_note(
                                         **match,
                                         'context': current_content[max(0, match['start'] - 50) : match['end'] + 50],
                                     }
-                                    for match in matches
+                                    for match in matches[:20]
                                 ],
                             },
                             ensure_ascii=False,
@@ -1583,9 +1583,21 @@ async def manage_note(
                 previous_end = operation['end']
 
             if range_operations:
-                content = current_content
-                for operation in reversed(range_operations):
-                    content = content[: operation['start']] + operation['content'] + content[operation['end'] :]
+                new_length = len(current_content) + sum(
+                    len(op['content']) - (op['end'] - op['start']) for op in range_operations
+                )
+                if new_length > max(len(current_content), 2_000_000):
+                    return JSONCodec.dumps(
+                        {'error': 'Resulting note content exceeds 2M characters', 'code': 'content_too_large'}
+                    )
+                parts = []
+                pos = 0
+                for operation in range_operations:
+                    parts.append(current_content[pos : operation['start']])
+                    parts.append(operation['content'])
+                    pos = operation['end']
+                parts.append(current_content[pos:])
+                content = ''.join(parts)
                 applied_operation_count = len(range_operations)
         elif content is None:
             return JSONCodec.dumps({'error': 'content or operations is required', 'code': 'content_required'})
