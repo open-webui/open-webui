@@ -1,3 +1,4 @@
+import re
 import time
 import uuid
 
@@ -15,12 +16,23 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 # The live document's shared maps: elements keyed by id, so edits to different elements merge.
 CANVAS_MAPS = ('nodes', 'edges', 'selection')
+FILE_ID = re.compile(r'[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}')
 
 
 def normalize_canvas_data(data: dict | None) -> dict:
     """The canvas maps, with the text search reads: node text and labels, edge labels."""
     data = data if isinstance(data, dict) else {}
     canvas = {key: data[key] if isinstance(data.get(key), dict) else {} for key in CANVAS_MAPS}
+    canvas['nodes'] = {
+        node_id: (
+            {key: value for key, value in node.items() if key != 'file'}
+            if isinstance(node, dict)
+            and 'file' in node
+            and not (isinstance(node['file'], str) and FILE_ID.fullmatch(node['file']))
+            else node
+        )
+        for node_id, node in canvas['nodes'].items()
+    }
     words = [
         element.get(field)
         for key in ('nodes', 'edges')

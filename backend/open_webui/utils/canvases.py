@@ -21,7 +21,7 @@ from collections import ChainMap
 
 import pycrdt as Y
 from open_webui.env import FRONTEND_BUILD_DIR
-from open_webui.models.canvases import CANVAS_MAPS, Canvases, CanvasModel, normalize_canvas_data, strokes_of
+from open_webui.models.canvases import CANVAS_MAPS, FILE_ID, Canvases, CanvasModel, normalize_canvas_data, strokes_of
 from open_webui.tools.visualizations import MAX_HTML_BYTES
 from open_webui.utils.validate import IMAGE_FORMATS
 from PIL import Image, ImageDraw, ImageFont, ImageOps
@@ -55,6 +55,7 @@ REF_TYPES = ('task', 'note', 'chat', 'user', 'artifact')
 HTML_SIZE = (480, 320)
 ARTIFACT_SIZE = (640, 480)
 MAX_FILE_BYTES = 50 * 1024 * 1024
+MAX_VIEW_HTML_BYTES = 4 * MAX_HTML_BYTES
 # Drawn as they are; any other file is shown in a preview. Keep in step with elements.ts.
 IMAGE_EXTENSIONS = ('.png', '.jpg', '.jpeg', '.webp', '.gif')
 MAX_ELEMENTS = 5_000
@@ -205,6 +206,8 @@ def _clean_node(node: dict) -> dict:
         node.setdefault('width', HTML_SIZE[0])
         if not node.get('height'):
             node.update(height=HTML_SIZE[1], fit=True)
+    if 'file' in node and not FILE_ID.fullmatch(node['file']):
+        raise CanvasOperationError('Node file must be a file id')
     if ('x' in node) != ('y' in node):
         raise CanvasOperationError('Give both x and y, or neither to have the node laid out')
     if node['type'] == 'point' and 'x' not in node:
@@ -658,6 +661,10 @@ async def read_file(file_id: str, user, max_bytes: int) -> tuple[bytes, str] | N
         return None
     if file.user_id != user.id and user.role != 'admin' and not await has_access_to_file(file.id, 'read', user):
         return None
+    limit = f'{max_bytes // 1024 // 1024} MiB' if max_bytes >= 1024 * 1024 else f'{max_bytes // 1024} KiB'
+    file_size = (file.meta or {}).get('size')
+    if isinstance(file_size, int) and file_size > max_bytes:
+        raise ValueError(f'it is over {limit}')
 
     def read():
         with open(Storage.get_file(file.path), 'rb') as stored:
@@ -665,13 +672,13 @@ async def read_file(file_id: str, user, max_bytes: int) -> tuple[bytes, str] | N
 
     data = await asyncio.to_thread(read)
     if len(data) > max_bytes:
-        raise ValueError(f'it is over {max_bytes // 1024 // 1024} MiB')
+        raise ValueError(f'it is over {limit}')
     return data, (file.meta or {}).get('name') or file.filename
 
 
 async def read_html(file_id: str, user) -> str | None:
     """The page of an HTML node, if this user may see it."""
-    page = await read_file(file_id, user, MAX_FILE_BYTES)
+    page = await read_file(file_id, user, MAX_HTML_BYTES)
     return page[0].decode('utf-8', errors='replace') if page else None
 
 
@@ -1399,11 +1406,34 @@ async def view_canvas(
     nodes = {id: {k: v for k, v in node.items() if k in node_fields} for id, node in data['nodes'].items()}
     edges = {id: {k: v for k, v in edge.items() if k in edge_fields} for id, edge in data['edges'].items()}
     refs = await resolve_refs(nodes, user)
-    pages = {
-        id: await read_html(nodes[id]['file'], user)
-        for id in html_ids or []
+    pages, page_errors, omitted_html = {}, {}, []
+    loaded_pages: dict[str, tuple[str | None, int, str | None]] = {}
+    html_bytes = 0
+    requested_html = [
+        id
+        for id in dict.fromkeys(html_ids or [])
         if nodes.get(id, {}).get('type') == 'html' and isinstance(nodes[id].get('file'), str)
-    }
+    ]
+    for index, id in enumerate(requested_html):
+        if html_bytes >= MAX_VIEW_HTML_BYTES:
+            omitted_html = requested_html[index:]
+            break
+        file_id = nodes[id]['file']
+        if file_id not in loaded_pages:
+            try:
+                page = await read_html(file_id, user)
+                loaded_pages[file_id] = (page, len(page.encode('utf-8')) if page else 0, None)
+            except ValueError as e:
+                loaded_pages[file_id] = (None, 0, f'not shown: {e}')
+        page, page_bytes, error = loaded_pages[file_id]
+        if error:
+            page_errors[id] = error
+            continue
+        if html_bytes + page_bytes > MAX_VIEW_HTML_BYTES:
+            omitted_html = requested_html[index:]
+            break
+        html_bytes += page_bytes
+        pages[id] = page
 
     linked = {}
     for id, node in nodes.items():
@@ -1439,6 +1469,8 @@ async def view_canvas(
             shown.pop('file', None)
             if id in pages:
                 shown['html'] = pages[id]
+            elif id in page_errors:
+                shown['html_error'] = page_errors[id]
         if id in refs:
             shown['state'] = refs[id]
         if 'layout' in node:
@@ -1524,6 +1556,7 @@ async def view_canvas(
         ),
         'selection': [id for id in selection if id in elements],
         'comments': await canvas_comments(canvas.id, nodes),
+        **({'html_omitted': omitted_html} if omitted_html else {}),
     }
 
 

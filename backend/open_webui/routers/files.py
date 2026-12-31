@@ -1038,6 +1038,13 @@ async def get_html_file_content_by_id(
             detail=ERROR_MESSAGES.NOT_FOUND,
         )
 
+    file_data = (file.meta or {}).get('data')
+    if isinstance(file_data, dict) and file_data.get('canvas_id'):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=ERROR_MESSAGES.NOT_FOUND,
+        )
+
     file_user = await Users.get_user_by_id(file.user_id, db=db)
     if not file_user or file_user.role != 'admin':
         raise HTTPException(
