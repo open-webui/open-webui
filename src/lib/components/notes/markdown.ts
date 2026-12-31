@@ -85,13 +85,116 @@ const footnoteReference: TokenizerExtension & RendererExtension = {
 		`<sup data-type="footnote-reference" data-label="${escape(token.label)}">${escape(token.label)}</sup>`
 };
 
+const rootBlockTags = new Set([
+	'p',
+	'hr',
+	'blockquote',
+	'pre',
+	'h1',
+	'h2',
+	'h3',
+	'h4',
+	'h5',
+	'h6',
+	'ul',
+	'ol',
+	'table'
+]);
+const blockChildTags = new Set([
+	'li',
+	'thead',
+	'tbody',
+	'tfoot',
+	'tr',
+	'th',
+	'td',
+	'colgroup',
+	'col'
+]);
+const inlineTags = new Set(['br', 'code', 'b', 'strong', 'i', 'em', 'u', 's', 'del', 'strike']);
+const voidTags = new Set(['br', 'hr', 'col', 'img']);
+
+const htmlAttr = /\s+([a-zA-Z:_][\w.:-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+const htmlTagPattern = `<(?:\\/(?<closeName>[a-z][a-z0-9-]*)\\s*|(?<openName>[a-z][a-z0-9-]*)(?<attrs>(?:${htmlAttr.source})*)\\s*(?<selfClosing>\\/?))>`;
+const htmlCommentPattern = '<!--(?!-?>)[\\s\\S]*?-->';
+const htmlTag = new RegExp(`^${htmlTagPattern}`, 'i');
+const htmlComment = new RegExp(`^${htmlCommentPattern}`);
+const htmlAnchorTag = /^<\/?a[\s>]/i;
+const blockHtmlToken = new RegExp(`${htmlCommentPattern}|${htmlTagPattern}|<(?=[a-z/?!])`, 'gi');
+
+const isSupportedHtmlTag = (
+	raw: string,
+	{ block, inLink }: { block: boolean; inLink: boolean }
+) => {
+	const match = htmlTag.exec(raw);
+	if (!match || /\n[ \t]*\n/.test(raw)) return false;
+	const { closeName, openName, attrs, selfClosing } = match.groups!;
+	const closing = Boolean(closeName);
+	const tag = (closeName || openName).toLowerCase();
+	if (closing && voidTags.has(tag)) return false;
+	if (selfClosing && !voidTags.has(tag)) return false;
+	if (inlineTags.has(tag) || (block && (rootBlockTags.has(tag) || blockChildTags.has(tag))))
+		return true;
+	if (tag === 'a' && closing) return inLink;
+	if (closing || (tag !== 'a' && tag !== 'img')) return false;
+	const required = tag === 'a' ? 'href' : 'src';
+	for (const [, attr, doubleQuoted, singleQuoted, unquoted] of attrs.matchAll(htmlAttr)) {
+		if (attr.toLowerCase() === required)
+			return Boolean((doubleQuoted || singleQuoted || unquoted)?.trim());
+	}
+	return false;
+};
+
 /** Note Markdown, as the editor writes it, back into the HTML its nodes parse. */
 export const notesMarked = new Marked(
 	{ ...emptyTaskExtension, breaks: true, gfm: true },
 	{
 		extensions: [mathBlock, mathInline, footnoteDefinition, footnoteReference],
+		tokenizer: {
+			// Leave unsupported tags as text so the editor does not drop them when parsing HTML.
+			html(src) {
+				const trimmed = src.replace(/^ {0,3}/, '');
+				if (!trimmed.startsWith('<')) return undefined;
+				if (htmlComment.test(trimmed)) return false;
+				const match = htmlTag.exec(trimmed);
+				if (!match || /\n[ \t]*\n/.test(match[0])) return undefined;
+				const { openName, selfClosing } = match.groups!;
+				const tag = openName?.toLowerCase();
+				return tag && rootBlockTags.has(tag) && (!selfClosing || voidTags.has(tag))
+					? false
+					: undefined;
+			},
+			tag(src) {
+				const match = this.rules.inline.tag.exec(src);
+				if (!match) return undefined;
+				const raw = match[0];
+				const keep =
+					htmlComment.test(raw) ||
+					isSupportedHtmlTag(raw, { block: false, inLink: this.lexer.state.inLink });
+				if (keep && htmlAnchorTag.test(raw)) this.lexer.state.inLink = raw[1] !== '/';
+				return {
+					type: 'html',
+					raw,
+					inLink: this.lexer.state.inLink,
+					inRawBlock: this.lexer.state.inRawBlock,
+					block: false,
+					text: keep ? raw : escape(raw)
+				};
+			}
+		},
 		renderer: {
 			...taskListRenderer,
+			html({ text, block }) {
+				if (!block) return text;
+				let inLink = false;
+				return text.replace(blockHtmlToken, (match) => {
+					if (match === '<') return '&lt;';
+					if (match.startsWith('<!--')) return match;
+					if (!isSupportedHtmlTag(match, { block: true, inLink })) return escape(match);
+					if (htmlAnchorTag.test(match)) inLink = match[1] !== '/';
+					return match;
+				});
+			},
 			blockquote({ text, tokens }) {
 				// `> [!type]± title` is a callout, as in Obsidian and GitHub alerts.
 				const match = text.match(/^\[!(\w+)\]([+-])?[ \t]*(.*)(?:\n|$)/);
