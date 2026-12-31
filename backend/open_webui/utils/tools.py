@@ -247,7 +247,7 @@ async def connect_mcp_server(
                 break
 
     if not mcp_server_connection or not (mcp_server_connection.get('config') or {}).get('enable'):
-        log.error(f'MCP server with id {server_id} not found')
+        log.error('MCP server with id %s not found', server_id[:64])
         return None
 
     if not await has_connection_access(user, mcp_server_connection):
@@ -309,6 +309,8 @@ async def find_tool(request, user, path: str, extra_params: dict, builtins: dict
 
     Automations and artifacts save what this returns, so they later reach that tool and nothing else.
     """
+    if len(path) > 256 or path.count('.') > 8:
+        return None, None
     # A namespace may itself contain dots, so try each split, shortest namespace first.
     parts = path.split('.')
     for i in range(1, len(parts)):
