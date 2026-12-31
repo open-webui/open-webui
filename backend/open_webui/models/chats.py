@@ -652,11 +652,6 @@ class ChatTable:
             return False
 
         changed = False
-        for message_id, message in messages.items():
-            if not isinstance(message, dict):
-                continue
-            changed = self._add_child_id_to_parent(messages, message.get('parentId'), message_id) or changed
-
         current_id = history.get('currentId')
         current_message = messages.get(current_id)
         output = []
