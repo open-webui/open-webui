@@ -3920,7 +3920,7 @@
 	"settings.admin.audio.outputFormat.label": "आउटपुट फ़ॉर्मैट",
 	"settings.admin.audio.requestFormat.description": "चुनें कि OpenAI-संगत एंडपॉइंट को ऑडियो कैसे भेजा जाए.",
 	"settings.admin.audio.requestFormat.label": "अनुरोध फ़ॉर्मैट",
-	"settings.admin.audio.responseSplitting.description": "नियंत्रित करें कि TTS अनुरोधों के लिए संदेश का टेक्स्ट कैसे विभाजित हो. 'Punctuation' वाक्यों में, 'paragraphs' अनुच्छेदों में विभाजित करता है, और 'none' संदेश को एक ही स्ट्रिंग में रखता है.",
+	"settings.admin.audio.responseSplitting.description": "नियंत्रित करें कि TTS अनुरोधों के लिए संदेश का टेक्स्ट कैसे विभाजित हो. 'विराम चिह्न' वाक्यों में, 'अनुच्छेद' अनुच्छेदों में विभाजित करता है, और 'कोई नहीं' संदेश को एक ही स्ट्रिंग में रखता है.",
 	"settings.admin.audio.responseSplitting.label": "उत्तर का विभाजन",
 	"settings.admin.audio.sections.speechToText.title": "वाक्-से-पाठ",
 	"settings.admin.audio.sections.textToSpeech.title": "टेक्स्ट-टू-स्पीच",

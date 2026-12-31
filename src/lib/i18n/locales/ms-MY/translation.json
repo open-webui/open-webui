@@ -3920,7 +3920,7 @@
 	"settings.admin.audio.outputFormat.label": "Format Output",
 	"settings.admin.audio.requestFormat.description": "Pilih cara audio dihantar ke titik akhir serasi OpenAI.",
 	"settings.admin.audio.requestFormat.label": "Format Permintaan",
-	"settings.admin.audio.responseSplitting.description": "Kawal cara teks mesej dibahagi untuk permintaan TTS. 'Punctuation' membahagi kepada ayat, 'paragraphs' membahagi kepada perenggan, dan 'none' mengekalkan mesej sebagai satu rentetan.",
+	"settings.admin.audio.responseSplitting.description": "Kawal cara teks mesej dibahagi untuk permintaan TTS. 'Tanda baca' membahagi kepada ayat, 'Perenggan' membahagi kepada perenggan, dan 'Tiada' mengekalkan mesej sebagai satu rentetan.",
 	"settings.admin.audio.responseSplitting.label": "Pemisahan Respons",
 	"settings.admin.audio.sections.speechToText.title": "Pertuturan-ke-Teks",
 	"settings.admin.audio.sections.textToSpeech.title": "Teks-ke-Pertuturan",

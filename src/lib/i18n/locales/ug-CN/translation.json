@@ -3920,7 +3920,7 @@
 	"settings.admin.audio.outputFormat.label": "چىقىرىش قېلىپى",
 	"settings.admin.audio.requestFormat.description": "ئاۋازنىڭ OpenAI غا ماس كېلىدىغان ئۇلانمىغا قانداق يوللىنىدىغانلىقىنى تاللاڭ.",
 	"settings.admin.audio.requestFormat.label": "تەلەپ فورماتى",
-	"settings.admin.audio.responseSplitting.description": "TTS تەلىپى ئۈچۈن ئۇچۇرنى قانداق بۆلۈشنى باشقۇرۇڭ. 'Punctuation' جۈملىلەرگە، 'paragraphs' پاراگرافلارغا، 'none' بولسا يەككە جۈملە.",
+	"settings.admin.audio.responseSplitting.description": "TTS تەلىپى ئۈچۈن ئۇچۇر تېكستىنىڭ قانداق بۆلۈنۈشىنى باشقۇرۇڭ. 'تىنىش بەلگىلىرى' جۈملىلەرگە، 'پاراگرافلار' پاراگرافلارغا بۆلىدۇ، 'يوق' بولسا ئۇچۇرنى بىرلا ھەرپ تىزىقى قىلىپ ساقلايدۇ.",
 	"settings.admin.audio.responseSplitting.label": "ئىنكاس بۆلۈش",
 	"settings.admin.audio.sections.speechToText.title": "ئاۋازدىن تېكستكە",
 	"settings.admin.audio.sections.textToSpeech.title": "تېكستتىن ئاۋازغا",

@@ -3920,7 +3920,7 @@
 	"settings.admin.audio.outputFormat.label": "输出格式",
 	"settings.admin.audio.requestFormat.description": "选择音频发送到兼容 OpenAI 端点的方式。",
 	"settings.admin.audio.requestFormat.label": "请求格式",
-	"settings.admin.audio.responseSplitting.description": "设置消息文本拆分方法，用于 TTS 请求。“Punctuation”拆分为句子，“paragraphs”拆分为段落，“none”将消息保留为单个字符串。",
+	"settings.admin.audio.responseSplitting.description": "设置消息文本拆分方法，用于 TTS 请求。“标点符号”拆分为句子，“段落”拆分为段落，“无”将消息保留为单个字符串。",
 	"settings.admin.audio.responseSplitting.label": "回答分段",
 	"settings.admin.audio.sections.speechToText.title": "语音转文本",
 	"settings.admin.audio.sections.textToSpeech.title": "文本转语音",
