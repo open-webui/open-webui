@@ -86,11 +86,14 @@
 
 	function parseRepeatFromRrule(rrule: string | null): string {
 		if (!rrule) return '';
-		const normalized = rrule.toUpperCase().replace(/\s/g, '');
+		const normalized = rrule
+			.toUpperCase()
+			.replace(/\s/g, '')
+			.replace(/^RRULE:/, '');
 		for (const [key, value] of Object.entries(REPEAT_RRULE_MAP)) {
 			if (normalized === value) return key;
 		}
-		return '';
+		return 'custom';
 	}
 
 	const NS = 1_000_000;
@@ -192,7 +195,7 @@
 					start_at: startNs,
 					end_at: endNs,
 					all_day: allDay,
-					rrule: getRepeatRrule() ?? null,
+					rrule: repeatFrequency === 'custom' ? undefined : (getRepeatRrule() ?? null),
 					location: location.trim() || null,
 					meta: { alert_minutes: alertMinutes }
 				});
@@ -360,6 +363,9 @@
 						<option value="weekly">{$i18n.t('Weekly')}</option>
 						<option value="monthly">{$i18n.t('Monthly')}</option>
 						<option value="yearly">{$i18n.t('Yearly')}</option>
+						{#if repeatFrequency === 'custom'}
+							<option value="custom">{$i18n.t('Custom')}</option>
+						{/if}
 					</select>
 				</div>
 
