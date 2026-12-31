@@ -15,11 +15,13 @@ from open_webui.models.skills import Skill
 from open_webui.models.teams import (
     TeamForm,
     TeamInfoResponse,
+    TeamMember,
     TeamMemberListResponse,
     TeamMembershipError,
     TeamResponse,
     TeamRole,
     Teams,
+    descendant_teams,
     team_chain_ids,
     team_permission,
 )
@@ -294,6 +296,24 @@ async def remove_team_members(
         for user_id in form_data.user_ids:
             if await Teams.is_team_owner(id, user_id, db=db):
                 raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
+        if form_data.user_ids:
+            below = descendant_teams([id])
+            rows = (
+                await db.execute(
+                    select(TeamMember.team_id, TeamMember.role)
+                    .where(
+                        TeamMember.team_id.in_(select(below.c.team_id)),
+                        TeamMember.team_id != id,
+                        TeamMember.user_id.in_(form_data.user_ids),
+                    )
+                    .distinct()
+                )
+            ).all()
+            for sub_team_id, role in rows:
+                if role == 'owner':
+                    await require_team(sub_team_id, user, db, owner=True)
+                else:
+                    await require_team(sub_team_id, user, db, permission='manage_members')
     try:
         removed = await Teams.remove_members(id, form_data.user_ids, db=db)
     except TeamMembershipError as e:
