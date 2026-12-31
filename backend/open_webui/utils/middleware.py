@@ -2180,6 +2180,15 @@ async def convert_url_images_to_base64(form_data, user=None):
                 file_id_match = FILE_CONTENT_URL_PATTERN.match(image_url)
                 cache_key = ('file', file_id_match.group(1) if file_id_match else image_url)
 
+            fallback_item = (
+                {
+                    'type': 'input_text' if item['type'] == 'input_image' else 'text',
+                    'text': '\n[image could not be loaded]',
+                }
+                if cache_key[0] == 'file'
+                else item
+            )
+
             try:
                 if cache_key in image_cache:
                     base64_data = image_cache[cache_key]
@@ -2200,10 +2209,10 @@ async def convert_url_images_to_base64(form_data, user=None):
                         }
                     )
                 else:
-                    new_content.append(item)
+                    new_content.append(fallback_item)
             except Exception as e:
                 log.debug('Error converting image URL to base64: %s', e)
-                new_content.append(item)
+                new_content.append(fallback_item)
 
         message['content'] = new_content
 
