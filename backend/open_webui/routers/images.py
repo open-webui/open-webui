@@ -73,6 +73,25 @@ IMAGE_CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
 router = APIRouter()
 
+GENERATED_FILE_METADATA_KEYS = (
+    'chat_id',
+    'message_id',
+    'channel_id',
+    'canvas_id',
+    'source',
+    'model',
+    'prompt',
+    'negative_prompt',
+    'n',
+    'batch_size',
+    'size',
+    'width',
+    'height',
+    'steps',
+    'background',
+    'video_id',
+)
+
 IMAGE_FILE_EXTENSIONS = {
     'image/jpeg': '.jpg',
     'image/jpg': '.jpg',
@@ -556,6 +575,10 @@ async def upload_image(request, image_data, content_type, metadata, user, db=Non
             'content-type': content_type,
         },
     )
+    metadata = {key: value for key, value in metadata.items() if key in GENERATED_FILE_METADATA_KEYS}
+    # In chat metadata this is the whole model record, not the id.
+    if isinstance(metadata.get('model'), dict):
+        del metadata['model']
     file_item = await upload_file_handler(
         request,
         file=file,
@@ -707,12 +730,15 @@ async def image_generations(
                 else:
                     image_data, content_type = await get_image_data(image['b64_json'])
 
-                _, image_file = await upload_image(request, image_data, content_type, {**data, **metadata}, user)
+                _, image_file = await upload_image(
+                    request, image_data, content_type, {**data, **metadata, 'model': model}, user
+                )
                 images.append(image_file)
             return images
 
         elif connection['type'] == 'gemini':
             model = model or DEFAULT_GEMINI_IMAGE_MODEL
+            metadata = {**metadata, 'model': model, 'prompt': form_data.prompt}
             headers = {
                 'Content-Type': 'application/json',
                 'x-goog-api-key': connection['key'],
@@ -750,7 +776,7 @@ async def image_generations(
             if model.endswith(':predict'):
                 for image in res['predictions']:
                     image_data, content_type = await get_image_data(image['bytesBase64Encoded'])
-                    _, image_file = await upload_image(request, image_data, content_type, {**data, **metadata}, user)
+                    _, image_file = await upload_image(request, image_data, content_type, metadata, user)
                     images.append(image_file)
             elif model.endswith(':generateContent'):
                 for image in res['candidates']:
@@ -761,7 +787,7 @@ async def image_generations(
                                 request,
                                 image_data,
                                 content_type,
-                                {**data, **metadata},
+                                metadata,
                                 user,
                             )
                             images.append(image_file)
@@ -818,7 +844,7 @@ async def image_generations(
                     request,
                     image_data,
                     content_type,
-                    {**form_data.model_dump(exclude_none=True), **metadata},
+                    {**form_data.model_dump(exclude_none=True), **metadata, 'model': model},
                     user,
                 )
                 images.append(image_file)
@@ -862,7 +888,7 @@ async def image_generations(
                     request,
                     image_data,
                     content_type,
-                    {**data, 'info': res['info'], **metadata},
+                    {**data, 'info': res['info'], **metadata, 'model': model},
                     user,
                 )
                 images.append(image_file)
@@ -1165,7 +1191,9 @@ async def image_edits(
                 else:
                     image_data, content_type = await get_image_data(image['b64_json'])
 
-                _, image_file = await upload_image(request, image_data, content_type, {**data, **metadata}, user)
+                _, image_file = await upload_image(
+                    request, image_data, content_type, {**data, **metadata, 'model': model}, user
+                )
                 images.append(image_file)
             return images
 
@@ -1231,7 +1259,7 @@ async def image_edits(
                             request,
                             image_data,
                             content_type,
-                            {'model': model, 'prompt': form_data.prompt, **metadata},
+                            {**metadata, 'model': model, 'prompt': form_data.prompt},
                             user,
                         )
                         images.append(image_file)
@@ -1319,7 +1347,7 @@ async def image_edits(
                     request,
                     image_data,
                     content_type,
-                    {**form_data.model_dump(exclude_none=True), **metadata},
+                    {**form_data.model_dump(exclude_none=True), **metadata, 'model': model},
                     user,
                 )
                 images.append(image_file)

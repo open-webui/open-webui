@@ -77,6 +77,7 @@ from open_webui.retrieval.utils import (
     _is_safe_collection_name,
     build_loader_from_config,
     filter_accessible_collections,
+    filter_chunk_metadata,
     get_content_from_url,
     get_embedding_function,
     get_model_path,
@@ -2937,7 +2938,7 @@ async def query_doc_handler(
 
     try:
         if config['rag.enable_hybrid_search'] and (form_data.hybrid is None or form_data.hybrid):
-            return await query_doc_with_hybrid_search(
+            result = await query_doc_with_hybrid_search(
                 collection_name=form_data.collection_name,
                 collection_result=None,
                 query=form_data.query,
@@ -2954,19 +2955,23 @@ async def query_doc_handler(
                     else config['rag.hybrid_bm25_weight']
                 ),
             )
+            await filter_chunk_metadata(result['metadatas'], user)
         else:
             query_embedding = await request.app.state.EMBEDDING_FUNCTION(
                 form_data.query, prefix=config['rag.embedding_query_prefix'], user=user
             )
             # query_doc wraps a blocking get_vector_db_client().search call;
             # offload so the request's event loop stays responsive.
-            return await asyncio.to_thread(
+            result = await asyncio.to_thread(
                 query_doc,
                 collection_name=form_data.collection_name,
                 query_embedding=query_embedding,
                 k=form_data.k if form_data.k else config['rag.top_k'],
                 user=user,
             )
+            if result and result.metadatas:
+                await filter_chunk_metadata(result.metadatas, user)
+        return result
     except HTTPException:
         raise
     except Exception as e:
@@ -2999,7 +3004,7 @@ async def query_collection_handler(
 
     try:
         if config['rag.enable_hybrid_search'] and (form_data.hybrid is None or form_data.hybrid):
-            return await query_collection_with_hybrid_search(
+            result = await query_collection_with_hybrid_search(
                 collection_names=form_data.collection_names,
                 queries=[form_data.query],
                 embedding_function=lambda query, prefix: request.app.state.EMBEDDING_FUNCTION(
@@ -3021,7 +3026,7 @@ async def query_collection_handler(
                 ),
             )
         else:
-            return await query_collection(
+            result = await query_collection(
                 request,
                 collection_names=form_data.collection_names,
                 queries=[form_data.query],
@@ -3031,6 +3036,8 @@ async def query_collection_handler(
                 k=form_data.k if form_data.k else config['rag.top_k'],
                 user=user,
             )
+        await filter_chunk_metadata(result['metadatas'], user)
+        return result
 
     except HTTPException:
         raise

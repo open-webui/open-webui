@@ -301,6 +301,20 @@ def get_chat_file_key(file: dict) -> tuple | None:
     return key if key and all(value is None or isinstance(value, str) for value in key) else None
 
 
+def merge_stored_files(files: list, stored_files: list | None) -> tuple[list, list]:
+    """The files with the metadata stored for each, as clients only get it narrowed, and those not stored yet."""
+    stored_files = {key: file for file in stored_files or [] if (key := get_chat_file_key(file))}
+    merged_files, added_files = [], []
+    for file in files:
+        stored_file = stored_files.get(get_chat_file_key(file))
+        if stored_file:
+            file = {**file, **{key: stored_file[key] for key in ('meta', 'file', 'files') if key in stored_file}}
+        else:
+            added_files.append(file)
+        merged_files.append(file)
+    return merged_files, added_files
+
+
 async def has_access_to_chat_file(file: dict, user: UserModel) -> bool:
     """Check read access to what the model gets from an attachment. What no longer exists passes."""
     from open_webui.retrieval.external import is_virtual_knowledge_id

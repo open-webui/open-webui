@@ -40,6 +40,7 @@ from open_webui.models.channels import Channels
 from open_webui.models.chat_messages import ChatMessages
 from open_webui.models.chats import Chats
 from open_webui.models.config import Config
+from open_webui.models.files import filter_embedded_file_metadata
 from open_webui.models.folders import Folders
 from open_webui.models.notes import Notes, NoteUpdateForm, document_page, get_content_files, get_page, normalize_pages
 from open_webui.models.users import UserModel, UserNameResponse, Users
@@ -1934,7 +1935,6 @@ async def get_event_emitter(request_info, update_db=True):
             event_type = event_data.get('type')
             shared_event = None
             if event_type in {
-                'chat:messages',
                 'chat:active',
                 'status',
                 'source',
@@ -1946,9 +1946,14 @@ async def get_event_emitter(request_info, update_db=True):
                 'chat:message:follow_ups',
                 'response:completion',
             }:
-                shared_event = event_data
+                shared_event = {**event_data, 'data': filter_embedded_file_metadata(event_data.get('data'))}
+            elif event_type == 'chat:messages':
+                messages = {
+                    id: filter_embedded_file_metadata(message) for id, message in event_data['data']['messages'].items()
+                }
+                shared_event = {**event_data, 'data': {**event_data['data'], 'messages': messages}}
             elif event_type == 'chat:completion':
-                data = event_data.get('data') or {}
+                data = filter_embedded_file_metadata(event_data.get('data') or {})
                 keys = {
                     'done',
                     'error',

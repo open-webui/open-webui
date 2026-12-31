@@ -333,7 +333,7 @@ async def video_generations(
             request,
             video_data,
             content_type,
-            {'model': model, 'prompt': form_data.prompt, 'video_id': job['id'], **metadata},
+            {**metadata, 'model': model, 'prompt': form_data.prompt, 'video_id': job['id']},
             user,
             name='generated-video',
         )
@@ -439,7 +439,7 @@ async def comfyui_video_generations(
                 request,
                 video_data,
                 content_type,
-                {'model': model, 'prompt': form_data.prompt, **metadata},
+                {**metadata, 'model': model, 'prompt': form_data.prompt},
                 user,
                 name='generated-video',
             )

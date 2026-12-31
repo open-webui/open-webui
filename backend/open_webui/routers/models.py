@@ -33,7 +33,7 @@ from open_webui.events import EVENTS, publish_event
 from open_webui.internal.db import get_async_session
 from open_webui.models.access_grants import AccessGrants
 from open_webui.models.config import Config
-from open_webui.models.files import Files
+from open_webui.models.files import Files, filter_embedded_file_metadata
 from open_webui.models.groups import Groups
 from open_webui.models.model_history import ModelHistories, ModelHistoryModel, ModelHistoryResponse
 from open_webui.models.models import (
@@ -54,7 +54,7 @@ from open_webui.utils.access_control import (
     has_permission,
     validate_access_grants,
 )
-from open_webui.utils.access_control.files import has_access_to_file
+from open_webui.utils.access_control.files import has_access_to_file, merge_stored_files
 from open_webui.utils.access_control.notes import has_note_access
 from open_webui.utils.auth import get_admin_user, get_verified_user
 from open_webui.utils.chat_variables import get_chat_variables_schema
@@ -76,7 +76,10 @@ router = APIRouter()
 
 
 def model_response(model):
-    return model.model_dump() if model is not None else None
+    data = model.model_dump() if model is not None else None
+    if data and data['meta'].get('knowledge'):
+        data['meta']['knowledge'] = [filter_embedded_file_metadata(entry) for entry in data['meta']['knowledge']]
+    return data
 
 
 async def _check_model_controls(form, previous, user, request):
@@ -360,7 +363,7 @@ async def get_models(
 
 @router.get('/all', response_model=list[ModelResponse])
 async def get_all_model_records(user=Depends(get_admin_user), db: AsyncSession = Depends(get_async_session)):
-    return await Models.get_all_models(db=db)
+    return [model_response(model) for model in await Models.get_all_models(db=db)]
 
 
 @router.get('/base/tags', response_model=list[str])
@@ -375,7 +378,7 @@ async def get_base_models(
     user=Depends(get_admin_user),
     db: AsyncSession = Depends(get_async_session),
 ):
-    return await Models.get_base_models(tag=tag, db=db)
+    return [model_response(model) for model in await Models.get_base_models(tag=tag, db=db)]
 
 
 # Get Model Tags
@@ -711,6 +714,10 @@ async def import_models(
                         db,
                         existing_model.meta.knowledge if existing_model else None,
                     )
+                    if existing_model and imported_model.meta.knowledge:
+                        imported_model.meta.knowledge, _ = merge_stored_files(
+                            imported_model.meta.knowledge, existing_model.meta.knowledge
+                        )
                     await _check_model_controls(imported_model, existing_model, user, request)
                     uploaded = None
                     save_attempted = False
@@ -838,7 +845,7 @@ async def sync_models(
         subject_type='model',
         data={'count': len(models), 'model_ids': [model.id for model in models]},
     )
-    return models
+    return [model_response(model) for model in models]
 
 
 # Get Model By Id
@@ -938,6 +945,9 @@ async def get_model_history_entry(
     entry = await ModelHistories.get_history_by_id(id, history_id, db=db)
     if not entry:
         raise HTTPException(404, 'Model version not found')
+    meta = entry.snapshot['meta']
+    if meta.get('knowledge'):
+        meta['knowledge'] = [filter_embedded_file_metadata(knowledge) for knowledge in meta['knowledge']]
     return entry
 
 
@@ -1297,6 +1307,8 @@ async def update_model_by_id(
         db,
         model.meta.knowledge,
     )
+    if form_data.meta.knowledge:
+        form_data.meta.knowledge, _ = merge_stored_files(form_data.meta.knowledge, model.meta.knowledge)
 
     if 'base_model_id' not in form_data.model_fields_set:
         form_data.base_model_id = model.base_model_id

@@ -5,9 +5,18 @@ from typing import Optional
 from open_webui.models.notifications import emit_changes
 from open_webui.internal.db import Base, JSONField, get_async_db_context
 from open_webui.models.channels import ChannelFile, ChannelMember, Channels
+from open_webui.models.files import filter_embedded_file_metadata
 from open_webui.models.tags import Tag, TagModel, Tags
 from open_webui.models.users import User, UserNameResponse, Users
-from pydantic import BaseModel, ConfigDict, FiniteFloat, ValidationInfo, computed_field, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    FiniteFloat,
+    ValidationInfo,
+    computed_field,
+    field_serializer,
+    field_validator,
+)
 from sqlalchemy import (
     JSON,
     BigInteger,
@@ -149,6 +158,10 @@ class Reactions(BaseModel):
 
 class MessageUserResponse(MessageModel):
     user: Optional[UserNameResponse] = None
+
+    @field_serializer('data')
+    def serialize_files(self, data: dict | bool | None) -> dict | bool | None:
+        return filter_embedded_file_metadata(data)
 
 
 class MessageUserSlimResponse(MessageUserResponse):

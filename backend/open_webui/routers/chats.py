@@ -42,6 +42,7 @@ from open_webui.models.chats import (
     MessageStats,
 )
 from open_webui.models.config import Config
+from open_webui.models.files import filter_embedded_file_metadata
 from open_webui.models.folders import Folders
 from open_webui.models.shared_chats import ChatShareMode, ShareChatForm, SharedChatResponse, SharedChats
 from open_webui.models.tags import TagModel, Tags, get_tag_id
@@ -196,6 +197,7 @@ async def shared_chat_response(chat, user=None, db=None):
             data['chat']['files'] = (
                 await get_accessible_folder_files(data['chat']['files'], owner, db=db) if owner else []
             )
+            data['chat'] = filter_embedded_file_metadata(data['chat'])
     messages = list((data['chat'].get('history', {}).get('messages') or {}).values())
     messages.extend(data['chat'].get('messages') or [])
     authors = {}
@@ -213,6 +215,7 @@ async def shared_chat_response(chat, user=None, db=None):
                 message.pop(key, None)
             if meta.get('internal') is True:
                 message['meta'] = {'internal': True, 'type': meta.get('type')}
+            message.update(filter_embedded_file_metadata(message))
     missing_ids = {message['user_id'] for message in messages if message.get('role') == 'user'} - authors.keys()
     if missing_ids:
         for author in await Users.get_users_by_user_ids(list(missing_ids), db=db):
