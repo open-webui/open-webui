@@ -128,7 +128,7 @@ async def has_access_to_file(
         is_profile_image = isinstance(content_type, str) and content_type in PROFILE_IMAGE_ALLOWED_MIME_TYPES
         data = (file.meta or {}).get('data') if file else None
         canvas_id = data.get('canvas_id') if isinstance(data, dict) else None
-        canvas = await Canvases.get_canvas_by_id(canvas_id, db=db) if canvas_id else None
+        canvas = await Canvases.get_canvas_by_id(canvas_id, include_data=False, db=db) if canvas_id else None
         if canvas and await has_canvas_access(user.id, canvas, 'read', db):
             return True
 
@@ -328,7 +328,7 @@ async def has_access_to_chat_file(file: dict, user: UserModel) -> bool:
         note = await Notes.get_note_by_id(item_id)
         return not note or await has_note_access(user.id, note)
     if item_type == 'canvas':
-        canvas = await Canvases.get_canvas_by_id(item_id)
+        canvas = await Canvases.get_canvas_by_id(item_id, include_data=False)
         return not canvas or await has_canvas_access(user.id, canvas)
     if item_type == 'artifact':
         artifact = await Artifacts.get_artifact_by_id(item_id)

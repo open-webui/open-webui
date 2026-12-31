@@ -34,7 +34,7 @@ async def check_canvas_enabled(user=Depends(get_verified_user), db: AsyncSession
 
 
 async def get_canvas_with_access(id: str, user: UserModel, permission: str, db: AsyncSession) -> CanvasModel:
-    canvas = await Canvases.get_canvas_by_id(id, db=db)
+    canvas = await Canvases.get_canvas_by_id(id, include_data=False, db=db)
     if not canvas:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
     if user.role != 'admin' and not await has_canvas_access(user.id, canvas, permission, db):
@@ -87,11 +87,7 @@ async def search_canvases(
 
         filter['user_id'] = user.id
 
-    result = await Canvases.search_canvases(user.id, filter, skip=skip, limit=limit, db=db)
-    # A list shows titles, owners and a small preview; the elements come with the canvas itself.
-    for canvas in result.items:
-        canvas.data = {'preview': (canvas.data or {}).get('preview')}
-    return result
+    return await Canvases.search_canvases(user.id, filter, skip=skip, limit=limit, db=db)
 
 
 @router.get('/owners', response_model=list[dict], dependencies=[Depends(check_canvas_enabled)])
@@ -129,7 +125,8 @@ class CanvasResponse(CanvasModel):
 
 @router.get('/{id}', response_model=CanvasResponse, dependencies=[Depends(check_canvas_enabled)])
 async def get_canvas_by_id(id: str, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
-    canvas = await get_canvas_with_access(id, user, 'read', db)
+    await get_canvas_with_access(id, user, 'read', db)
+    canvas = await Canvases.get_canvas_by_id(id, db=db)
     write_access = (
         user.role == 'admin'
         or await has_canvas_access(user.id, canvas, 'write', db)
