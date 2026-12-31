@@ -1699,16 +1699,20 @@ async def generate_chat_completion(
         for message in payload['messages']:
             # Responses reasoning items mean nothing to a Chat Completions provider.
             message.pop('reasoning_items', None)
-            if message.get('role') == 'tool' and isinstance(message.get('content'), list):
-                parts = message['content']
-                text = ''.join(part.get('text', '') for part in parts if part.get('type') in ('input_text', 'text'))
-                cache_control = next(
-                    (part['cache_control'] for part in reversed(parts) if part.get('cache_control')), None
-                )
-                # Prompt-cache markers only work on a content block, so keep the text as one
-                message['content'] = (
-                    [{'type': 'text', 'text': text, 'cache_control': cache_control}] if cache_control and text else text
-                )
+            if message.get('role') == 'tool':
+                cache_control = message.pop('cache_control', None)
+                content = message.get('content')
+                if isinstance(content, list):
+                    cache_control = cache_control or next(
+                        (part['cache_control'] for part in reversed(content) if part.get('cache_control')), None
+                    )
+                    content = ''.join(
+                        part.get('text', '') for part in content if part.get('type') in ('input_text', 'text')
+                    )
+                    message['content'] = content
+                if cache_control and isinstance(content, str) and content:
+                    # Prompt-cache markers only work on a content block, so keep the text as one
+                    message['content'] = [{'type': 'text', 'text': content, 'cache_control': cache_control}]
 
     is_streaming_request = bool(payload.get('stream', False))
     if not is_streaming_request:
