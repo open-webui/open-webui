@@ -28,6 +28,7 @@ from open_webui.retrieval.loaders.local import (
     DocumentIntelligenceLoader,
     DocxLoader,
     EpubLoader,
+    ExcelLoader,
     HTMLLoader,
     MsgLoader,
     OdtLoader,
@@ -111,43 +112,17 @@ known_source_ext = [
 ]
 
 
-EXCEL_TIMEOUT_SECONDS: int = 90
-_excel_semaphore: asyncio.Semaphore = asyncio.Semaphore(1)
-
-
-class ExcelLoader:
-    def __init__(self, file_path):
-        self.file_path = file_path
-
-    def load(self) -> list[Document]:
-        from msoffcrypto import OfficeFile
-
-        with open(self.file_path, 'rb') as file:
-            try:
-                is_encrypted = OfficeFile(file).is_encrypted()
-            except Exception:
-                # Not an Office file or too damaged to tell; reading it fails below.
-                is_encrypted = False
-        if is_encrypted:
-            raise ValueError('XLSX file is password protected.')
-
-        try:
-            result = subprocess.run(
-                [sys.executable, '-P', os.path.join(os.path.dirname(__file__), 'excel_worker.py'), self.file_path],
-                # OpenBLAS reserves memory for every CPU core.
-                env={**os.environ, 'OPENBLAS_NUM_THREADS': '1'},
-                stdout=subprocess.PIPE,
-                timeout=EXCEL_TIMEOUT_SECONDS,
-                check=True,
-            )
-        except subprocess.SubprocessError as e:
-            raise ValueError('Spreadsheet is too large or could not be read') from e
-        return [
-            Document(
-                page_content=result.stdout.decode(),
-                metadata={'source': self.file_path},
-            )
-        ]
+WORKER_TIMEOUT_SECONDS: int = 90
+_worker_semaphore: asyncio.Semaphore = asyncio.Semaphore(2)
+_WORKER_LOADERS: tuple[type[TextLoader], ...] = (
+    DocxLoader,
+    EpubLoader,
+    ExcelLoader,
+    HTMLLoader,
+    MsgLoader,
+    OdtLoader,
+    PptxLoader,
+)
 
 
 def get_csv_summary(filename: str, file_path: str, encoding: str) -> str | None:
@@ -379,7 +354,31 @@ class Loader:
         return self._load_documents(self._get_loader(filename, file_content_type, file_path))
 
     def _load_documents(self, loader: Any) -> list[Document]:
-        docs = loader.load()
+        if isinstance(loader, _WORKER_LOADERS):
+            try:
+                result = subprocess.run(
+                    [
+                        sys.executable,
+                        '-P',
+                        os.path.join(os.path.dirname(__file__), 'local_worker.py'),
+                        type(loader).__name__,
+                        loader.file_path,
+                        loader.encoding or '',
+                    ],
+                    # OpenBLAS reserves memory for every CPU core.
+                    env={**os.environ, 'OPENBLAS_NUM_THREADS': '1', 'PYTHONPATH': os.pathsep.join(sys.path)},
+                    stdout=subprocess.PIPE,
+                    timeout=WORKER_TIMEOUT_SECONDS,
+                    check=True,
+                )
+            except subprocess.SubprocessError as e:
+                # The worker exits with 3 after printing an error meant for the user.
+                if isinstance(e, subprocess.CalledProcessError) and e.returncode == 3:
+                    raise ValueError(e.stdout.decode()) from e
+                raise ValueError('Document is too large or could not be read') from e
+            docs = [Document(**doc) for doc in JSONCodec.loads(result.stdout)]
+        else:
+            docs = loader.load()
         # ftfy's auto mode unescapes entities on every line before the first literal '<', rewriting the document.
         return [
             Document(
@@ -408,7 +407,7 @@ class Loader:
             )
 
         loader = await asyncio.to_thread(self._get_loader, filename, file_content_type, file_path)
-        async with _excel_semaphore if isinstance(loader, ExcelLoader) else nullcontext():
+        async with _worker_semaphore if isinstance(loader, _WORKER_LOADERS) else nullcontext():
             return await asyncio.to_thread(self._load_documents, loader)
 
     def _is_text_file(self, file_ext: str, file_content_type: str) -> bool:
