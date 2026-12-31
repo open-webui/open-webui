@@ -31,7 +31,7 @@
 		updateModelAccessGrants,
 		importModels
 	} from '$lib/apis/models';
-	import { copyToClipboard } from '$lib/utils';
+	import { copyToClipboard, sanitizeResponseContent } from '$lib/utils';
 	import { updateUserSettings } from '$lib/apis/users';
 
 	import { getBackendConfig, getModels } from '$lib/apis';
@@ -1249,11 +1249,13 @@
 									>
 										<Tooltip
 											content={marked.parse(
-												!!model?.meta?.description
-													? model?.meta?.description
-													: model?.ollama?.digest
-														? `${model?.ollama?.digest} **(${model?.ollama?.modified_at})**`
-														: model.id,
+												sanitizeResponseContent(
+													!!model?.meta?.description
+														? model?.meta?.description
+														: model?.ollama?.digest
+															? `${model?.ollama?.digest} **(${model?.ollama?.modified_at})**`
+															: model.id
+												),
 												{ async: false }
 											)}
 											allowHTML={true}
