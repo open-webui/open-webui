@@ -105,6 +105,20 @@ def chat_message_list(chat: dict) -> list:
     return messages if isinstance(messages, list) else []
 
 
+def strip_message_feedback(chat: dict, *, keep_annotation: bool = False) -> None:
+    """Drop feedback links (and optionally ratings) from every message in a chat."""
+    history = chat.get('history')
+    history_messages = history.get('messages') if isinstance(history, dict) else None
+    messages = list(history_messages.values()) if isinstance(history_messages, dict) else []
+    if isinstance(chat.get('messages'), list):
+        messages.extend(chat['messages'])
+    for message in messages:
+        if isinstance(message, dict):
+            message.pop('feedbackId', None)
+            if not keep_annotation:
+                message.pop('annotation', None)
+
+
 def chat_search_snippet(chat: dict, search_text: str, max_length: int = 200) -> str | None:
     search_text = chat_search_content_query(search_text)
     if not search_text:
@@ -754,6 +768,7 @@ class ChatTable:
                     'last_read_at': int(time.time()),
                 }
             )
+            strip_message_feedback(chat.chat, keep_annotation=True)
 
             chat_item = Chat(**{**chat.model_dump(), 'chat': self._without_history(chat.chat)})
             session.add(chat_item)
@@ -875,6 +890,7 @@ class ChatTable:
                 or (message['user'].get('id') if isinstance(message.get('user'), dict) else None)
                 or user_id
             )
+            message.pop('feedbackId', None)
         return chat
 
     async def import_chats(
@@ -955,7 +971,11 @@ class ChatTable:
                     }
                     # The caller built its history from an earlier read; merge so messages saved since then survive.
                     updated['history'] = self.merge_history(stored.get('history'), chat['history'])
-                    for mid, message in (stored.get('history', {}).get('messages') or {}).items():
+                    stored_messages = stored['history']['messages']
+                    for message_id, message in updated['history']['messages'].items():
+                        if message_id not in stored_messages:
+                            message.pop('feedbackId', None)
+                    for mid, message in stored_messages.items():
                         if (message.get('user_id') or chat_item.user_id) != chat_item.user_id or (
                             message.get('role') == 'assistant'
                             and (
@@ -1331,6 +1351,8 @@ class ChatTable:
                     else {key: user_message[key] for key in ('content', 'files', 'models') if key in user_message}
                 )
                 if not existing:
+                    message.pop('feedbackId', None)
+                    message.pop('annotation', None)
                     message.update(
                         id=user_message_id,
                         parentId=parent_id,
@@ -1383,7 +1405,9 @@ class ChatTable:
             if output_text:
                 message['content'] = output_text
 
-        message = self._clean_null_bytes(message)
+        message = self._clean_null_bytes(
+            {key: value for key, value in message.items() if key not in ('feedbackId', 'annotation')}
+        )
         message_id = self._clean_null_bytes(message_id)
 
         try:
@@ -1958,12 +1982,14 @@ class ChatTable:
         try:
             shared = await SharedChats.get_by_id(id, db=db)
             if shared:
+                chat = deepcopy(shared.chat)
+                strip_message_feedback(chat)
                 # Return a ChatModel-compatible view of the snapshot
                 return ChatModel(
                     id=shared.id,
                     user_id=shared.user_id,
                     title=shared.title,
-                    chat=shared.chat,
+                    chat=chat,
                     created_at=shared.created_at,
                     updated_at=shared.updated_at,
                     share_id=shared.id,
