@@ -24,7 +24,7 @@ import icalendar
 from cryptography.fernet import Fernet, InvalidToken
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
-from dateutil.rrule import rrulestr
+from dateutil.rrule import rruleset, rrulestr
 from open_webui.utils.recurrence import RecurrenceEvaluationTimeout, _resolve_tz, evaluate_recurrence
 
 log = logging.getLogger(__name__)
@@ -70,6 +70,11 @@ def expand_recurring_event(
         log.warning(f'Failed to parse RRULE for event {event_dict.get("id")}: {rrule_str}')
         return [event_dict]
 
+    rules = rule._rrule if isinstance(rule, rruleset) else [rule]
+    if any(entry._interval < 1 for entry in rules):
+        log.warning('Invalid RRULE interval for event %s: %s', event_dict.get('id'), rrule_str)
+        return [event_dict]
+
     original_end_ns = event_dict.get('end_at')
     duration_ns = (original_end_ns - original_start_ns) if original_end_ns else None
     # Look back by the event length so occurrences still running at range start are found
@@ -78,24 +83,28 @@ def expand_recurring_event(
 
     instances = []
     previous_start = None
-    for occurrence_start in rule.xafter(scan_start, inc=True):
-        if occurrence_start >= range_end or occurrence_start == previous_start:
-            break
-        previous_start = occurrence_start
-
-        instance_start_ns = int(occurrence_start.replace(tzinfo=user_timezone).timestamp() * 1_000_000_000)
-        instance_end_ns = (instance_start_ns + duration_ns) if duration_ns else None
-
-        if instance_start_ns >= range_start_ns or (instance_end_ns and instance_end_ns > range_start_ns):
-            instance = {
-                **event_dict,
-                'start_at': instance_start_ns,
-                'end_at': instance_end_ns,
-                'instance_id': f'{event_dict["id"]}_{instance_start_ns}',
-            }
-            instances.append(instance)
-            if len(instances) >= max_instances:
+    try:
+        for occurrence_start in rule.xafter(scan_start, inc=True):
+            if occurrence_start >= range_end or occurrence_start == previous_start:
                 break
+            previous_start = occurrence_start
+
+            instance_start_ns = int(occurrence_start.replace(tzinfo=user_timezone).timestamp() * 1_000_000_000)
+            instance_end_ns = (instance_start_ns + duration_ns) if duration_ns else None
+
+            if instance_start_ns >= range_start_ns or (instance_end_ns and instance_end_ns > range_start_ns):
+                instance = {
+                    **event_dict,
+                    'start_at': instance_start_ns,
+                    'end_at': instance_end_ns,
+                    'instance_id': f'{event_dict["id"]}_{instance_start_ns}',
+                }
+                instances.append(instance)
+                if len(instances) >= max_instances:
+                    break
+    except (ValueError, IndexError, TypeError) as e:
+        log.warning('Failed to expand RRULE for event %s (%s): %s', event_dict.get('id'), rrule_str, e)
+        return [event_dict]
 
     return instances
 
@@ -193,6 +202,9 @@ def _rule(event: icalendar.Event, zone: Optional[dt.tzinfo]) -> Optional[icalend
     if not isinstance(raw, icalendar.vRecur):
         return None
     recur = icalendar.vRecur.from_ical(raw.to_ical().decode())
+    interval = recur.get('INTERVAL')
+    if interval is not None and (len(interval) != 1 or interval[0] < 1):
+        return None
     until = recur.get('UNTIL')
     if until and isinstance(until[0], dt.date):
         if until[0].year > MAX_EVENT_YEAR:
