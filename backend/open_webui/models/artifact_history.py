@@ -7,6 +7,7 @@ from fastapi import HTTPException
 from open_webui.internal.db import Base, get_async_db_context
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import JSON, BigInteger, Column, Text, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
 
 class ArtifactHistory(Base):
@@ -112,12 +113,27 @@ class ArtifactHistoryTable:
                 for row in rows
             ]
 
-    async def get_snapshots_by_artifact_id(self, artifact_id, db=None) -> list[dict]:
+    async def get_storage_paths_by_artifact_id(
+        self, artifact_id: str, candidates: set[str] | None = None, db: AsyncSession | None = None
+    ) -> set[str]:
+        found: set[str] = set()
         async with get_async_db_context(db) as session:
-            result = await session.execute(
-                select(ArtifactHistory.snapshot).where(ArtifactHistory.artifact_id == artifact_id)
+            stream = await session.stream_scalars(
+                select(ArtifactHistory.snapshot)
+                .where(ArtifactHistory.artifact_id == artifact_id)
+                .execution_options(yield_per=20)
             )
-            return list(result.scalars())
+            try:
+                async for snapshot in stream:
+                    for file in snapshot['data']['files']:
+                        storage_path = file['storage_path']
+                        if storage_path and (candidates is None or storage_path in candidates):
+                            found.add(storage_path)
+                            if candidates is not None and len(found) == len(candidates):
+                                return found
+            finally:
+                await stream.close()
+        return found
 
 
 ArtifactHistories = ArtifactHistoryTable()

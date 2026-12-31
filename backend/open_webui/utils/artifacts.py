@@ -149,12 +149,15 @@ async def read_file(file: dict) -> bytes:
     return await asyncio.to_thread(Path(await get_local_path(file)).read_bytes)
 
 
-async def delete_contents(storage_paths) -> None:
+async def delete_contents(storage_paths) -> set[str]:
+    deleted = set()
     for storage_path in storage_paths:
         try:
             await asyncio.to_thread(Storage.delete_file, storage_path)
+            deleted.add(storage_path)
         except Exception as e:
             log.warning('Could not delete %s: %s', storage_path, e)
+    return deleted
 
 
 def storage_paths_of(snapshots: list[dict]) -> set[str]:
@@ -200,6 +203,7 @@ async def apply_operations(artifact_id: str, files: list[dict], operations: list
     result = {file['path']: file for file in files}
     contents = {file['hash']: file['storage_path'] for file in files}
     stored = []
+    failed_deletes: set[str] = set()
 
     async def put(path: str, data: bytes):
         try:
@@ -235,6 +239,19 @@ async def apply_operations(artifact_id: str, files: list[dict], operations: list
 
     try:
         for index, raw in enumerate(operations):
+            used = {file['storage_path'] for file in result.values()}
+            if unused := [
+                storage_path
+                for storage_path in stored
+                if storage_path not in used and storage_path not in failed_deletes
+            ]:
+                deleted = await delete_contents(unused)
+                unused_set = set(unused)
+                failed_deletes.update(unused_set - deleted)
+                stored[:] = [storage_path for storage_path in stored if storage_path not in deleted]
+                for digest, storage_path in list(contents.items()):
+                    if storage_path in unused_set:
+                        del contents[digest]
             try:
                 operation = ArtifactOperation.model_validate(raw)
                 path = operation.path.removeprefix('./').strip('/')
@@ -464,17 +481,22 @@ async def set_artifact_state(artifact_id: str, changes: dict, client_id: str | N
 
 
 async def delete_artifact_version(artifact: ArtifactModel, version_id: str) -> bool:
-    before = storage_paths_of(await ArtifactHistories.get_snapshots_by_artifact_id(artifact.id))
+    entry = await ArtifactHistories.get_history_by_id(artifact.id, version_id)
+    if not entry:
+        return False
+    paths = storage_paths_of([entry.snapshot])
     if not await ArtifactHistories.delete_history_entry(artifact.id, version_id):
         return False
-    await delete_contents(before - storage_paths_of(await ArtifactHistories.get_snapshots_by_artifact_id(artifact.id)))
+    if paths:
+        still_used = await ArtifactHistories.get_storage_paths_by_artifact_id(artifact.id, candidates=paths)
+        await delete_contents(paths - still_used)
     return True
 
 
 async def delete_artifact(artifact: ArtifactModel) -> None:
     from open_webui.socket.main import sio
 
-    storage_paths = storage_paths_of(await ArtifactHistories.get_snapshots_by_artifact_id(artifact.id))
+    storage_paths = await ArtifactHistories.get_storage_paths_by_artifact_id(artifact.id)
     if preview := (artifact.meta or {}).get('preview'):
         storage_paths.add(preview['storage_path'])
     await Artifacts.delete_artifact_by_id(artifact.id)
