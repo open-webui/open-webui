@@ -375,8 +375,14 @@ def convert_chat_completions_messages_to_ollama(messages: list[dict]) -> list[di
                 ollama_tool_calls.append(ollama_tool_call)
             new_message['tool_calls'] = ollama_tool_calls
 
-            # Tool calls get an empty content string; Ollama insists on the blank name tag.
-            new_message['content'] = ''
+            if isinstance(content, str):
+                new_message['content'] = content
+            elif isinstance(content, list):
+                new_message['content'] = ''.join(
+                    item.get('text') or '' for item in content if item.get('type') == 'text'
+                )
+            else:
+                new_message['content'] = ''
 
         else:
             # Otherwise, assume the content is a list of dicts, e.g., text followed by an image URL
