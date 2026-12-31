@@ -12,9 +12,29 @@ to stdlib, so errors are stdlib's ``JSONDecodeError``. ``dumps`` is stdlib eithe
 from __future__ import annotations
 
 import json as stdlib_json
+import math
 
 from engineio import json as engineio_json
 from open_webui.env import ENABLE_JITER
+
+
+def _parse_finite(value: str) -> float:
+    parsed = float(value)
+    if not math.isfinite(parsed):
+        raise ValueError(f'Out of range float values are not JSON compliant: {value}')
+    return parsed
+
+
+class _StrictSocketIOJSON:
+    JSONDecodeError = stdlib_json.JSONDecodeError
+    dumps = staticmethod(engineio_json.dumps)
+
+    @staticmethod
+    def loads(s, *args, **kwargs):
+        kwargs['parse_constant'] = _parse_finite
+        kwargs['parse_float'] = _parse_finite
+        return engineio_json.loads(s, *args, **kwargs)
+
 
 if ENABLE_JITER:
     import jiter
@@ -36,11 +56,10 @@ if ENABLE_JITER:
 
     # Drop-in for stdlib ``json``: ``JSONCodec.dumps`` / ``JSONCodec.loads``.
     JSONCodec = JiterCodec
-    # Codec handed to the socket.io/engineio managers, which default to their own.
-    SOCKETIO_JSON = JiterCodec
 else:
     JSONCodec = stdlib_json
-    SOCKETIO_JSON = engineio_json
+
+SOCKETIO_JSON = _StrictSocketIOJSON
 
 
 def dumps_bytes(obj) -> bytes:
