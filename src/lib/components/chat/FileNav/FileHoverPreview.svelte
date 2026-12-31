@@ -4,7 +4,7 @@
 	import { getContext, onMount, onDestroy } from 'svelte';
 	import { LinkPreview } from 'bits-ui';
 	import { readFile, downloadFileBlob, type FileEntry } from '$lib/apis/machines';
-	import { formatFileSize } from '$lib/utils';
+	import { formatFileSize, mediaObjectUrl } from '$lib/utils';
 	import { supportsComments } from '$lib/utils/comments/types';
 	import FilePreview from './FilePreview.svelte';
 	import CommentFilePreview from './CommentFilePreview.svelte';
@@ -53,7 +53,11 @@
 						else fileSqliteData = bytes;
 					}
 				} else {
-					const url = URL.createObjectURL(result.blob);
+					const url = mediaObjectUrl(
+						result.blob,
+						path,
+						isImage ? 'image' : isVideo ? 'video' : 'audio'
+					);
 					if (isImage) fileImageUrl = url;
 					else if (isVideo) fileVideoUrl = url;
 					else fileAudioUrl = url;

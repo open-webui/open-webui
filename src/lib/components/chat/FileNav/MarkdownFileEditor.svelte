@@ -19,6 +19,7 @@
 	import KatexRenderer from '../Messages/Markdown/KatexRenderer.svelte';
 	import markedKatexExtension from '$lib/utils/marked/katex-extension';
 	import { emptyTaskExtension } from '$lib/utils/marked/empty-task-extension';
+	import { imagePreviewUrl } from '$lib/utils';
 
 	export let value = '';
 	export let path = '';
@@ -243,6 +244,7 @@
 	let generation = 0;
 	let revision = 0;
 	const images = new Map<string, string>();
+	let previewFiles: { id: string; url: string }[] = [];
 	let pendingImages: Promise<void>[] = [];
 	export const flushUploads = () => Promise.all(pendingImages);
 	const attachImages = (event: ClipboardEvent | DragEvent) => {
@@ -276,15 +278,24 @@
 					const result = await uploadNewFileToMachine(capturedTarget!, directory, file);
 					if (current !== generation || currentEditor.isDestroyed || readOnly) break;
 					if (!result) throw new Error($i18n.t('Failed to upload file.'));
+					const url = await imagePreviewUrl(file, file.name);
+					if (!url) continue;
+					if (current !== generation || currentEditor.isDestroyed || readOnly) {
+						if (url.startsWith('blob:')) URL.revokeObjectURL(url);
+						break;
+					}
 					const name = result.path.split('/').pop()!;
-					const url = URL.createObjectURL(file);
+					const id = uuidv4();
+					const key = `data://${id}`;
+					previewFiles = [...previewFiles, { id, url }];
+					currentEditor.storage.files = previewFiles;
 					images.set(
-						url,
+						key,
 						`./${encodeURIComponent(name).replace(/[()]/g, (char) => '%' + char.charCodeAt(0).toString(16))}`
 					);
 					currentEditor.commands.insertContentAt(position, {
 						type: 'image',
-						attrs: { src: url, alt: name }
+						attrs: { src: key, alt: name }
 					});
 				}
 			} catch (error) {
@@ -299,7 +310,10 @@
 		});
 	};
 	const releaseImages = () => {
-		for (const url of images.keys()) URL.revokeObjectURL(url);
+		for (const file of previewFiles) {
+			if (file.url.startsWith('blob:')) URL.revokeObjectURL(file.url);
+		}
+		previewFiles = [];
 		images.clear();
 	};
 	async function load(source: string) {
@@ -321,9 +335,16 @@
 				try {
 					const result = await downloadFileBlob(target, file);
 					if (!result || current !== generation) return;
-					const url = URL.createObjectURL(result.blob);
-					images.set(url, reference);
-					image.src = url;
+					const url = await imagePreviewUrl(result.blob, file);
+					if (!url || current !== generation) {
+						if (url?.startsWith('blob:')) URL.revokeObjectURL(url);
+						return;
+					}
+					const id = uuidv4();
+					const key = `data://${id}`;
+					previewFiles = [...previewFiles, { id, url }];
+					images.set(key, reference);
+					image.setAttribute('src', key);
 				} catch {
 					/* Keep the original reference if an image cannot be loaded. */
 				}
@@ -409,6 +430,7 @@
 		{#key revision}
 			<RichTextInput
 				{extensions}
+				files={previewFiles}
 				messageInput={false}
 				json={true}
 				bind:value={documentJSON}

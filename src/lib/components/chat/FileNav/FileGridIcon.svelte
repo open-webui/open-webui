@@ -2,6 +2,7 @@
 	import type { MachineTarget } from '$lib/apis/machines';
 	export let target: MachineTarget | null = null;
 	import { downloadFileBlob, type FileEntry } from '$lib/apis/machines';
+	import { mediaObjectUrl } from '$lib/utils';
 	import { fileIconName } from './fileIcon';
 	import Icon from './Icon.svelte';
 
@@ -35,7 +36,7 @@
 			void downloadFileBlob(target, path, controller.signal)
 				.then((result) => {
 					if (disposed || !result) return;
-					objectUrl = URL.createObjectURL(result.blob);
+					objectUrl = mediaObjectUrl(result.blob, path, 'image');
 					imageUrl = objectUrl;
 				})
 				.catch(() => {

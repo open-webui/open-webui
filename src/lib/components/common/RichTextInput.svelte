@@ -356,6 +356,7 @@
 	export let socket: import('socket.io-client').Socket | null = null;
 	export let user: import('$lib/stores').SessionUser | null | undefined = null;
 	export let files = [];
+	$: if (editor && files) editor.storage.files = files;
 
 	export let documentId = '';
 

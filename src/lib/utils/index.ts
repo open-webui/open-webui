@@ -1064,6 +1064,96 @@ export const isRasterImageContentType = (contentType: string | null | undefined)
 	return baseContentType.startsWith('image/') && baseContentType !== 'image/svg+xml';
 };
 
+const MEDIA_CONTENT_TYPES = new Map<string, string>([
+	['jpg', 'image/jpeg'],
+	['jpeg', 'image/jpeg'],
+	['jfif', 'image/jpeg'],
+	['png', 'image/png'],
+	['apng', 'image/apng'],
+	['gif', 'image/gif'],
+	['webp', 'image/webp'],
+	['bmp', 'image/bmp'],
+	['ico', 'image/x-icon'],
+	['avif', 'image/avif'],
+	['heic', 'image/heic'],
+	['heif', 'image/heif'],
+	['tif', 'image/tiff'],
+	['tiff', 'image/tiff'],
+	['jxl', 'image/jxl'],
+	['mp4', 'video/mp4'],
+	['m4v', 'video/x-m4v'],
+	['mpeg', 'video/mpeg'],
+	['mpg', 'video/mpeg'],
+	['webm', 'video/webm'],
+	['mov', 'video/quicktime'],
+	['ogv', 'video/ogg'],
+	['avi', 'video/x-msvideo'],
+	['mkv', 'video/x-matroska'],
+	['mp3', 'audio/mpeg'],
+	['wav', 'audio/wav'],
+	['ogg', 'audio/ogg'],
+	['oga', 'audio/ogg'],
+	['flac', 'audio/flac'],
+	['m4a', 'audio/mp4'],
+	['aac', 'audio/aac'],
+	['wma', 'audio/x-ms-wma'],
+	['opus', 'audio/opus']
+]);
+
+const SAFE_MEDIA_CONTENT_TYPES = new Set([
+	...MEDIA_CONTENT_TYPES.values(),
+	'image/jpg',
+	'image/pjpeg',
+	'image/x-png',
+	'image/x-ms-bmp',
+	'image/vnd.microsoft.icon',
+	'video/3gpp',
+	'video/x-ms-wmv',
+	'audio/3gpp',
+	'audio/webm',
+	'audio/wave',
+	'audio/x-wav',
+	'audio/x-flac',
+	'audio/x-m4a',
+	'audio/x-aac',
+	'audio/x-mpeg',
+	'audio/mp3'
+]);
+
+export const mediaObjectUrl = (
+	blob: Blob,
+	filename: string,
+	kind: 'image' | 'video' | 'audio'
+): string | null => {
+	const baseName = filename.split(/[\\/]/).pop() ?? '';
+	const ext = baseName.lastIndexOf('.') > 0 ? baseName.split('.').pop()!.toLowerCase() : '';
+	const extContentType = MEDIA_CONTENT_TYPES.get(ext);
+	const blobContentType = blob.type.split(';')[0].trim().toLowerCase();
+	const resolvedContentType = [extContentType, blobContentType].find(
+		(type): type is string =>
+			!!type && SAFE_MEDIA_CONTENT_TYPES.has(type) && type.startsWith(`${kind}/`)
+	);
+	if (!resolvedContentType) return null;
+	return URL.createObjectURL(new Blob([blob], { type: resolvedContentType }));
+};
+
+export const imagePreviewUrl = async (blob: Blob, filename: string): Promise<string | null> => {
+	const baseName = filename.split(/[\\/]/).pop() ?? '';
+	const isSvgPath = baseName.lastIndexOf('.') > 0 && /\.svg$/i.test(baseName);
+	if (!isSvgPath) {
+		const url = mediaObjectUrl(blob, filename, 'image');
+		if (url) return url;
+	}
+	if (isSvgPath || blob.type.split(';')[0].trim().toLowerCase() === 'image/svg+xml') {
+		const svg = new DOMParser()
+			.parseFromString(sanitizeSvg(await blob.text()), 'text/html')
+			.querySelector('svg');
+		if (!svg) return null;
+		return `data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}`;
+	}
+	return null;
+};
+
 /** The model capability that lets a file of this type be sent as is; .ts source files can arrive as video/mp2t. */
 export const getMediaCapability = (contentType: string | null | undefined) => {
 	const baseContentType = (contentType ?? '').split(';')[0].trim().toLowerCase();
