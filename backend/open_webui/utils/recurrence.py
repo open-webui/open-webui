@@ -103,6 +103,8 @@ async def evaluate_recurrence(func: Callable, *args):
     """Run *func* in a worker process, raising RecurrenceEvaluationTimeout past the time limit."""
     # A result-count or date limit cannot bound work before the first match.
     try:
+        # Warm a worker and import func's module before starting the evaluation timeout.
+        await to_process.run_sync(callable, func, cancellable=True)
         with fail_after(RRULE_TIMEOUT_SECONDS):
             return await to_process.run_sync(func, *args, cancellable=True)
     except TimeoutError as e:
