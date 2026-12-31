@@ -443,6 +443,13 @@ async def recall_memories(
         await Memories.get_chat_memories(user.id, folder.id if folder else None, folder_only=is_folder_only(folder))
         or []
     )
+    sent_lines = {line for line in sent.split('\n')[:-1] if line.startswith('- ')} if sent else set()
+
+    def is_sent(label: str) -> bool:
+        if '\n' not in label:
+            return f'- {label}' in sent_lines
+        first, _ = label.split('\n', 1)
+        return f'- {first}' in sent_lines and f'- {label}\n' in sent
 
     sections = {'user': [], 'folder': [], 'neighborhood': [], 'context': []}
     seen_ids = set()
@@ -467,9 +474,7 @@ async def recall_memories(
             sections['neighborhood'].append(memory_label(memory))
 
     unsent = {
-        memory.id: memory
-        for memory in memories
-        if memory.id not in seen_ids and f'- {memory_label(memory)}\n' not in sent
+        memory.id: memory for memory in memories if memory.id not in seen_ids and not is_sent(memory_label(memory))
     }
     if unsent:
         try:
@@ -486,7 +491,7 @@ async def recall_memories(
         ('Memory Neighborhood', 'neighborhood'),
         ('Relevant Context', 'context'),
     ):
-        labels = [label for label in sections[key] if f'- {label}\n' not in sent]
+        labels = [label for label in sections[key] if not is_sent(label)]
         if labels:
             parts.append((title, labels))
     if not parts:
