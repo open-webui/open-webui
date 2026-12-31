@@ -982,46 +982,8 @@ class SafePlaywrightURLLoader(BaseLoader, RateLimitMixin, URLProcessingMixin):
         )
 
     def lazy_load(self) -> Iterator[Document]:
-        """Safely load URLs synchronously with support for remote browser."""
-        from playwright.sync_api import sync_playwright
-
-        with sync_playwright() as p:
-            # Use remote browser if ws_endpoint is provided, otherwise use local browser
-            if self.playwright_ws_url:
-                browser = p.chromium.connect(self.playwright_ws_url)
-            else:
-                browser = p.chromium.launch(headless=self.headless, proxy=self.proxy)
-
-            with browser:
-                for url in self.urls:
-                    try:
-                        self._safe_process_url_sync(url)
-                        # opened before the page so it outlives any route still in flight at teardown
-                        with (
-                            get_ssrf_safe_requests_session(self.trust_env, store_cookies=False) as session,
-                            browser.new_page(service_workers='block', proxy=_UNREACHABLE_PROXY) as page,
-                        ):
-                            page.context.add_init_script(_REMOVE_WEBRTC)
-                            page.route('**/*', lambda route: self._intercept_navigation_sync(route, session))
-                            # sync close() hangs the dispatcher; a no-op handler still never connects to the server
-                            page.route_web_socket('**/*', lambda ws_route: None)
-                            response = page.goto(url, timeout=self.playwright_timeout)
-                            if response is None:
-                                raise ValueError(f'page.goto() returned None for url {url}')
-
-                            for selector in self.remove_selectors:
-                                for element in page.locator(selector).all():
-                                    if element.is_visible():
-                                        element.evaluate('element => element.remove()')
-                            text = page.evaluate(_RENDERED_PAGE_TEXT)
-                            page.unroute_all(behavior='ignoreErrors')
-                            metadata = {'source': url}
-                            yield Document(page_content=text, metadata=metadata)
-                    except Exception as e:
-                        if self.continue_on_failure:
-                            log.exception(f'Error loading {url}: {e}')
-                            continue
-                        raise e
+        """Safely load URLs synchronously via the async loader."""
+        yield from asyncio.run(self.aload())
 
     async def alazy_load(self) -> AsyncIterator[Document]:
         """Safely load URLs asynchronously with support for remote browser."""
@@ -1050,12 +1012,14 @@ class SafePlaywrightURLLoader(BaseLoader, RateLimitMixin, URLProcessingMixin):
                             if response is None:
                                 raise ValueError(f'page.goto() returned None for url {url}')
 
-                            for selector in self.remove_selectors:
-                                for element in await page.locator(selector).all():
-                                    if await element.is_visible():
-                                        await element.evaluate('element => element.remove()')
-                            text = await page.evaluate(_RENDERED_PAGE_TEXT)
-                            await page.unroute_all(behavior='ignoreErrors')
+                            timeout = self.playwright_timeout / 1000 if self.playwright_timeout else None
+                            async with asyncio.timeout(timeout):
+                                for selector in self.remove_selectors:
+                                    for element in await page.locator(selector).all():
+                                        if await element.is_visible():
+                                            await element.evaluate('element => element.remove()')
+                                text = await page.evaluate(_RENDERED_PAGE_TEXT)
+                                await page.unroute_all(behavior='ignoreErrors')
                             metadata = {'source': url}
                             yield Document(page_content=text, metadata=metadata)
                     except Exception as e:
@@ -1168,16 +1132,54 @@ class SafeWebBaseLoader(BaseLoader):
     def _document_from_html(self, html: str, url: str) -> Document:
         """Build one Document."""
         from bs4 import BeautifulSoup
+        from bs4.builder._lxml import LXMLTreeBuilderForXML
+        from bs4.element import NavigableString, PageElement
 
-        parser = 'xml' if url.endswith('.xml') else self.default_parser
-        soup = BeautifulSoup(html, parser, **self.bs_kwargs)
-        # get_text runs adjacent table cells together
-        for cell in soup.find_all(['td', 'th']):
-            cell.append('\t')
-        for tag in soup.find_all(['caption', 'tr']):
-            tag.append('\n')
+        class _NoNamespaceXMLBuilder(LXMLTreeBuilderForXML):
+            def start(self, tag, attrib, nsmap={}):
+                super().start(tag, attrib, {})
+
+        is_xml = url.endswith('.xml') or self.default_parser in ('xml', 'lxml-xml')
+        if is_xml:
+            soup = BeautifulSoup(html, builder=_NoNamespaceXMLBuilder, **self.bs_kwargs)
+        else:
+            soup = BeautifulSoup(html, self.default_parser, **self.bs_kwargs)
+
+        separator = self.bs_get_text_kwargs.get('separator', '')
+        strip = self.bs_get_text_kwargs.get('strip', False)
+        types = self.bs_get_text_kwargs.get('types', PageElement.default)
+        if types is PageElement.default:
+            types = (
+                soup.interesting_string_types
+                if soup.interesting_string_types is not None
+                else soup.MAIN_CONTENT_STRING_TYPES
+            )
+        is_allowed = (lambda t: t is types) if isinstance(types, type) else (lambda t: types is None or t in types)
+        # Collect table separators without mutating the tree (nested tables would be quadratic).
+        parts = []
+        stack = [(soup, None)]
+        while stack:
+            node, close = stack.pop()
+            if close is not None:
+                if is_allowed(NavigableString):
+                    text = close.strip() if strip else close
+                    if text:
+                        parts.append(text)
+                continue
+            if isinstance(node, NavigableString):
+                if is_allowed(type(node)):
+                    text = node.strip() if strip else str(node)
+                    if text:
+                        parts.append(text)
+                continue
+            if node.name in ('td', 'th'):
+                stack.append((None, '\t'))
+            elif node.name in ('caption', 'tr'):
+                stack.append((None, '\n'))
+            for child in reversed(node.contents):
+                stack.append((child, None))
         return Document(
-            page_content=soup.get_text(**self.bs_get_text_kwargs),
+            page_content=separator.join(parts),
             metadata=extract_metadata(soup, url),
         )
 
