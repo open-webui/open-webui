@@ -11,6 +11,7 @@ import hashlib
 import html.entities
 import io
 import json
+import logging
 import math
 import mimetypes
 import ntpath
@@ -18,6 +19,8 @@ import re
 import time
 import uuid
 from collections import ChainMap
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 import pycrdt as Y
 from open_webui.env import FRONTEND_BUILD_DIR
@@ -26,6 +29,8 @@ from open_webui.tools.visualizations import MAX_HTML_BYTES
 from open_webui.utils.validate import IMAGE_FORMATS
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 from starlette.datastructures import Headers
+
+log = logging.getLogger(__name__)
 
 # A point is an arrow's free end: a place on the canvas, not a box.
 NODE_TYPES = ('text', 'group', 'drawing', 'line', 'ref', 'point', 'file', 'html')
@@ -60,6 +65,7 @@ IMAGE_EXTENSIONS = ('.png', '.jpg', '.jpeg', '.webp', '.gif')
 MAX_ELEMENTS = 5_000
 MAX_GROUP_DEPTH = 20
 OPERATIONS_BUDGET_SECONDS = 2
+MAX_PLACED_FILES = 100
 
 NODE_FIELDS = {
     'type': str,
@@ -435,6 +441,8 @@ def _new_id(taken) -> str:
 
 def apply_operations(data: dict, operations: list[dict], user_id: str) -> tuple[dict, list[dict]]:
     """Apply every operation or none: the new canvas data and, per operation, what it did."""
+    if len(operations) > MAX_ELEMENTS:
+        raise CanvasOperationError(f'One request applies at most {MAX_ELEMENTS} operations')
     data = normalize_canvas_data(data)
     nodes, edges = dict(data['nodes']), dict(data['edges'])
     stamp = {'updated_by': user_id, 'updated_at': int(time.time() * 1000)}
@@ -685,17 +693,26 @@ def check_html(html: str) -> None:
         raise ValueError('scripts must be classic and inline: a canvas page has no network. Chart.js is built in')
 
 
-async def place_files(operations: list, canvas_id: str, request, user, metadata: dict) -> list:
-    """Copy each file and page the operations place to this canvas, so everyone who can open the canvas sees it."""
+@asynccontextmanager
+async def place_files(operations: list, canvas_id: str, request, user, metadata: dict) -> AsyncIterator[list]:
+    """Copy each file and page the operations place to this canvas, removing new copies if the edit fails."""
+    if len(operations) > MAX_ELEMENTS:
+        raise CanvasOperationError(f'One request applies at most {MAX_ELEMENTS} operations')
+
     from fastapi import UploadFile
     from open_webui.models.files import Files
     from open_webui.routers.files import upload_file_handler
     from open_webui.routers.images import get_image_data_url, upload_image
+    from open_webui.storage.provider import Storage
     from open_webui.utils.files import FILE_CONTENT_URL_PATTERN, get_image_base64_from_url
     from open_webui.utils.machines import get_machine_file
 
+    created = []
+    placed_count = 0
+    placed_bytes = 0
+
     async def upload(data: bytes, name: str, content_type: str, source: dict | None = None):
-        return await upload_file_handler(
+        uploaded = await upload_file_handler(
             request,
             file=UploadFile(
                 file=io.BytesIO(data), filename=name, headers=Headers({'content-type': content_type}), size=len(data)
@@ -705,28 +722,45 @@ async def place_files(operations: list, canvas_id: str, request, user, metadata:
             process=False,
             user=user,
         )
+        created.append(uploaded)
+        return uploaded
 
     async def place(element: dict) -> dict:
+        nonlocal placed_bytes
         url = element['file']
-        file_id = match.group(1) if (match := FILE_CONTENT_URL_PATTERN.match(url)) else url
-        file = await Files.get_file_by_id(file_id)
-        from_machine = url.startswith('/') or ntpath.isabs(url)
+        match = FILE_CONTENT_URL_PATTERN.match(url)
+        from_machine = not match and (url.startswith('/') or ntpath.isabs(url))
+        file = None
         name = None
-        if file:
+        if from_machine:
+            data = await get_machine_file(request, user, metadata, url, max_bytes=MAX_FILE_BYTES)
+            name = re.split(r'[\\/]', url)[-1]
+        elif url.startswith('data:'):
+            if ',' not in url:
+                raise ValueError('it could not be read')
+            encoded = url.split(',', 1)[1]
+            if len(encoded) > 2 * MAX_FILE_BYTES:
+                raise ValueError(f'it is over {MAX_FILE_BYTES // 1024 // 1024} MiB')
+            data = base64.b64decode(encoded)
+            if len(data) > MAX_FILE_BYTES:
+                raise ValueError(f'it is over {MAX_FILE_BYTES // 1024 // 1024} MiB')
+        elif url.startswith(('http://', 'https://')):
+            data_url = await get_image_base64_from_url(url, user, max_bytes=MAX_FILE_BYTES)
+            if not data_url:
+                raise ValueError('it could not be read')
+            data = base64.b64decode(data_url.split(',', 1)[1])
+        elif file := await Files.get_file_by_id(match.group(1) if match else url, content=False):
             stored = await read_file(file.id, user, MAX_FILE_BYTES)
             if not stored:
                 raise ValueError('it was not found')
             data, name = stored
-        elif from_machine:
-            data = await get_machine_file(request, user, metadata, url, max_bytes=MAX_FILE_BYTES)
-            name = re.split(r'[\\/]', url)[-1]
         else:
-            data_url = url if url.startswith('data:') else await get_image_base64_from_url(url, user)
-            if not data_url:
-                raise ValueError('it could not be read')
-            data = base64.b64decode(data_url.split(',', 1)[1])
+            raise ValueError('it was not found')
+        if placed_bytes + len(data) > MAX_FILE_BYTES:
+            raise CanvasOperationError(f'One request places at most {MAX_FILE_BYTES // 1024 // 1024} MiB of files')
+        placed_bytes += len(data)
         source = None
-        if file is None and from_machine:
+        if from_machine:
             source = {'machine': metadata.get('machine_id'), 'path': url, 'user': user.id}
         if name and ntpath.splitext(name)[1].lower() not in IMAGE_EXTENSIONS:
             if not file or ((file.meta or {}).get('data') or {}).get('canvas_id') != canvas_id:
@@ -740,6 +774,7 @@ async def place_files(operations: list, canvas_id: str, request, user, metadata:
             file, _ = await upload_image(
                 request, data, content_type, {'canvas_id': canvas_id, 'source': source}, user, name='image'
             )
+            created.append(file)
         size = {'width': element.get('width'), 'height': element.get('height')}
         if not size['width']:
             size['width'] = round(size['height'] * width / height) if size['height'] else width
@@ -749,39 +784,65 @@ async def place_files(operations: list, canvas_id: str, request, user, metadata:
         return {'label': label, **element, 'type': 'file', 'file': file.id, 'name': None, 'source': source, **size}
 
     async def place_html(element: dict) -> dict:
+        nonlocal placed_bytes
         # Stored on its own: the live document keeps every version of a node, and moving one is a version.
         html = element['html']
         element = {key: value for key, value in element.items() if key != 'html'}
         check_html(html)
-        file = await upload(html.encode('utf-8', errors='replace'), 'page.html', 'text/html')
+        encoded = html.encode('utf-8', errors='replace')
+        if placed_bytes + len(encoded) > MAX_FILE_BYTES:
+            raise CanvasOperationError(f'One request places at most {MAX_FILE_BYTES // 1024 // 1024} MiB of files')
+        placed_bytes += len(encoded)
+        file = await upload(encoded, 'page.html', 'text/html')
         return {**element, 'type': 'html', 'file': file.id, **({} if element.get('height') else {'fit': True})}
 
-    placed = []
-    for index, operation in enumerate(operations):
-        key = {'add_node': 'node', 'update': 'changes'}.get(
-            operation.get('action') if isinstance(operation, dict) else None
-        )
-        element = operation.get(key) if key else None
-        if isinstance(element, dict) and element.get('source') is not None:
-            # Only a file this call reads from a machine is linked to it.
-            element = {field: value for field, value in element.items() if field != 'source'}
-            operation = {**operation, key: element}
-        if isinstance(element, dict) and isinstance(element.get('html'), str):
+    try:
+        placed = []
+        for index, operation in enumerate(operations):
+            key = {'add_node': 'node', 'update': 'changes'}.get(
+                operation.get('action') if isinstance(operation, dict) else None
+            )
+            element = operation.get(key) if key else None
+            if isinstance(element, dict) and element.get('source') is not None:
+                # Only a file this call reads from a machine is linked to it.
+                element = {field: value for field, value in element.items() if field != 'source'}
+                operation = {**operation, key: element}
+            if isinstance(element, dict) and isinstance(element.get('html'), str):
+                if placed_count >= MAX_PLACED_FILES:
+                    raise CanvasOperationError(f'One request places at most {MAX_PLACED_FILES} files')
+                placed_count += 1
+                try:
+                    operation = {**operation, key: await place_html(element)}
+                except CanvasOperationError:
+                    raise
+                except Exception as e:
+                    raise CanvasOperationError(f'Operation {index}: cannot use the HTML: {e}') from e
+            elif isinstance(element, dict) and element.get('type') == 'html' and 'file' in element:
+                raise CanvasOperationError(f'Operation {index}: an HTML node takes html, the page itself, not a file')
+            elif isinstance(element, dict) and isinstance(element.get('file'), str):
+                if placed_count >= MAX_PLACED_FILES:
+                    raise CanvasOperationError(f'One request places at most {MAX_PLACED_FILES} files')
+                placed_count += 1
+                try:
+                    operation = {**operation, key: await place(element)}
+                except CanvasOperationError:
+                    raise
+                except Exception as e:
+                    raise CanvasOperationError(
+                        f'Operation {index}: cannot use the file "{element["file"][:200]}": {e}'
+                    ) from e
+            placed.append(operation)
+        yield placed
+    except BaseException:
+        for file in created:
             try:
-                operation = {**operation, key: await place_html(element)}
+                if not await Files.delete_file_by_id(file.id):
+                    log.warning('Could not delete canvas file %s', file.id)
+                    continue
+                await asyncio.to_thread(Storage.delete_file, file.path)
             except Exception as e:
-                raise CanvasOperationError(f'Operation {index}: cannot use the HTML: {e}') from e
-        elif isinstance(element, dict) and element.get('type') == 'html' and 'file' in element:
-            raise CanvasOperationError(f'Operation {index}: an HTML node takes html, the page itself, not a file')
-        elif isinstance(element, dict) and isinstance(element.get('file'), str):
-            try:
-                operation = {**operation, key: await place(element)}
-            except Exception as e:
-                raise CanvasOperationError(
-                    f'Operation {index}: cannot use the file "{element["file"][:200]}": {e}'
-                ) from e
-        placed.append(operation)
-    return placed
+                log.warning('Could not delete canvas file %s: %s', file.id, e)
+        raise
 
 
 # Layout

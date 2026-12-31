@@ -64,10 +64,12 @@ _IMAGE_MIME_FALLBACK = {
 }
 
 
-async def get_image_base64_from_url(url: str, user=None) -> Optional[str]:
+async def get_image_base64_from_url(url: str, user=None, max_bytes: Optional[int] = None) -> Optional[str]:
     try:
         if url.startswith('http'):
-            max_bytes = await get_max_file_size_bytes()
+            configured_max = await get_max_file_size_bytes()
+            if configured_max is not None:
+                max_bytes = min(max_bytes, configured_max) if max_bytes is not None else configured_max
 
             # Validate URL to prevent SSRF attacks against local/private networks.
             # allow_redirects=False prevents redirect-based SSRF: validate_url() is
