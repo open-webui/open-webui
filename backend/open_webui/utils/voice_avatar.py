@@ -94,7 +94,9 @@ def _validate_textures(model: dict, data: bytes, start: int, binary_size: int) -
         offset, length = view.get('byteOffset', 0), view['byteLength']
         if view.get('buffer', 0) != 0 or offset < 0 or length <= 0 or offset + length > binary_size:
             raise ValueError('Invalid embedded avatar texture.')
-        with Image.open(io.BytesIO(data[start + offset : start + offset + length])) as texture:
+        with Image.open(
+            io.BytesIO(data[start + offset : start + offset + length]), formats=('PNG', 'JPEG', 'WEBP')
+        ) as texture:
             pixels += texture.width * texture.height
             if max(texture.size) > 4096 or pixels > 32 * 1024 * 1024:
                 raise ValueError('Avatar textures are too large. Export at 2048px or below.')
@@ -219,17 +221,21 @@ def validate_voice_animation(data: bytes) -> None:
         duration = 0
         body_nodes = {bone['node'] for bone in bones.values()}
         body = False
+        checked_inputs = set()
         for channel in animation['channels']:
             target = channel['target']
             if not 0 <= target['node'] < len(nodes) or target['path'] not in ('rotation', 'translation'):
                 raise ValueError('Unsupported animation channel.')
             body |= target['node'] in body_nodes
             sampler = at(animation['samplers'], channel['sampler'])
-            times, outputs = at(values, sampler['input']), at(values, sampler['output'])
-            if accessors[sampler['input']]['type'] != 'SCALAR' or any(
-                t[0] < 0 or (i and t[0] <= times[i - 1][0]) for i, t in enumerate(times)
-            ):
-                raise ValueError('Invalid animation timing.')
+            input_index = sampler['input']
+            times, outputs = at(values, input_index), at(values, sampler['output'])
+            if input_index not in checked_inputs:
+                if accessors[input_index]['type'] != 'SCALAR' or any(
+                    t[0] < 0 or (i and t[0] <= times[i - 1][0]) for i, t in enumerate(times)
+                ):
+                    raise ValueError('Invalid animation timing.')
+                checked_inputs.add(input_index)
             interpolation = sampler.get('interpolation', 'LINEAR')
             if interpolation not in ('LINEAR', 'STEP'):
                 raise ValueError('Export baked animation with linear or stepped keyframes.')
