@@ -37,6 +37,7 @@ const OUTPUT_METADATA_KEYS = new Set([
 	'id',
 	'original_arguments',
 	'display_labels',
+	'embeds',
 	'tool_id',
 	'tool_type',
 	'started_at',
