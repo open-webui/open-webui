@@ -50,17 +50,22 @@ def _parse_rule(s: str, now: Optional[datetime] = None):
         raise ValueError('only one RRULE is supported per recurrence rule')
 
     parsed = rrulestr(s, ignoretz=True)
-    rule = parsed._rrule[0] if isinstance(parsed, rruleset) else parsed
+    rules = parsed._rrule if isinstance(parsed, rruleset) else [parsed]
+    if not rules:
+        raise ValueError('RRULE is required in recurrence rule')
+    rule = rules[0]
+    if rule._interval < 1:
+        raise ValueError('RRULE INTERVAL must be a positive integer')
     start = rule._dtstart.replace(tzinfo=None)
     anchor = now or datetime.now()
     parts = s.split()
     stripped = '\n'.join(part for part in parts if not part.upper().startswith('DTSTART')) or s
     has_dtstart = any(part.upper().startswith('DTSTART') for part in parts)
-    step = {
-        SECONDLY: timedelta(seconds=rule._interval),
-        MINUTELY: timedelta(minutes=rule._interval),
-        HOURLY: timedelta(hours=rule._interval),
-    }.get(rule._freq)
+    step_unit = {SECONDLY: 'seconds', MINUTELY: 'minutes', HOURLY: 'hours'}.get(rule._freq)
+    try:
+        step = timedelta(**{step_unit: rule._interval}) if step_unit else None
+    except OverflowError:
+        step = None
 
     if step is None:
         # dateutil's default anchor carries seconds and the server timezone
@@ -70,8 +75,6 @@ def _parse_rule(s: str, now: Optional[datetime] = None):
             return parsed
         return rrulestr(stripped, dtstart=start, ignoretz=True)
 
-    if rule._interval < 1:
-        raise ValueError('RRULE INTERVAL must be a positive integer')
     dtstart = None
     if has_dtstart:
         emitted = ((anchor - start) // step) if anchor > start else 0
@@ -125,7 +128,10 @@ def localize_rrule(s: str, tz: str = None) -> str:
         parsed = rrulestr(s)
     except Exception:
         return s  # validate_rrule reports it
-    start = (parsed._rrule[0] if isinstance(parsed, rruleset) else parsed)._dtstart
+    rules = parsed._rrule if isinstance(parsed, rruleset) else [parsed]
+    if not rules:
+        return s  # validate_rrule reports it
+    start = rules[0]._dtstart
     if not start.tzinfo:
         return s
     local = start.astimezone(_resolve_tz(tz)).replace(tzinfo=None)
