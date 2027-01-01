@@ -58,7 +58,9 @@
 		if (elementId) {
 			tooltipContent = document.getElementById(elementId);
 		} else {
-			tooltipContent = allowHTML ? DOMPurify.sanitize(content) : content;
+			tooltipContent = allowHTML
+				? DOMPurify.sanitize(content, { FORBID_TAGS: ['style', 'form'], FORBID_ATTR: ['style'] })
+				: content;
 		}
 
 		// After the element changes, the old instance must be destroyed, otherwise the detached tippy floating DOM will be left behind
