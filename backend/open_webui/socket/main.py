@@ -518,8 +518,15 @@ async def periodic_socket_authentication():
         await encryption.sweep()
         user_id_by_sid = {}
         for sid in tuple(LOCAL_AUTHENTICATED_SIDS):
-            session_user = await get_socket_session_user(sid)
+            session_user = await get_socket_session_user(sid, wait_for_disconnect=False)
             if session_user:
+                try:
+                    async with SOCKET_EVENT_LOCKS.setdefault(('session', sid), asyncio.Lock()):
+                        if sid in LOCAL_AUTHENTICATED_SIDS:
+                            await asyncio.to_thread(mark_session_seen, sid, session_user)
+                except Exception:
+                    log.exception('Failed to mark session %s as seen', sid)
+
                 from open_webui.socket.comments import revalidate_comment_subscription
 
                 try:
