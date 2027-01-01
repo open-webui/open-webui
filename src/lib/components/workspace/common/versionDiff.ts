@@ -2,7 +2,12 @@ import { parseDiffRows, emphasizePair, type DiffRow } from '../../chat/Messages/
 
 export type VersionDiffLine = DiffRow & { noNewline?: boolean };
 export type VersionDiffRow = { before: VersionDiffLine | null; after: VersionDiffLine | null };
-export type VersionDiffHunk = { beforeStart: number; afterStart: number; rows: VersionDiffRow[] };
+export type VersionDiffHunk = {
+	beforeStart: number;
+	afterStart: number;
+	header: string;
+	rows: VersionDiffRow[];
+};
 
 export function versionDiffHunks(code: string): VersionDiffHunk[] {
 	const hunks: VersionDiffHunk[] = [];
@@ -27,6 +32,7 @@ export function versionDiffHunks(code: string): VersionDiffHunk[] {
 			hunk = {
 				beforeStart: Number(match?.[1] ?? 0),
 				afterStart: Number(match?.[2] ?? 0),
+				header: row.content.replace(/\r$/, ''),
 				rows: []
 			};
 			hunks.push(hunk);
