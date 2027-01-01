@@ -40,7 +40,7 @@ dependencies = [
 
     "sqlalchemy[asyncio]==2.0.59",
     "aiosqlite==0.22.1",
-    "psycopg[binary]==3.3.4",
+    "psycopg[binary]==3.3.11",
     "alembic==1.18.4",
 
     "pycrdt==0.14.8",
