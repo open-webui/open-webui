@@ -31,7 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5.1.0
 
-      - uses: actions/setup-node@v5.0.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: '22'
 
@@ -60,7 +60,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5.1.0
 
-      - uses: actions/setup-node@v5.0.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: '22'
 
