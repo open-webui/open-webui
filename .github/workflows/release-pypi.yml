@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-node@v5.0.0
         with:
           node-version: 22
-      - uses: actions/setup-python@v6.3.0
+      - uses: actions/setup-python@v7.1.0
         with:
           python-version: 3.13
       - name: Build

@@ -5,7 +5,7 @@ version: 'v0.0.3'
 workflows:
     '.github/workflows/backend.yaml':
         - 'actions/checkout@v5.1.0'
-        - 'actions/setup-python@v6.3.0'
+        - 'actions/setup-python@v7.1.0'
     '.github/workflows/docker.yaml':
         - 'actions/checkout@v5.1.0'
         - 'actions/create-github-app-token@v2.2.2'
@@ -25,7 +25,7 @@ workflows:
     '.github/workflows/release-pypi.yml':
         - 'actions/checkout@v5.1.0'
         - 'actions/setup-node@v5.0.0'
-        - 'actions/setup-python@v6.3.0'
+        - 'actions/setup-python@v7.1.0'
         - 'pypa/gh-action-pypi-publish@release/v1'
     '.github/workflows/release.yml':
         - 'actions/checkout@v5.1.0'
@@ -67,9 +67,9 @@ dependencies:
         commit: 'sha1-a309ff8b426b58ec0e2a45f0f869d46889d02405'
         owner_id: 44036562
         repo_id: 192625525
-    'actions/setup-python@v6.3.0':
-        ref: 'v6.3.0'
-        commit: 'sha1-ece7cb06caefa5fff74198d8649806c4678c61a1'
+    'actions/setup-python@v7.1.0':
+        ref: 'v7.1.0'
+        commit: 'sha1-6d4fd22b20465ccc0f7354476588e8df7c9ca0e0'
         owner_id: 44036562
         repo_id: 192625525
     'actions/upload-artifact@v4.6.2':
