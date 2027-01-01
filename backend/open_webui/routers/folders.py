@@ -52,7 +52,7 @@ from open_webui.utils.access_control.files import (
 )
 from open_webui.utils.artifacts import can_use_artifacts, delete_artifact
 from open_webui.utils.auth import get_admin_user, get_verified_user
-from open_webui.utils.machines import machine_id_of
+from open_webui.utils.machines import can_set_machine, machine_id_of
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -324,6 +324,13 @@ async def create_folder(
             detail=ERROR_MESSAGES.ACCESS_PROHIBITED,
         )
 
+    machine_id = machine_id_of(form_data.data)
+    if machine_id and not await can_set_machine(user, machine_id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=ERROR_MESSAGES.ACCESS_PROHIBITED,
+        )
+
     # Check if creating a subfolder in a shared folder
     if form_data.parent_id:
         parent = await Folders.get_folder_by_id(form_data.parent_id, db=db)
@@ -498,6 +505,13 @@ async def update_folder_name_by_id(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail=ERROR_MESSAGES.ACCESS_PROHIBITED,
                 )
+
+        machine_id = machine_id_of(form_data.data)
+        if machine_id and machine_id != machine_id_of(folder.data) and not await can_set_machine(user, machine_id):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=ERROR_MESSAGES.ACCESS_PROHIBITED,
+            )
 
         try:
             old_statuses = task_statuses(folder.meta)

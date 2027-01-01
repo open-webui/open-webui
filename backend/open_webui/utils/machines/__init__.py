@@ -14,6 +14,7 @@ import aiohttp
 from fastapi import HTTPException
 
 from open_webui.env import AIOHTTP_CLIENT_SESSION_SSL, AIOHTTP_CLIENT_TIMEOUT_MACHINE, ENABLE_TOOL_SERVERS
+from open_webui.models.users import UserModel
 from open_webui.utils.headers import bearer_auth_header
 from open_webui.utils.secrets import resolve_secret
 from open_webui.utils.chat_id import (
@@ -240,7 +241,7 @@ async def has_machine_access(principal_type: str, principal_id: str, machine_id:
     connection_id = split_template_id(machine_id)[0] if template else machine_id
     connections = await Config.get('machines.connections', []) or []
     connection = next((c for c in connections if c.get('id') == connection_id and c.get('enabled', True)), None)
-    if not connection:
+    if not connection or (not template and is_terminal_orchestrator(connection)):
         return False
     if is_admin and BYPASS_ADMIN_ACCESS_CONTROL:
         return True
@@ -781,6 +782,15 @@ async def can_use_machine(user, machine_id, request=None):
         return await find_machine_connection(user, machine_id, request=request) is not None
     except HTTPException:
         return False
+
+
+async def can_set_machine(user: UserModel, machine_id: str) -> bool:
+    """Whether the user may put this machine on a folder or model."""
+    from open_webui.utils.tether import get_tether_machine_connection
+
+    if machine_id.startswith('tether:'):
+        return await get_tether_machine_connection(user.id, machine_id) is not None
+    return await has_machine_access('user', user.id, machine_id, user.id)
 
 
 async def require_chat_folder_machine(folder_id, machine_id):
