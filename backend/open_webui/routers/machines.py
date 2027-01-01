@@ -62,7 +62,17 @@ STREAMING_CONTENT_TYPES = ('application/octet-stream', 'image/', 'application/pd
 BLOCKED_PATHS = ('api/v1/policies', 'api/v1/status', 'api/v1/terminals', 'proxy')
 # Drop the upstream's server and date: uvicorn adds its own and forwarding both duplicates them.
 STRIPPED_RESPONSE_HEADERS = frozenset(
-    ('transfer-encoding', 'connection', 'content-encoding', 'content-length', 'server', 'date', *STRIPPED_HOST_HEADERS)
+    (
+        'transfer-encoding',
+        'connection',
+        'content-encoding',
+        'content-length',
+        'server',
+        'date',
+        'location',
+        'refresh',
+        *STRIPPED_HOST_HEADERS,
+    )
 )
 
 
@@ -684,6 +694,11 @@ async def _proxy_machine(server_id, path, request, user, *, context, browser_aut
             ssl=AIOHTTP_CLIENT_SESSION_SSL,
             allow_redirects=False,
         )
+
+        if 300 <= upstream_response.status < 400:
+            await upstream_response.release()
+            await session.close()
+            return JSONResponse({'error': 'Machine returned a redirect'}, status_code=502)
 
         upstream_content_type = upstream_response.headers.get('content-type', '')
         # Case-insensitive and multi-valued, like the upstream headers: admin headers replace the
