@@ -16,7 +16,7 @@ workflows:
         - 'docker/login-action@v3.7.0'
         - 'docker/metadata-action@v5.10.0'
         - 'docker/setup-buildx-action@v3.12.0'
-        - 'docker/setup-qemu-action@v3.7.0'
+        - 'docker/setup-qemu-action@v4.4.0'
     '.github/workflows/frontend.yaml':
         - 'actions/checkout@v5.1.0'
         - 'actions/setup-node@v5.0.0'
@@ -97,9 +97,9 @@ dependencies:
         commit: 'sha1-8d2750c68a42422c14e847fe6c8ac0403b4cbd6f'
         owner_id: 5429470
         repo_id: 288485773
-    'docker/setup-qemu-action@v3.7.0':
-        ref: 'v3.7.0'
-        commit: 'sha1-c7c53464625b32c7a7e944ae62b3e17d2b600130'
+    'docker/setup-qemu-action@v4.4.0':
+        ref: 'v4.4.0'
+        commit: 'sha1-99012661954931238ded8c8b007157a8430204e1'
         owner_id: 5429470
         repo_id: 288487894
     'pypa/gh-action-pypi-publish@release/v1':
