@@ -5629,6 +5629,10 @@ async def streaming_chat_response_handler(response, ctx):
                         try:
                             data = JSONCodec.loads(data)
 
+                            # Personal connections do not emit events.
+                            if model.get('owner_id') and isinstance(data, dict):
+                                data.pop('event', None)
+
                             if filter_functions:
                                 data, _ = await process_filter_functions(
                                     request=request,
