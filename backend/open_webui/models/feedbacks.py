@@ -5,7 +5,7 @@ from typing import Optional
 
 from open_webui.internal.db import Base, JSONField, get_async_db_context
 from open_webui.models.users import User, UserModel
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 from sqlalchemy import JSON, BigInteger, Boolean, Column, Text, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer
@@ -69,6 +69,13 @@ class LeaderboardFeedbackData(BaseModel):
 
     id: str
     data: Optional[dict] = None
+
+    @field_validator('data')
+    @classmethod
+    def normalize_tags(cls, data: Optional[dict]) -> dict:
+        tags = (data or {}).get('tags')
+        tags = tags if isinstance(tags, list) else []
+        return {**(data or {}), 'tags': [str(tag) for tag in tags if isinstance(tag, (str, int, float))]}
 
 
 class RatingData(BaseModel):
