@@ -173,7 +173,7 @@ def _model(node: ast.ClassDef) -> type[BaseModel]:
     for statement in node.body:
         if isinstance(statement, ast.AnnAssign) and isinstance(statement.target, ast.Name):
             name = statement.target.id
-            if name.startswith('__'):
+            if name.startswith('__') or name in ('model_config', 'Config'):
                 continue
             annotation = _annotation(statement.annotation)
             default = _value(statement.value, f'{node.name}.{name}') if statement.value else ...
