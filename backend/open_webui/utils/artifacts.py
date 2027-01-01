@@ -115,7 +115,7 @@ def artifact_response(artifact: ArtifactModel, write_access: bool) -> ArtifactRe
 
 
 def tool_summary(tool: dict) -> dict:
-    read_only = tool['read_only'] or (tool['source']['type'] == 'builtin' and tool['name'] in READ_ONLY_BUILTINS)
+    read_only = tool['source']['type'] == 'builtin' and tool['name'] in READ_ONLY_BUILTINS
     return {'name': f'{tool["namespace"]}.{tool["name"]}', 'read_only': read_only}
 
 
@@ -351,13 +351,12 @@ async def resolve_tools(request, user, names: list[str], saved: list[dict]) -> l
         if name.startswith('builtin.') and builtins is None:
             builtins = await get_automation_builtins(request, extra_params)
         try:
-            tool, definition = await find_tool(request, user, name, extra_params, builtins or {})
+            tool, _ = await find_tool(request, user, name, extra_params, builtins or {})
         except HTTPException as e:
             raise ArtifactOperationError(f'"{name}" cannot be used: {e.detail}') from e
         if not tool:
             raise ArtifactOperationError(f'No tool "{name}" you can use')
-        annotations = (definition or {}).get('annotations') or {}
-        tools.append({**tool, 'read_only': annotations.get('readOnlyHint') is True})
+        tools.append(tool)
     return tools
 
 
