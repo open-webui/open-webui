@@ -116,6 +116,7 @@
 						json
 						value={page.content?.json}
 						html={page.content?.html || noteMarkdownToHtml(page.content?.md ?? '')}
+						fileIds={page.content?.file_ids}
 						{extensions}
 						link
 						image
@@ -135,6 +136,7 @@
 						json
 						value={page.content?.json}
 						html={page.content?.html || noteMarkdownToHtml(page.content?.md ?? '')}
+						fileIds={page.content?.file_ids}
 						{extensions}
 						link
 						image
