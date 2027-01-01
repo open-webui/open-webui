@@ -36,7 +36,7 @@
 	$: seenBy = $others[id] ?? [];
 	$: sizeStyle =
 		!resizing && shape !== 'lifeline' && node.width && node.height
-			? `min-width: ${node.width}px; min-height: ${node.height}px;`
+			? `min-width: ${Number(node.width)}px; min-height: ${Number(node.height)}px;`
 			: '';
 	$: refLabels = {
 		task: $i18n.t('Task'),
