@@ -212,6 +212,14 @@
 			reader.readAsDataURL(blob);
 		});
 
+	// The page has no origin, so cookies an auth proxy needs must be asked for. Other sites' images
+	// must go without: a browser refuses `Access-Control-Allow-Origin: *` on a request with cookies.
+	const fetchImage = async (url) => {
+		const isArtifactFile = url.startsWith(`${location.origin}/api/v1/artifacts/view/`);
+		const response = await fetch(url, { credentials: isArtifactFile ? 'include' : 'omit' });
+		return toDataUrl(await response.blob());
+	};
+
 	const drawPage = async ({ width, height }) => {
 		// Hidden, as in a tab behind another one.
 		if (!innerWidth || !innerHeight) return null;
@@ -272,9 +280,7 @@
 				copy.removeAttribute('srcset');
 				if (node.currentSrc)
 					loading.push(
-						fetch(node.currentSrc)
-							.then((response) => response.blob())
-							.then(toDataUrl)
+						fetchImage(node.currentSrc)
 							.then((url) => (copy.src = url))
 							.catch(() => {})
 					);

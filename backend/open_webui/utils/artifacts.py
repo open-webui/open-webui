@@ -660,8 +660,9 @@ async def get_artifact_page(token: str, path: str) -> Response:
         csp = '; '.join(filter(None, [f'sandbox {OPEN_SANDBOX}', IFRAME_CSP]))
     headers = {
         'Content-Security-Policy': csp,
-        # The page has no origin, so to the browser even its own files are another site's.
-        'Access-Control-Allow-Origin': '*',
+        # The sandboxed page's origin is "null". It has to be named, as "*" is refused for requests with cookies.
+        'Access-Control-Allow-Origin': 'null',
+        'Access-Control-Allow-Credentials': 'true',
         'Cross-Origin-Resource-Policy': 'cross-origin',
         'Referrer-Policy': 'no-referrer',
         'X-Content-Type-Options': 'nosniff',
