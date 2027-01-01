@@ -73,7 +73,7 @@ jobs:
         uses: docker/setup-qemu-action@v3.7.0
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3.12.0
+        uses: docker/setup-buildx-action@v4.4.1
 
       - name: Log in to the Container registry
         uses: docker/login-action@v3.7.0
@@ -193,7 +193,7 @@ jobs:
 
       - name: Set up Docker Buildx
         if: steps.check.outputs.skip != 'true'
-        uses: docker/setup-buildx-action@v3.12.0
+        uses: docker/setup-buildx-action@v4.4.1
 
       - name: Log in to the Container registry
         if: steps.check.outputs.skip != 'true'
@@ -250,7 +250,7 @@ jobs:
           repositories: helm-charts
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3.12.0
+        uses: docker/setup-buildx-action@v4.4.1
 
       - name: Verify published Open WebUI image
         id: image
@@ -328,7 +328,7 @@ jobs:
           echo "FULL_IMAGE_NAME=${REGISTRY}/${GITHUB_REPOSITORY,,}" >> ${GITHUB_ENV}
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3.12.0
+        uses: docker/setup-buildx-action@v4.4.1
 
       - name: Log in to the Container registry
         uses: docker/login-action@v3.7.0
