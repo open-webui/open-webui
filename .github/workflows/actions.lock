@@ -14,7 +14,7 @@ workflows:
         - 'actions/upload-artifact@v4.6.2'
         - 'docker/build-push-action@v5.4.0'
         - 'docker/login-action@v3.7.0'
-        - 'docker/metadata-action@v5.10.0'
+        - 'docker/metadata-action@v6.2.0'
         - 'docker/setup-buildx-action@v3.12.0'
         - 'docker/setup-qemu-action@v3.7.0'
     '.github/workflows/frontend.yaml':
@@ -87,9 +87,9 @@ dependencies:
         commit: 'sha1-c94ce9fb468520275223c153574b00df6fe4bcc9'
         owner_id: 5429470
         repo_id: 287743349
-    'docker/metadata-action@v5.10.0':
-        ref: 'v5.10.0'
-        commit: 'sha1-c299e40c65443455700f0fdfc63efafe5b349051'
+    'docker/metadata-action@v6.2.0':
+        ref: 'v6.2.0'
+        commit: 'sha1-dc802804100637a589fabce1cb79ff13a1411302'
         owner_id: 5429470
         repo_id: 306769011
     'docker/setup-buildx-action@v3.12.0':
