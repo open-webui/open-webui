@@ -9,7 +9,7 @@ dependencies = [
     "fastapi==0.163.2",
     "starlette==1.11.2",
     "uvicorn[standard]==0.54.0",
-    "pydantic==2.13.4",
+    "pydantic==2.14.4",
     "pydantic-monty==1.6.0",
     "python-multipart==0.0.37",
     "itsdangerous==2.2.0",
