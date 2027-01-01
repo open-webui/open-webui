@@ -62,7 +62,7 @@ chardet==7.4.3
 
 Markdown==3.11.4
 beautifulsoup4==4.14.3
-lxml==6.1.1
+lxml==6.2.1
 validators==0.35.0
 
 pillow==13.0.0
