@@ -25,12 +25,15 @@ def filter_metadata(metadata: dict[str, any]) -> dict[str, any]:
     for key, value in metadata.items():
         if key in KEYS_TO_EXCLUDE:
             continue
-        if VECTOR_METADATA_MAX_VALUE_CHARS is not None and isinstance(value, (list, dict)):
-            try:
-                if len(str(value)) > VECTOR_METADATA_MAX_VALUE_CHARS:
+        if VECTOR_METADATA_MAX_VALUE_CHARS is not None:
+            if isinstance(value, str):
+                value = value[:VECTOR_METADATA_MAX_VALUE_CHARS]
+            elif isinstance(value, (list, dict)):
+                try:
+                    if len(str(value)) > VECTOR_METADATA_MAX_VALUE_CHARS:
+                        continue
+                except (MemoryError, RecursionError, ValueError):
                     continue
-            except (MemoryError, RecursionError, ValueError):
-                continue
         result[key] = value
     return result
 

@@ -1519,6 +1519,10 @@ def _chunk_docs(
             log.debug('Document with hash %s already exists', metadata['hash'])
             raise ValueError(ERROR_MESSAGES.DUPLICATE_CONTENT)
 
+    docs = [Document(page_content=doc.page_content, metadata=filter_metadata(doc.metadata)) for doc in docs]
+    if metadata:
+        metadata = filter_metadata(metadata)
+
     if split:
         if config['rag.enable_markdown_header_text_splitter']:
             log.debug('Using markdown header text splitter')

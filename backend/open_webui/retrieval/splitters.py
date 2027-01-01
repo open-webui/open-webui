@@ -8,6 +8,8 @@ from typing import Literal
 import tiktoken
 from open_webui.retrieval.loaders.base import Document
 
+MAX_CHUNKS_PER_DOCUMENT = 50_000
+
 
 class TextSplitter:
     def __init__(self, chunk_size: int = 4000, chunk_overlap: int = 200, add_start_index: bool = False) -> None:
@@ -64,6 +66,15 @@ class RecursiveCharacterTextSplitter(TextSplitter):
         if separator:
             first, *rest = text.split(separator)
             splits = [split for split in (first, *(separator + part for part in rest)) if split]
+        elif self.length_function is len:
+            step = max(1, self.chunk_size - self.chunk_overlap)
+            chunks = []
+            for start in range(0, len(text), step):
+                if chunk := text[start : start + self.chunk_size].strip():
+                    chunks.append(chunk)
+                if start + self.chunk_size >= len(text):
+                    break
+            return chunks
         else:
             splits = list(text)
 
@@ -198,5 +209,7 @@ class MarkdownHeaderTextSplitter:
                 chunks[-1]['contents'].append(line['content'])
                 chunks[-1]['metadata'] = line['metadata']
             else:
+                if len(chunks) >= MAX_CHUNKS_PER_DOCUMENT:
+                    raise ValueError(f'Document exceeds maximum limit of {MAX_CHUNKS_PER_DOCUMENT} chunks')
                 chunks.append({'contents': [line['content']], 'metadata': line['metadata']})
         return [Document(page_content='\n\n'.join(chunk['contents']), metadata=chunk['metadata']) for chunk in chunks]
