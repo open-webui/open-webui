@@ -79,7 +79,7 @@ sentencepiece==0.2.1
 soundfile==0.13.1
 
 pillow==13.0.0
-opencv-python-headless==4.13.0.92
+opencv-python-headless==5.1.0.95
 rapidocr==3.10.0
 
 onnxruntime==1.26.0
