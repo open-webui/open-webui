@@ -111,7 +111,7 @@ jobs:
             latest=false
 
       - name: Build Docker image
-        uses: docker/build-push-action@v5.4.0
+        uses: docker/build-push-action@v7.4.0
         id: build
         with:
           context: .

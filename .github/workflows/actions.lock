@@ -12,7 +12,7 @@ workflows:
         - 'actions/download-artifact@v5.0.0'
         - 'actions/github-script@v8.0.0'
         - 'actions/upload-artifact@v4.6.2'
-        - 'docker/build-push-action@v5.4.0'
+        - 'docker/build-push-action@v7.4.0'
         - 'docker/login-action@v3.7.0'
         - 'docker/metadata-action@v5.10.0'
         - 'docker/setup-buildx-action@v3.12.0'
@@ -77,9 +77,9 @@ dependencies:
         commit: 'sha1-ea165f8d65b6e75b540449e92b4886f43607fa02'
         owner_id: 44036562
         repo_id: 192625955
-    'docker/build-push-action@v5.4.0':
-        ref: 'v5.4.0'
-        commit: 'sha1-ca052bb54ab0790a636c9b5f226502c73d547a25'
+    'docker/build-push-action@v7.4.0':
+        ref: 'v7.4.0'
+        commit: 'sha1-c3c9e263c25d99ce0380d002d59b67737d91b0dc'
         owner_id: 5429470
         repo_id: 241092383
     'docker/login-action@v3.7.0':
