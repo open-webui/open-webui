@@ -3,7 +3,7 @@
 # Keep shared package pins aligned with requirements.txt. NumPy is used for cosine scoring.
 numpy==2.4.6
 typer==0.25.1
-fastapi==0.163.2
+fastapi==0.170.1
 starlette==1.11.2
 uvicorn[standard]==0.54.0
 pydantic==2.13.4

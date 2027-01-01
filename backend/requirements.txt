@@ -1,4 +1,4 @@
-fastapi==0.163.2
+fastapi==0.170.1
 starlette==1.11.2
 uvicorn[standard]==0.54.0
 pydantic==2.13.4
