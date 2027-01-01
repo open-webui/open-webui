@@ -223,6 +223,7 @@
 		creating = editing = false;
 		view = tab;
 		loading = true;
+		diff = '';
 		error = '';
 		try {
 			if (tab === 'code') {
@@ -594,7 +595,7 @@
 					{$i18n.t('Loading...')}
 				</div>
 			{:else if view === 'code'}<div class="min-h-0 flex-1 overflow-auto scrollbar-hidden">
-					{#if diff}<GitDiff code={diff} {mode} {hideWhitespace} />{:else}<div
+					{#if diff}<GitDiff code={diff} {mode} {hideWhitespace} />{:else if !error}<div
 							class="flex h-full items-center justify-center p-3 text-center text-base-400 dark:text-base-600"
 						>
 							{$i18n.t('No text changes')}

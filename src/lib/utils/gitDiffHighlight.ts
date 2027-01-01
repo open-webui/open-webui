@@ -10,11 +10,12 @@ type Token = {
 };
 
 export function diffFilePath(content: string): string {
-	for (const marker of ['+++', '---']) {
-		const raw = content
-			.split('\n')
-			.find((line) => line.startsWith(`${marker} `))
-			?.slice(4);
+	const lines = content.split('\n');
+	for (const marker of ['+++ ', '--- ', 'rename to ']) {
+		const raw = lines
+			.find((line) => line.startsWith(marker))
+			?.slice(marker.length)
+			.replace(/\r$/, '');
 		if (!raw || raw === '/dev/null') continue;
 		let path = raw;
 		if (raw.startsWith('"')) {
@@ -24,9 +25,9 @@ export function diffFilePath(content: string): string {
 				/* Keep an unfamiliar Git path readable. */
 			}
 		}
-		return path.replace(/^[ab]\//, '');
+		return marker === 'rename to ' ? path : path.replace(/^[ab]\//, '');
 	}
-	return content.match(/^rename to (.+)$/m)?.[1] ?? '';
+	return '';
 }
 
 export function mergeSyntaxTokens(tokens: Token[], segments: DiffSegment[]): HighlightSegment[] {

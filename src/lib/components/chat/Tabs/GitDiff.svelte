@@ -12,11 +12,10 @@
 	let containerWidth = 0;
 	$: effectiveMode = containerWidth > 0 && containerWidth < 480 ? 'unified' : mode;
 	$: files = code
-		.split(/(?=^diff --git )/m)
-		.filter(Boolean)
+		.split(/\n(?=diff --git )/)
+		.filter((content) => content.trim())
 		.map((content) => ({
 			path: diffFilePath(content),
-			headers: content.match(/^@@.*$/gm) ?? [],
 			hunks: versionDiffHunks(content)
 		}));
 	let highlighted = new Map<VersionDiffLine, HighlightSegment[]>();
@@ -76,11 +75,11 @@
 				>
 					{file.path}
 				</div>{/if}
-			{#each file.hunks as hunk, index}
+			{#each file.hunks as hunk}
 				<div
 					class="border-b border-base-100/50 bg-base-50 px-2 py-0.5 text-base-400 dark:border-base-0/2 dark:bg-base-0/3 dark:text-base-600"
 				>
-					{file.headers[index]}
+					{hunk.header}
 				</div>
 				{#each hunk.rows as row}
 					{#if !(hideWhitespace && row.before?.type === 'deletion' && row.after?.type === 'addition' && row.before.content.replace(/\s/g, '') === row.after.content.replace(/\s/g, ''))}
