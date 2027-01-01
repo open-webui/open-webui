@@ -936,6 +936,7 @@ async def convert_chat_completions_stream_to_anthropic(
                                     'id': tool_call_id,
                                     'name': tool_call_name,
                                     'arguments': '',
+                                    'parse_failures': 0,
                                     'block_index': -1,
                                     'started': False,
                                     'stopped': False,
@@ -952,6 +953,7 @@ async def convert_chat_completions_stream_to_anthropic(
                                 'id': fallback_id,
                                 'name': tool_call_name,
                                 'arguments': '',
+                                'parse_failures': 0,
                                 'block_index': -1,
                                 'started': False,
                                 'stopped': False,
@@ -1001,6 +1003,7 @@ async def convert_chat_completions_stream_to_anthropic(
                             if (
                                 tool['started']
                                 and not tool['stopped']
+                                and tool['parse_failures'] < 1000
                                 and (tool['arguments'].rstrip()[-1:] == '}' or tool['arguments'].lstrip()[:1] != '{')
                             ):
                                 try:
@@ -1012,7 +1015,7 @@ async def convert_chat_completions_stream_to_anthropic(
                                     }
                                     yield f'event: content_block_stop\ndata: {JSONCodec.dumps(block_stop)}\n\n'.encode()
                                 except (JSONCodec.JSONDecodeError, ValueError):
-                                    pass
+                                    tool['parse_failures'] += 1
 
                 # Handle finish reason
                 if finish_reason is not None:

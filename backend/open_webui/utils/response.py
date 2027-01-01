@@ -178,6 +178,9 @@ def merge_usage(current: dict | None, incoming: dict | None) -> dict:
     return result
 
 
+MAX_RESPONSE_INDEX = 2048
+
+
 def update_usage_snapshot(current: dict | None, incoming: dict | None) -> dict:
     """Usage events within one provider call are snapshots, not extra model calls."""
     incoming_usage = normalize_usage(incoming or {})
@@ -567,6 +570,10 @@ def handle_responses_streaming_event(
     # We will shallow copy only if we need to modify the list structure or items.
 
     event_type = data.get('type', '')
+    for key in ('output_index', 'content_index', 'summary_index'):
+        val = data.get(key)
+        if key in data and (type(val) is not int or not 0 <= val <= MAX_RESPONSE_INDEX):
+            return current_output, None
 
     if event_type == 'response.output_item.added':
         item = data.get('item', {})
