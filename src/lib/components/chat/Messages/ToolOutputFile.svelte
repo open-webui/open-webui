@@ -190,7 +190,7 @@
 				if (!result) throw new Error(t('Preview failed'));
 				fileContent = await result.blob.text();
 			} else if (machine) {
-				fileContent = await readFile(machine, path);
+				fileContent = (await readFile(machine, path))?.content ?? null;
 			}
 		} catch (e) {
 			error = e instanceof Error ? e.message : t('Preview failed');
