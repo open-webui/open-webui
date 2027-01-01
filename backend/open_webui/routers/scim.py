@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
+from fastapi.security.utils import get_authorization_scheme_param
 from open_webui.config import OAUTH_PROVIDERS
 from open_webui.constants import ERROR_MESSAGES
 from open_webui.events import EVENTS, publish_event
@@ -265,14 +266,13 @@ def get_scim_auth(request: Request, authorization: Optional[str] = Header(None))
         )
 
     try:
-        parts = authorization.split()
-        if len(parts) != 2:
+        scheme, token = get_authorization_scheme_param(authorization)
+        if not scheme or not token or any(char.isspace() for char in token):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail='Invalid authorization format. Expected: Bearer <token>',
             )
 
-        scheme, token = parts
         if scheme.lower() != 'bearer':
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,

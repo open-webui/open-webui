@@ -15,6 +15,7 @@ from open_webui.routers.mfa import MfaRoute
 from open_webui.utils.auth import (
     create_token,
     decode_token,
+    get_http_authorization_cred,
     get_human_user,
     require_recent_auth,
     revoke_session,
@@ -205,7 +206,7 @@ async def refresh_browser(form: BrowserRefreshForm, request: Request, response: 
 @router.post('/activity', status_code=204)
 async def record_browser_activity(request: Request, user=Depends(get_human_user)):
     await require_same_origin(request)
-    if not request.cookies.get('token') or request.headers.get('authorization'):
+    if not request.cookies.get('token') or get_http_authorization_cred(request.headers.get('authorization')):
         raise HTTPException(403, 'A browser session is required.')
     if BROWSER_SESSION_IDLE_SECONDS > 0:
         if not await AuthSessions.record_activity(request.state.claims['sid'], user.id):
@@ -245,7 +246,7 @@ async def is_direct_device_login(request: Request, session_id: UUID, proof: dict
         or intent.get('id') != str(session_id)
         or proof['auth_method'] not in ('oauth', 'trusted_header')
         or proof['auth_time'] != 0
-        or request.headers.get('authorization')
+        or get_http_authorization_cred(request.headers.get('authorization'))
         or not request.cookies.get('token')
     ):
         return False
