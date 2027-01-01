@@ -870,7 +870,7 @@ async def get_item_access(room: str) -> ItemAccess | None:
             return user.role == 'admin' or await has_note_access(user.id, note, 'read')
 
         return ItemAccess(note_rooms(note), can_read_note)
-    if kind == 'canvas' and (canvas := await Canvases.get_canvas_by_id(id)):
+    if kind == 'canvas' and (canvas := await Canvases.get_canvas_by_id(id, include_data=False)):
 
         async def can_read_canvas(user: UserModel) -> bool:
             return user.role == 'admin' or await has_canvas_access(user.id, canvas, 'read')
@@ -1226,7 +1226,7 @@ async def get_canvas_for_document(document_id: str, user: dict, permission: str)
     is_admin = user.get('role') == 'admin'
     if not is_admin and not await has_permission(user['id'], 'features.canvas', config.get('user.permissions')):
         return None
-    canvas = await Canvases.get_canvas_by_id(document_id.split(':')[1])
+    canvas = await Canvases.get_canvas_by_id(document_id.split(':')[1], include_data=False)
     if canvas and (is_admin or await has_canvas_access(user['id'], canvas, permission)):
         return canvas
     return None
@@ -1273,6 +1273,7 @@ async def ydoc_document_join(sid, data):
             canvas = await get_canvas_for_document(document_id, user, 'read')
             if not canvas:
                 return
+            canvas = await Canvases.get_canvas_by_id(canvas.id)
         else:
             # Only notes and canvases have access checks, so no other document gets a room.
             return
@@ -1415,6 +1416,7 @@ async def document_save_handler(document_id, data, user):
         canvas = await get_canvas_for_document(document_id, user, 'write')
         if not canvas:
             return None
+        canvas = await Canvases.get_canvas_by_id(canvas.id)
         from open_webui.utils.canvases import read_canvas_data
 
         # Save the merged live document, not the last sender's snapshot.

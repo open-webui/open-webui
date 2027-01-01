@@ -1565,7 +1565,7 @@ async def get_sources_from_items(
 
         elif item.get('type') == 'canvas':
             # Canvas Attached
-            canvas = await Canvases.get_canvas_by_id(item.get('id'))
+            canvas = await Canvases.get_canvas_by_id(item.get('id'), include_data=False)
 
             if canvas and (user.role == 'admin' or await has_canvas_access(user.id, canvas, 'read')):
                 # User has access to the canvas

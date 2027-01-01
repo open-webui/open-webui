@@ -1779,7 +1779,7 @@ async def manage_canvas(
                 {'status': 'success', 'id': canvas.id, 'title': canvas.title, 'applied': applied}, ensure_ascii=False
             )
 
-        canvas = await Canvases.get_canvas_by_id(id) if id else None
+        canvas = await Canvases.get_canvas_by_id(id, include_data=False) if id else None
         if not canvas:
             return JSONCodec.dumps({'error': 'Canvas not found', 'code': 'not_found'})
         permission = 'read' if method in ('view', 'screenshot') else 'write'

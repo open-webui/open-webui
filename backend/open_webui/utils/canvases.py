@@ -1165,11 +1165,17 @@ async def read_canvas_data(canvas: CanvasModel) -> dict:
     document_id = f'canvas:{canvas.id}'
     updates = await YDOC_MANAGER.get_updates(document_id) if await YDOC_MANAGER.document_exists(document_id) else []
     if not updates:
-        return normalize_canvas_data(canvas.data)
-    doc = Y.Doc()
-    for update in updates:
-        doc.apply_update(bytes(update))
-    return normalize_canvas_data({key: doc.get(key, type=Y.Map).to_py() for key in CANVAS_MAPS})
+        if canvas.data is None:
+            canvas = await Canvases.get_canvas_by_id(canvas.id)
+        return canvas.data
+
+    def decode() -> dict:
+        doc = Y.Doc()
+        for update in updates:
+            doc.apply_update(bytes(update))
+        return {key: doc.get(key, type=Y.Map).to_py() for key in CANVAS_MAPS}
+
+    return await asyncio.to_thread(decode)
 
 
 async def write_canvas(canvas_id: str, operations: list[dict], user_id: str) -> tuple[CanvasModel, list[dict]]:
@@ -1185,27 +1191,31 @@ async def write_canvas(canvas_id: str, operations: list[dict], user_id: str) -> 
             return await Canvases.update_canvas_by_id(canvas_id, data=data), applied
 
         # Someone has it open: change the live document as a peer, so their edits and ours both land.
-        doc = Y.Doc()
         updates = await YDOC_MANAGER.get_updates(document_id)
-        for update in updates:
-            doc.apply_update(bytes(update))
-        maps = {key: doc.get(key, type=Y.Map) for key in CANVAS_MAPS}
-        base = {key: maps[key].to_py() for key in CANVAS_MAPS} if updates else canvas.data
-        data, applied = await asyncio.to_thread(apply_operations, base, operations, user_id)
 
-        state = doc.get_state()
-        with doc.transaction():
-            for key in ('nodes', 'edges'):
-                live = maps[key]
-                for id in [id for id in live.keys() if id not in data[key]]:
-                    del live[id]
-                for id, element in data[key].items():
-                    if live.get(id) != element:
-                        live[id] = element
-            if not updates:
-                for id, selection in data['selection'].items():
-                    maps['selection'][id] = selection
-        update = list(doc.get_update(state))
+        def apply_to_document() -> tuple[dict, list[dict], list[int]]:
+            doc = Y.Doc()
+            for update in updates:
+                doc.apply_update(bytes(update))
+            maps = {key: doc.get(key, type=Y.Map) for key in CANVAS_MAPS}
+            base = {key: maps[key].to_py() for key in CANVAS_MAPS} if updates else canvas.data
+            data, applied = apply_operations(base, operations, user_id)
+
+            state = doc.get_state()
+            with doc.transaction():
+                for key in ('nodes', 'edges'):
+                    live = maps[key]
+                    for id in [id for id in live.keys() if id not in data[key]]:
+                        del live[id]
+                    for id, element in data[key].items():
+                        if live.get(id) != element:
+                            live[id] = element
+                if not updates:
+                    for id, selection in data['selection'].items():
+                        maps['selection'][id] = selection
+            return data, applied, list(doc.get_update(state))
+
+        data, applied, update = await asyncio.to_thread(apply_to_document)
         if not await YDOC_MANAGER.append_to_updates(document_id=document_id, update=update):
             raise CanvasOperationError('The canvas is too large to change')
         await sio.emit(

@@ -11,6 +11,7 @@ from open_webui.utils.access_control import has_permission
 from open_webui.utils.access_control.canvases import has_canvas_access
 from open_webui.utils.access_control.notes import has_note_access
 from sqlalchemy import select
+from sqlalchemy.orm import defer
 
 
 def resource_models():
@@ -60,6 +61,8 @@ async def comment_resource(resource_type, resource_id, user, db, *, lock=False, 
     if model is None or user.role not in {'user', 'admin'}:
         raise HTTPException(404, 'Resource not found')
     query = select(model).where(model.id == resource_id)
+    if resource_type == 'canvas' and not lock:
+        query = query.options(defer(model.data), defer(model.meta))
     resource = await db.scalar(query.with_for_update() if lock else query)
     if resource is None:
         if resource_type == 'model':

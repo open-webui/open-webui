@@ -1,3 +1,4 @@
+import asyncio
 import time
 import uuid
 
@@ -12,9 +13,11 @@ from open_webui.utils.misc import limit_search_terms
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import JSON, BigInteger, Column, Index, Text, and_, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 
 # The live document's shared maps: elements keyed by id, so edits to different elements merge.
 CANVAS_MAPS = ('nodes', 'edges', 'selection')
+MAX_PREVIEW_ELEMENTS = 2_000
 
 
 def normalize_canvas_data(data: dict | None) -> dict:
@@ -56,7 +59,7 @@ def canvas_preview(nodes: dict, edges: dict) -> dict:
             for stroke in strokes_of(node):
                 points = [
                     [x + round(p[0]), y + round(p[1])]
-                    for p in stroke
+                    for p in stroke[: -1 : len(stroke) // 16 + 1] + stroke[-1:]
                     if isinstance(p, list) and len(p) in (2, 3) and number(p[0]) and number(p[1])
                 ]
                 if len(points) > 1:
@@ -82,7 +85,7 @@ def canvas_preview(nodes: dict, edges: dict) -> dict:
     for edge in edges.values():
         if isinstance(edge, dict) and edge.get('fromNode') in centers and edge.get('toNode') in centers:
             lines.append({'points': [centers[edge['fromNode']], centers[edge['toNode']]], 'color': edge.get('color')})
-    return {'boxes': boxes, 'lines': lines}
+    return {'boxes': boxes[:MAX_PREVIEW_ELEMENTS], 'lines': lines[:MAX_PREVIEW_ELEMENTS]}
 
 
 class Canvas(Base):
@@ -147,8 +150,8 @@ class CanvasTable:
     async def _to_model(
         self, canvas: Canvas, access_grants: list[AccessGrantModel] | None = None, db: AsyncSession | None = None
     ) -> CanvasModel:
-        model = CanvasModel.model_validate(canvas)
-        model.data = normalize_canvas_data(model.data)
+        # Reading a deferred column as an attribute would load it.
+        model = CanvasModel.model_validate(canvas.__dict__)
         model.access_grants = (
             access_grants
             if access_grants is not None
@@ -204,9 +207,14 @@ class CanvasTable:
             await AccessGrants.set_access_grants('canvas', canvas.id, form_data.access_grants, db=db)
             return await self._to_model(canvas, db=db)
 
-    async def get_canvas_by_id(self, id: str, db: AsyncSession | None = None) -> CanvasModel | None:
+    async def get_canvas_by_id(
+        self, id: str, include_data: bool = True, db: AsyncSession | None = None
+    ) -> CanvasModel | None:
         async with get_async_db_context(db) as db:
-            result = await db.execute(select(Canvas).filter(Canvas.id == id).execution_options(populate_existing=True))
+            stmt = select(Canvas).filter(Canvas.id == id).execution_options(populate_existing=True)
+            if not include_data:
+                stmt = stmt.options(defer(Canvas.data))
+            result = await db.execute(stmt)
             canvas = result.scalars().first()
             return await self._to_model(canvas, db=db) if canvas else None
 
@@ -255,15 +263,19 @@ class CanvasTable:
                 stmt = stmt.offset(skip)
             if limit:
                 stmt = stmt.limit(limit)
+            stmt = stmt.add_columns(Canvas.data['preview']).options(defer(Canvas.data), defer(Canvas.meta))
             rows = (await db.execute(stmt)).all()
-            grants = await AccessGrants.get_grants_by_resources('canvas', [canvas.id for canvas, _ in rows], db=db)
+            grants = await AccessGrants.get_grants_by_resources('canvas', [canvas.id for canvas, _, _ in rows], db=db)
             return CanvasListResponse(
                 items=[
                     CanvasUserResponse(
-                        **(await self._to_model(canvas, access_grants=grants.get(canvas.id, []), db=db)).model_dump(),
+                        **(await self._to_model(canvas, access_grants=grants.get(canvas.id, []), db=db)).model_dump(
+                            exclude={'data'}
+                        ),
+                        data={'preview': preview},
                         user=UserResponse(**UserModel.model_validate(user).model_dump()) if user else None,
                     )
-                    for canvas, user in rows
+                    for canvas, user, preview in rows
                 ],
                 total=total,
             )
@@ -288,14 +300,14 @@ class CanvasTable:
         db: AsyncSession | None = None,
     ) -> CanvasModel | None:
         async with get_async_db_context(db) as db:
-            canvas = await db.get(Canvas, id)
+            canvas = await db.get(Canvas, id, options=[defer(Canvas.data)])
             if not canvas:
                 return None
             values = {'updated_at': max(time.time_ns(), canvas.updated_at + 1)}
             if title is not None:
                 values['title'] = title
             if data is not None:
-                values['data'] = normalize_canvas_data(data)
+                values['data'] = await asyncio.to_thread(normalize_canvas_data, data)
             if meta is not None:
                 values['meta'] = {**(canvas.meta or {}), **meta}
             await db.execute(update(Canvas).where(Canvas.id == id).values(**values))
@@ -306,7 +318,11 @@ class CanvasTable:
         self, folder_id: str, user_id: str, db: AsyncSession | None = None
     ) -> list[CanvasModel]:
         async with get_async_db_context(db) as db:
-            result = await db.execute(select(Canvas).filter_by(folder_id=folder_id, user_id=user_id))
+            result = await db.execute(
+                select(Canvas)
+                .options(defer(Canvas.data), defer(Canvas.meta))
+                .filter_by(folder_id=folder_id, user_id=user_id)
+            )
             return [await self._to_model(canvas, db=db) for canvas in result.scalars().all()]
 
     async def update_canvas_folder_id_by_id(
