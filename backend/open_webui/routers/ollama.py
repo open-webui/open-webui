@@ -452,6 +452,16 @@ async def get_all_models(request: Request, user: UserModel | None = None):
 
     # Keep the moving expiry in the API response, outside the shared map's signature.
     models = {m['model']: {k: v for k, v in m.items() if k != 'expires_at'} for m in models_dict['models']}
+    per_user_idxs = {
+        idx
+        for idx, url in enumerate(base_urls)
+        if (api_config := resolve_api_config(api_configs, idx, url)).get('enable', True)
+        and api_config.get('auth_type') in ('session', 'system_oauth')
+    }
+    if per_user_idxs:
+        for model_id, model in request.app.state.OLLAMA_MODELS.items():
+            if model_id not in models and any(idx in per_user_idxs for idx in model.get('urls', ())):
+                models[model_id] = model
     if isinstance(request.app.state.OLLAMA_MODELS, RedisDict):
         request.app.state.OLLAMA_MODELS.set(models)
     else:

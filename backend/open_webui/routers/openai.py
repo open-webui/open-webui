@@ -843,10 +843,23 @@ async def get_all_models(request: Request, user: UserModel) -> dict[str, list]:
     models = get_merged_models(map(extract_data, responses))
     log.debug('models: %s', models)
 
+    shared_models = models
+    per_user_idxs = {
+        idx
+        for idx, base_url in enumerate(api_base_urls)
+        if (api_config := api_configs.get(str(idx), api_configs.get(base_url, {}))).get('enable', True)
+        and api_config.get('auth_type') in ('session', 'system_oauth')
+    }
+    if per_user_idxs:
+        shared_models = {**models}
+        for model_id, model in request.app.state.OPENAI_MODELS.items():
+            if model_id not in shared_models and model.get('urlIdx') in per_user_idxs:
+                shared_models[model_id] = model
+
     if isinstance(request.app.state.OPENAI_MODELS, RedisDict):
-        request.app.state.OPENAI_MODELS.set(models)
+        request.app.state.OPENAI_MODELS.set(shared_models)
     else:
-        request.app.state.OPENAI_MODELS = models
+        request.app.state.OPENAI_MODELS = shared_models
     return {'data': list(models.values())}
 
 

@@ -134,6 +134,8 @@ async def get_all_models(request, refresh: bool = False, user: UserModel = None)
         if redis is not None:
             await redis.delete(BASE_MODELS_CACHE_KEY)
         request.app.state.BASE_MODELS = []
+        request.app.state.OPENAI_MODELS.clear()
+        request.app.state.OLLAMA_MODELS.clear()
 
     redis = getattr(request.app.state, 'redis', None)
     use_cache = config.get('models.base_models_cache') and not refresh
@@ -150,8 +152,25 @@ async def get_all_models(request, refresh: bool = False, user: UserModel = None)
     elif use_cache and request.app.state.MODELS and request.app.state.BASE_MODELS:
         base_models = request.app.state.BASE_MODELS
 
+    preserved_base_ids = set()
+    preserved_ollama_prefixes = set()
     if base_models is None:
         base_models = await get_all_base_models(request, user=user)
+        if request.app.state.BASE_MODELS:
+            current_ids = {model['id'] for model in base_models}
+            openai_model_ids = set(request.app.state.OPENAI_MODELS.keys())
+            ollama_model_ids = set(request.app.state.OLLAMA_MODELS.keys())
+            for model in request.app.state.BASE_MODELS:
+                model_id = model['id']
+                if model_id in current_ids:
+                    continue
+                if model.get('owned_by') == 'openai' and model_id in openai_model_ids:
+                    base_models.append(model)
+                    preserved_base_ids.add(model_id)
+                elif model.get('owned_by') == 'ollama' and model_id in ollama_model_ids:
+                    base_models.append(model)
+                    preserved_base_ids.add(model_id)
+                    preserved_ollama_prefixes.add(model_id.split(':')[0])
         await publish_model_availability_events(request, base_models)
         if base_models:
             request.app.state.BASE_MODELS = base_models
@@ -513,6 +532,14 @@ async def get_all_models(request, refresh: bool = False, user: UserModel = None)
     else:
         request.app.state.MODELS = models_dict
 
+    if preserved_base_ids:
+        return [
+            model
+            for model in models
+            if model['id'] not in preserved_base_ids
+            and (base_model_id := (model.get('info') or {}).get('base_model_id')) not in preserved_base_ids
+            and (not base_model_id or base_model_id.split(':')[0] not in preserved_ollama_prefixes)
+        ]
     return models
 
 
