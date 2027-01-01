@@ -106,8 +106,9 @@ BACKGROUND_IMAGE_MIME_TYPES = {'PNG': 'image/png', 'JPEG': 'image/jpeg', 'WEBP':
 def validate_background_image(data: bytes) -> str:
     if len(data) > BACKGROUND_IMAGE_MAX_BYTES:
         raise ValueError('Background image must be at most 5 MiB.')
+    formats = tuple(BACKGROUND_IMAGE_MIME_TYPES)
     try:
-        with Image.open(io.BytesIO(data)) as image:
+        with Image.open(io.BytesIO(data), formats=formats) as image:
             content_type = BACKGROUND_IMAGE_MIME_TYPES.get(image.format)
             if not content_type:
                 raise ValueError('Background image must be PNG, JPEG, WebP, or GIF.')
@@ -115,8 +116,10 @@ def validate_background_image(data: bytes) -> str:
                 raise ValueError('Background image must be at most 25 megapixels.')
             image.verify()
         # verify() does not decode pixels for every format.
-        with Image.open(io.BytesIO(data)) as image:
+        with Image.open(io.BytesIO(data), formats=formats) as image:
             image.load()
+    except Image.UnidentifiedImageError as error:
+        raise ValueError('Background image must be PNG, JPEG, WebP, or GIF.') from error
     except (OSError, SyntaxError, Image.DecompressionBombError) as error:
         raise ValueError('Invalid background image.') from error
     return content_type
