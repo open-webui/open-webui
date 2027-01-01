@@ -1,5 +1,6 @@
 """Prompt history model for version tracking."""
 
+import asyncio
 import time
 import uuid
 from typing import Optional
@@ -172,7 +173,9 @@ class PromptHistoryTable:
             from_content = from_snapshot.get('content', '')
             to_content = to_snapshot.get('content', '')
 
-            diff_lines = unified_text_diff(from_content, to_content, f'v{from_id[:8]}', f'v{to_id[:8]}')
+            diff_lines = await asyncio.to_thread(
+                unified_text_diff, from_content, to_content, f'v{from_id[:8]}', f'v{to_id[:8]}'
+            )
 
             return {
                 'from_id': from_id,
