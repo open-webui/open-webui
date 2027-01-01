@@ -499,8 +499,6 @@
 			{compactPreview}
 			{allowEmbeds}
 			resolvable={!!chatId && !!messageId && save}
-			{resolvingCallId}
-			onResolve={resolveToolCall}
 		>
 			<div slot="content">
 				{#each token.items as detailToken, detailIdx}

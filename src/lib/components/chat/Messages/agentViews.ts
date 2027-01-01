@@ -61,7 +61,7 @@ const patch = (path: string, oldText: string, newText: string, numbered: boolean
 		context: 3,
 		maxEditLength: MAX_EDIT_LENGTH
 	});
-	return result ? formatHunks(path, list(result.hunks), numbered) : '';
+	return result?.hunks.length ? formatHunks(path, list(result.hunks), numbered) : '';
 };
 
 const isPatch = (text: string) => /^(diff |--- |@@ )/m.test(text);
@@ -125,16 +125,13 @@ const codexFile = (change: Data) => {
 	};
 };
 
-const editFile = (path: string, edits: Data[]) => ({
-	path,
-	diff: edits
-		.map((edit) => {
-			const oldText = str(edit.old_string ?? edit.oldText);
-			return patch(path, oldText, str(edit.new_string ?? edit.newText), !oldText);
-		})
-		.filter(Boolean)
-		.join('\n')
-});
+const editFile = (path: string, edits: Data[]) => {
+	const diffs = edits.map((edit) => {
+		const oldText = str(edit.old_string ?? edit.oldText);
+		return patch(path, oldText, str(edit.new_string ?? edit.newText), !oldText);
+	});
+	return { path, diff: diffs.every(Boolean) ? diffs.join('\n') : '' };
+};
 
 export function agentView(item: OutputItem, result: string): AgentView | null {
 	const data = obj(item.provider_data ?? item.native);

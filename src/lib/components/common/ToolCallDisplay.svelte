@@ -64,7 +64,7 @@
 	const RESULT_PREVIEW_LIMIT = 10000;
 	let expandedResult = false;
 
-	$: if (!open) expandedResult = false;
+	$: if (!showDetails) expandedResult = false;
 	export let buttonClassName =
 		'py-1 text-[0.9375rem] text-base-400 dark:text-base-500 hover:text-base-500 dark:hover:text-base-400 transition';
 
@@ -265,17 +265,34 @@
 					)
 			: null;
 
-	let parsedArgs: Record<string, unknown> | null = null;
-	$: if (open) parsedArgs = !view && args ? parseArguments(args) : null;
+	$: hasViewBody =
+		!!view &&
+		(!!viewOutput ||
+			view.kind === 'program' ||
+			(view.kind === 'command' && !!view.command) ||
+			(view.kind === 'edit' &&
+				((view.files.length > 0 && view.files.every((file) => file.diff)) ||
+					(isError && !!result))));
+
+	$: showArgs = (open && !view) || (needsApproval && !hasViewBody);
+	$: parsedArgs = showArgs && args ? parseArguments(args) : null;
+	$: showInput = showArgs && (parsedArgs ? Object.keys(parsedArgs).length > 0 : !!args.trim());
+	$: showDetails =
+		(open || needsApproval) &&
+		(hasViewBody ||
+			showInput ||
+			(!view && isDone && !!result) ||
+			(open && view?.kind === 'edit' && view.files.length > 0));
 	let parsedResult: unknown = null;
-	$: if (open) parsedResult = !view && isDone && result ? parseJSONString(result) : null;
+	$: if (showDetails) parsedResult = !view && isDone && result ? parseJSONString(result) : null;
 
 	const toggleOpen = () => {
+		if (needsApproval) return;
 		open = !open;
 	};
 
 	const toggleOpenOnKeydown = (event: KeyboardEvent) => {
-		if (event.target !== event.currentTarget) return;
+		if (needsApproval || event.target !== event.currentTarget) return;
 		if (event.key !== 'Enter' && event.key !== ' ') {
 			return;
 		}
@@ -317,7 +334,7 @@
 			class="{buttonClassName} w-full min-w-0 cursor-pointer"
 			role="button"
 			tabindex="0"
-			aria-expanded={open}
+			aria-expanded={showDetails}
 			on:click={toggleOpen}
 			on:keydown={toggleOpenOnKeydown}
 		>
@@ -409,7 +426,7 @@
 					{/if}
 					<!-- Chevron -->
 					<div class="flex shrink-0 self-center translate-y-[1px]">
-						{#if open}
+						{#if showDetails}
 							<ChevronUp strokeWidth="3.5" className="size-3" />
 						{:else}
 							<ChevronDown strokeWidth="3.5" className="size-3" />
@@ -419,12 +436,12 @@
 			</div>
 		</div>
 
-		{#if open}
+		{#if showDetails}
 			<div transition:slide={{ duration: 300, easing: quintOut, axis: 'y' }}>
 				<div
 					class="border border-base-50 dark:border-base-850/30 rounded-2xl my-1.5 p-2.5 space-y-2"
 				>
-					{#if view && view.kind !== 'edit'}
+					{#if view && view.kind !== 'edit' && !showInput}
 						{@const isTruncated = viewOutput.length > RESULT_PREVIEW_LIMIT && !expandedResult}
 						{#if view.kind === 'program'}
 							<!-- Token colors follow the theme through .program-code in app.css. -->
@@ -473,7 +490,7 @@
 							<pre
 								class="text-xs text-red-500 dark:text-red-400 whitespace-pre-wrap break-words font-mono">{view.error}</pre>
 						{/if}
-					{:else if view?.kind === 'edit'}
+					{:else if view?.kind === 'edit' && !showInput}
 						{#each view.files as file, idx (`${file.path}-${idx}`)}
 							{@const stats = diffStats(file.diff)}
 							<div>
@@ -499,7 +516,7 @@
 							<pre
 								class="text-xs text-red-500 dark:text-red-400 whitespace-pre-wrap break-words font-mono">{result}</pre>
 						{/if}
-					{:else if args}
+					{:else if showInput}
 						<!-- Input -->
 						<div>
 							<div
@@ -509,14 +526,14 @@
 							</div>
 
 							{#if parsedArgs}
-								<div class="px-1 space-y-0.5">
+								<div class="px-1 space-y-0.5 max-h-80 overflow-y-auto">
 									{#each Object.entries(parsedArgs) as [key, value]}
 										<div class="flex gap-2 text-xs py-0.5">
 											<span class="font-normal text-base-600 dark:text-base-400 shrink-0"
 												>{key}</span
 											>
-											<span class="text-base-800 dark:text-base-200 break-all"
-												>{typeof value === 'object' ? JSON.stringify(value) : value}</span
+											<span class="text-base-800 dark:text-base-200 whitespace-pre-wrap break-all"
+												>{typeof value === 'object' ? JSON.stringify(value, null, 2) : value}</span
 											>
 										</div>
 									{/each}
@@ -524,7 +541,7 @@
 							{:else}
 								<div class="tool-call-body w-full max-w-none!">
 									<pre
-										class="text-xs text-base-600 dark:text-base-300 whitespace-pre font-mono bg-base-50 dark:bg-base-900 rounded-lg p-2 overflow-x-auto">{formatJSONString(
+										class="text-xs text-base-600 dark:text-base-300 whitespace-pre font-mono bg-base-50 dark:bg-base-900 rounded-lg p-2 max-h-80 overflow-auto">{formatJSONString(
 											args
 										)}</pre>
 								</div>
