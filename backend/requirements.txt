@@ -87,7 +87,7 @@ faster-whisper==1.2.1
 
 youtube-transcript-api==1.2.4
 
-ddgs==9.14.4
+ddgs==9.16.2
 
 azure-ai-documentintelligence==1.0.2
 azure-identity==1.25.3
