@@ -639,7 +639,8 @@ async def get_artifact_page(token: str, path: str) -> Response:
     headers = {
         'Content-Security-Policy': csp,
         # The page has no origin, so to the browser even its own files are another site's.
-        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Origin': 'null',
+        'Access-Control-Allow-Credentials': 'true',
         'Cross-Origin-Resource-Policy': 'cross-origin',
         'Referrer-Policy': 'no-referrer',
         'X-Content-Type-Options': 'nosniff',

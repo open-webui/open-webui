@@ -216,6 +216,7 @@
 		// Hidden, as in a tab behind another one.
 		if (!innerWidth || !innerHeight) return null;
 		const loading = [];
+		const base = new URL('/api/v1/artifacts/view/', location.href).href;
 		const setStyle = (copy, style) =>
 			copy.setAttribute(
 				'style',
@@ -272,7 +273,10 @@
 				copy.removeAttribute('srcset');
 				if (node.currentSrc)
 					loading.push(
-						fetch(node.currentSrc)
+						fetch(
+							node.currentSrc,
+							node.currentSrc.startsWith(base) ? { credentials: 'include' } : undefined
+						)
 							.then((response) => response.blob())
 							.then(toDataUrl)
 							.then((url) => (copy.src = url))
