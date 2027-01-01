@@ -40,6 +40,7 @@ log = logging.getLogger(__name__)
 
 # Columns the knowledge base list may be ordered by; anything else falls back to the default.
 KNOWLEDGE_SORTABLE_FIELDS = {'name', 'created_at', 'updated_at'}
+MAX_DIRECTORY_PATH_LENGTH = 4096
 
 # Knowledge DB Schema
 # Let what was gathered here outlast the one who gathered it,
@@ -665,7 +666,7 @@ class KnowledgeTable:
                             directory = directories[current]
                             names.append(directory.name)
                             current = directory.parent_id
-                        paths[directory_id] = '/'.join(reversed(names))
+                        paths[directory_id] = '/'.join(reversed(names))[:MAX_DIRECTORY_PATH_LENGTH]
                     return paths[directory_id]
 
                 files = [
