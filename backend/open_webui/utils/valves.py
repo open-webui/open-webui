@@ -7,6 +7,7 @@ from cryptography.fernet import Fernet, InvalidToken
 from fastapi import HTTPException
 from pydantic import ValidationError
 from open_webui.env import ENABLE_VALVE_ENCRYPTION, WEBUI_SECRET_KEY
+from open_webui.internal.db import dumps_json_for_db
 from open_webui.utils.json_codec import JSONCodec
 
 log = logging.getLogger(__name__)
@@ -23,7 +24,7 @@ def _fernet() -> Fernet:
 def encrypt_valves(valves: dict) -> dict | str:
     if not ENABLE_VALVE_ENCRYPTION:
         return valves
-    return _fernet().encrypt(JSONCodec.dumps(valves).encode()).decode()
+    return _fernet().encrypt(dumps_json_for_db(valves).encode()).decode()
 
 
 def decrypt_valves(valves) -> dict:
