@@ -499,7 +499,10 @@ export const readComparisonSource = async (
 	return readSourceResponse(response, signal);
 };
 
-export const readFile = async (target: MachineTarget, path: string): Promise<string | null> => {
+export const readFile = async (
+	target: MachineTarget,
+	path: string
+): Promise<{ content: string; binary: boolean } | null> => {
 	const url = `${target.baseUrl.replace(/\/$/, '')}/files/read?path=${encodeURIComponent(path)}`;
 	const headers: Record<string, string> = machineHeaders(target);
 
@@ -510,16 +513,16 @@ export const readFile = async (target: MachineTarget, path: string): Promise<str
 
 	if (!res || !res.ok) return null;
 
-	const contentType = res.headers.get('content-type') ?? '';
+	const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
 	if (contentType.startsWith('image/') || contentType.startsWith('application/octet')) {
 		// Binary — return a placeholder
-		return `[Binary file: ${contentType}]`;
+		return { content: `[Binary file: ${contentType}]`, binary: true };
 	}
 
 	// Text files: endpoint returns JSON { path, total_lines, content }
 	// Binary image files: endpoint returns raw bytes (handled above)
 	const json = await res.json().catch(() => null);
-	return json?.content ?? null;
+	return typeof json?.content === 'string' ? { content: json.content, binary: false } : null;
 };
 
 export const listMachineSkills = async (target: MachineTarget | null): Promise<MachineSkill[]> => {

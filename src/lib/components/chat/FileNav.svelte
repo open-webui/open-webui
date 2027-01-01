@@ -794,6 +794,7 @@
 	const CSV_EXTS = new Set(['csv', 'tsv']);
 	const HTML_EXTS = new Set(['html', 'htm']);
 	const OFFICE_EXTS = new Set(['docx', 'xlsx', 'xls', 'pptx']);
+	const EXTRACTED_EXTS = new Set(['doc', 'ppt', 'rtf', 'odt', 'ods', 'odp', 'epub', 'eml', 'msg']);
 	const getFileExt = (path: string | null) => path?.split('.').pop()?.toLowerCase() ?? '';
 
 	$: isMarkdown = MD_EXTS.has(getFileExt(selectedFile));
@@ -1386,8 +1387,17 @@
 		if (parentPath !== currentPath) {
 			await loadDir(parentPath);
 		}
-		selectedFileVersion = entryVersion(entries.find((item) => item.name === entry.name) ?? entry);
-		selectedFileWritable = entry.writable !== false;
+		const listedEntry = entries.find((item) => item.name === entry.name) ?? entry;
+		selectedFileVersion = entryVersion(listedEntry);
+		selectedFileWritable =
+			(listedEntry.writable ?? currentWritable) &&
+			!EXTRACTED_EXTS.has(
+				filePath
+					.split('/')
+					.pop()
+					?.match(/.+\.([^.]+)$/)?.[1]
+					.toLowerCase() ?? ''
+			);
 		pushNavHistory(parentPath, filePath);
 
 		const machine = selectedMachine;
@@ -1444,6 +1454,7 @@
 			currentSlide: 0,
 			fileContent: null
 		} as any;
+		let binary = false;
 		if (isImage(filePath)) {
 			const result = await downloadFileBlob(machine, filePath);
 			if (result) next.fileImageUrl = URL.createObjectURL(await toPreviewBlob(result.blob));
@@ -1501,7 +1512,9 @@
 				});
 			}
 		} else {
-			next.fileContent = await readFile(machine, filePath);
+			const result = await readFile(machine, filePath);
+			next.fileContent = result?.content ?? null;
+			binary = result?.binary ?? false;
 		}
 		if (!current()) {
 			[next.fileImageUrl, next.fileVideoUrl, next.fileAudioUrl]
@@ -1519,6 +1532,7 @@
 		fileOfficeSlides = next.fileOfficeSlides;
 		currentSlide = next.currentSlide;
 		fileContent = next.fileContent;
+		if (binary) selectedFileWritable = false;
 		fileLoading = false;
 		if (
 			next.fileContent !== null ||
@@ -2549,7 +2563,7 @@
 			{loading}
 			{showSearch}
 			onToggleSearch={onSelectDirectory ? null : toggleSearch}
-			writable={currentWritable}
+			writable={selectedFile ? selectedFileWritable : currentWritable}
 			canGoBack={!initialFile && canGoBack}
 			canGoForward={!initialFile && canGoForward}
 			{sortBy}

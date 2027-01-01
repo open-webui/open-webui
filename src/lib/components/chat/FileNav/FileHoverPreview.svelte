@@ -61,8 +61,8 @@
 					else fileAudioUrl = url;
 				}
 			} else if (entry.size! <= 1024 * 1024) {
-				const text = await readFile(target, path);
-				if (!disposed && text !== null && !text.startsWith('[Binary file:')) fileContent = text;
+				const result = await readFile(target, path);
+				if (!disposed && result && !result.binary) fileContent = result.content;
 			}
 		} catch {
 			// A failed preview must not prevent opening the file normally.
