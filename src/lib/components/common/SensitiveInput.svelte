@@ -3,7 +3,6 @@
 	import { getContext } from 'svelte';
 	import { v4 as uuidv4 } from 'uuid';
 	import { config } from '$lib/stores';
-	import Badge from '$lib/components/common/Badge.svelte';
 	export let id = `password-input-${uuidv4()}`;
 	export let value: string = '';
 	export let placeholder = '';
@@ -61,7 +60,9 @@
 		{autocomplete}
 	/>
 	{#if secretProvider}
-		<Badge type="subtle" content={$i18n.t(secretProvider.label)} />
+		<span class="shrink-0 self-center ps-2 text-xs text-base-500"
+			>{$i18n.t(secretProvider.label)}</span
+		>
 	{:else}
 		<button
 			class={buttonClass}
