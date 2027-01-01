@@ -22,7 +22,6 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Index,
-    Integer,
     Row,
     Text,
     case,
@@ -76,22 +75,29 @@ def get_usage(data: dict) -> Optional[dict]:
     return normalize_usage(usage) if isinstance(usage, dict) and usage else None
 
 
+def _token_count(dialect: str, *path: str):
+    """A saved token count of one to ten digits, NULL for anything else."""
+    if dialect == 'sqlite':
+        json_path = f'$.{".".join(path)}'
+        value = cast(func.json_extract(ChatMessage.usage, json_path), Text)
+        is_count = func.length(value).between(1, 10) & value.op('NOT GLOB')('*[^0-9]*')
+        count = case((func.json_type(ChatMessage.usage, json_path).in_(['integer', 'text']) & is_count, value))
+    elif dialect == 'postgresql':
+        count = func.substring(func.json_extract_path_text(ChatMessage.usage, *path), '^[0-9]{1,10}$')
+    else:
+        raise NotImplementedError(f'Unsupported dialect: {dialect}')
+    return cast(count, BigInteger)
+
+
 def _token_columns(dialect: str):
     """Return (input_tokens, output_tokens) SQL column expressions.
 
     Falls back to OpenAI-style keys (prompt_tokens / completion_tokens)
     when the normalized keys are absent.
     """
-    if dialect == 'sqlite':
-        extract = lambda key: cast(func.json_extract(ChatMessage.usage, f'$.{key}'), Integer)
-    elif dialect == 'postgresql':
-        extract = lambda key: cast(func.json_extract_path_text(ChatMessage.usage, key), Integer)
-    else:
-        raise NotImplementedError(f'Unsupported dialect: {dialect}')
-
     return (
-        func.coalesce(extract('input_tokens'), extract('prompt_tokens')),
-        func.coalesce(extract('output_tokens'), extract('completion_tokens')),
+        func.coalesce(_token_count(dialect, 'input_tokens'), _token_count(dialect, 'prompt_tokens')),
+        func.coalesce(_token_count(dialect, 'output_tokens'), _token_count(dialect, 'completion_tokens')),
     )
 
 
