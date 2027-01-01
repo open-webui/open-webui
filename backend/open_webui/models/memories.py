@@ -240,6 +240,17 @@ class MemoriesTable:
             return memory.folder_id == folder_id if memory.folder_id else memory.user_id == user_id
 
         async with get_async_db_context(db) as db:
+            scope = (
+                Memory.folder_id == folder_id
+                if folder_id
+                else and_(Memory.user_id == user_id, Memory.folder_id.is_(None))
+            )
+            result = await db.execute(select(Memory).where(scope))
+            existing_by_key = {
+                (memory.folder_id, memory.content, memory.type, memory.path): memory
+                for memory in result.scalars().all()
+            }
+
             for operation in operations:
                 action = operation.get('action')
 
@@ -247,13 +258,8 @@ class MemoriesTable:
                     content = operation.get('content', '').strip()
                     memory_type = self.normalize_memory_type(operation.get('type'))
                     path = operation.get('path')
-                    owner = {} if folder_id else {'user_id': user_id}
-                    result = await db.execute(
-                        select(Memory).filter_by(
-                            content=content, type=memory_type, path=path, folder_id=folder_id, **owner
-                        )
-                    )
-                    existing = result.scalars().first()
+                    key = (folder_id, content, memory_type, path)
+                    existing = existing_by_key.get(key)
                     if existing:
                         results.append(
                             {
@@ -277,7 +283,7 @@ class MemoriesTable:
                         updated_at=now,
                     )
                     db.add(memory)
-                    await db.flush()
+                    existing_by_key[key] = memory
                     results.append(
                         {'action': action, 'status': 'created', 'memory': MemoryModel.model_validate(memory)}
                     )
@@ -289,6 +295,7 @@ class MemoriesTable:
                     if not can_change(memory):
                         raise ValueError(f'Memory not found: {memory_id}')
 
+                    existing_by_key.pop((memory.folder_id, memory.content, memory.type, memory.path), None)
                     memory.content = content
                     if operation.get('type') is not None:
                         memory.type = self.normalize_memory_type(operation.get('type'))
@@ -297,7 +304,7 @@ class MemoriesTable:
                     if operation.get('meta') is not None:
                         memory.meta = {**(memory.meta or {}), **operation.get('meta')}
                     memory.updated_at = now
-                    await db.flush()
+                    existing_by_key[(memory.folder_id, memory.content, memory.type, memory.path)] = memory
                     results.append(
                         {'action': action, 'status': 'updated', 'memory': MemoryModel.model_validate(memory)}
                     )
@@ -308,11 +315,12 @@ class MemoriesTable:
                     if not can_change(memory):
                         raise ValueError(f'Memory not found: {memory_id}')
 
+                    existing_by_key.pop((memory.folder_id, memory.content, memory.type, memory.path), None)
                     memory.path = operation.get('path')
                     if operation.get('meta') is not None:
                         memory.meta = {**(memory.meta or {}), **operation.get('meta')}
                     memory.updated_at = now
-                    await db.flush()
+                    existing_by_key[(memory.folder_id, memory.content, memory.type, memory.path)] = memory
                     results.append(
                         {'action': action, 'status': 'updated', 'memory': MemoryModel.model_validate(memory)}
                     )
@@ -323,6 +331,7 @@ class MemoriesTable:
                     if not can_change(memory):
                         raise ValueError(f'Memory not found: {memory_id}')
 
+                    existing_by_key.pop((memory.folder_id, memory.content, memory.type, memory.path), None)
                     await db.delete(memory)
                     results.append({'action': action, 'status': 'deleted', 'id': memory_id, 'user_id': memory.user_id})
 
