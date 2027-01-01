@@ -2061,7 +2061,7 @@ ${content}
 										target_id: activePageId,
 										surface_id: activePageId,
 										content_hash: () =>
-											note.write_access
+											note.write_access && inputElement?.hasUnsavedChanges()
 												? contentHash(noteCommentText(activePage.content))
 												: savedCommentHashes[activePageId],
 										toolbar_id: selectionCommentsEnabled ? `note-${note.id}-formatting` : undefined,

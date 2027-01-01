@@ -193,6 +193,10 @@ export class SocketIOCollaborationProvider {
 		this.session.editorReady();
 	}
 
+	public hasUnsavedChanges(): boolean {
+		return this.session.hasUnsavedChanges();
+	}
+
 	public flush() {
 		return this.session.flush(this);
 	}
@@ -234,6 +238,8 @@ class DocumentSession {
 	public synced = false;
 	public cursorOwner: SocketIOCollaborationProvider | null = null;
 	private joined = false;
+	private changeVersion: number = 0;
+	private flushedVersion: number = 0;
 	private readonly providers = new Set<SocketIOCollaborationProvider>();
 	private listeners: Array<[string, (...args: any[]) => void]> = [];
 	private contentSnapshotTimer: ReturnType<typeof setTimeout> | null = null;
@@ -289,7 +295,6 @@ class DocumentSession {
 				if (!state || !this.primary) return;
 				Y.applyUpdate(this.doc, new Uint8Array(state), 'server');
 				this.markSynced();
-				if (!this.contentSnapshotTimer) this.sendContentSnapshot();
 			}
 		);
 	}
@@ -333,8 +338,14 @@ class DocumentSession {
 		this.socket.on(event, handler);
 	}
 
+	public hasUnsavedChanges(): boolean {
+		return this.changeVersion !== this.flushedVersion;
+	}
+
 	public async flush(provider: SocketIOCollaborationProvider) {
 		await tick();
+		const version = this.changeVersion;
+		if (version === this.flushedVersion) return;
 		const getContent = provider.getContent;
 		if (!this.isConnected || !this.synced || !getContent) {
 			throw new Error('Tab is not connected. Reconnect before leaving this tab.');
@@ -349,6 +360,7 @@ class DocumentSession {
 			data: { content: getContent() }
 		});
 		if (!result?.ok) throw new Error(result?.error || 'Failed to save page');
+		this.flushedVersion = Math.max(this.flushedVersion, version);
 	}
 
 	private setupEventListeners() {
@@ -359,11 +371,6 @@ class DocumentSession {
 					const update = new Uint8Array(data.update);
 					// 'server' stops the local update listener sending this straight back out
 					Y.applyUpdate(this.doc, update, 'server');
-
-					if (this.contentSnapshotTimer) {
-						clearTimeout(this.contentSnapshotTimer);
-					}
-					this.contentSnapshotTimer = setTimeout(() => this.sendContentSnapshot(), 500);
 				} catch (error) {
 					console.error('Error applying Yjs update:', error);
 				}
@@ -378,15 +385,9 @@ class DocumentSession {
 						const state = new Uint8Array(data.state);
 						const editor = this.primary?.editor;
 						const hasContent = this.doc.getXmlFragment('prosemirror').length > 0;
+						const isEmptyState = state.length === 2 && state[0] === 0 && state[1] === 0;
 
-						if (
-							state.length === 2 &&
-							state[0] === 0 &&
-							state[1] === 0 &&
-							editor &&
-							!hasContent &&
-							(data.content || this.initialContent)
-						) {
+						if (isEmptyState && editor && !hasContent && (data.content || this.initialContent)) {
 							// The HTTP snapshot may predate the last socket save.
 							this.initializeContent(
 								data.content
@@ -400,14 +401,17 @@ class DocumentSession {
 
 						Y.applyUpdate(this.doc, state, 'server');
 						if (hasContent) {
-							// Edits made while disconnected never reached the server; it keeps what it lacks.
-							this.socket.emit('ydoc:document:update', {
-								document_id: this.documentId,
-								user_id: this.user?.id,
-								socket_id: this.socket.id,
-								update: Array.from(Y.encodeStateAsUpdate(this.doc))
-							});
-							this.sendContentSnapshot();
+							const hasUnsaved = this.hasUnsavedChanges();
+							if (hasUnsaved || isEmptyState) {
+								// Edits made while disconnected never reached the server; it keeps what it lacks.
+								this.socket.emit('ydoc:document:update', {
+									document_id: this.documentId,
+									user_id: this.user?.id,
+									socket_id: this.socket.id,
+									update: Array.from(Y.encodeStateAsUpdate(this.doc))
+								});
+								if (hasUnsaved) this.sendContentSnapshot();
+							}
 						}
 					}
 					this.markSynced();
@@ -440,7 +444,18 @@ class DocumentSession {
 
 		// Listen for document updates from Yjs
 		this.doc.on('update', async (update, origin) => {
-			if (this.primary && origin !== 'server' && this.isConnected) {
+			if (origin === 'server') {
+				if (this.synced) {
+					this.changeVersion++;
+					if (this.contentSnapshotTimer) {
+						clearTimeout(this.contentSnapshotTimer);
+					}
+					this.contentSnapshotTimer = setTimeout(() => this.sendContentSnapshot(), 500);
+				}
+				return;
+			}
+			this.changeVersion++;
+			if (this.primary && this.isConnected) {
 				await tick(); // Ensure the DOM is updated before sending
 				const getContent = this.primary?.getContent;
 				if (!getContent || !this.isConnected) return;

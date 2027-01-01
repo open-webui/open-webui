@@ -558,6 +558,8 @@
 	/** Markdown for editor HTML, as this input writes it, for content made outside the editor. */
 	export const htmlToMarkdown = (html: string) => turndownService.turndown(html);
 
+	export const hasUnsavedChanges = (): boolean => provider?.hasUnsavedChanges() ?? false;
+
 	export const flush = async () => {
 		await tick();
 		await provider?.flush();
