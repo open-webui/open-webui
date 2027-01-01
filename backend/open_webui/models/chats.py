@@ -2162,6 +2162,24 @@ class ChatTable:
                 counts[folder_id] = counts.get(folder_id, 0) + 1
             return counts
 
+    async def get_latest_updated_at_by_folder_ids(
+        self,
+        folder_ids: list[str],
+        user_id: str | None = None,
+        db: AsyncSession | None = None,
+    ) -> dict[str, int]:
+        """Latest unarchived chat update time per folder."""
+        if not folder_ids:
+            return {}
+        async with get_async_db_context(db) as session:
+            result = await session.execute(
+                select(Chat.folder_id, func.max(Chat.updated_at))
+                .where(Chat.folder_id.in_(folder_ids))
+                .filter_by(archived=False, **({'user_id': user_id} if user_id is not None else {}))
+                .group_by(Chat.folder_id)
+            )
+            return {folder_id: updated_at for folder_id, updated_at in result.all() if updated_at}
+
     async def get_in_progress_chats(
         self, user_id: str, folder_ids: list[str], db: AsyncSession | None = None
     ) -> dict[str, tuple[str, bool, int]]:

@@ -190,9 +190,27 @@ async def get_folders(
     owner_names = {owner.id: owner.name for owner in owners}
     folder_list += [folder for folder in shared_folders if folder.user_id != user.id]
 
+    parent_by_id = {folder.id: folder.parent_id for folder in folder_list}
+    chat_updated_at = await Chats.get_latest_updated_at_by_folder_ids(
+        [folder.id for folder in folder_list if folder.id not in permissions], user_id=user.id, db=db
+    )
+    chat_updated_at.update(
+        await Chats.get_latest_updated_at_by_folder_ids(
+            [folder.id for folder in folder_list if folder.id in permissions], db=db
+        )
+    )
+    latest_updated_at = {folder.id: max(folder.updated_at, chat_updated_at.get(folder.id, 0)) for folder in folder_list}
+    for folder in folder_list:
+        updated_at = latest_updated_at[folder.id]
+        current_id = folder.parent_id
+        while current_id in latest_updated_at and updated_at > latest_updated_at[current_id]:
+            latest_updated_at[current_id] = updated_at
+            current_id = parent_by_id.get(current_id)
+
     return [
         FolderNameIdResponse(
-            **folder.model_dump(),
+            **folder.model_dump(exclude={'updated_at'}),
+            updated_at=latest_updated_at[folder.id],
             machine_id=machine_id_of(folder.data or {}),
             directory=(folder.data or {}).get('working_directory'),
             unread_count=unread_counts.get(folder.id, 0),

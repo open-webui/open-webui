@@ -382,7 +382,6 @@ class FolderTable:
                     return None
 
                 folder.is_expanded = is_expanded
-                folder.updated_at = int(time.time())
 
                 await db.commit()
 
