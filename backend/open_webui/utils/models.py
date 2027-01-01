@@ -122,6 +122,8 @@ async def publish_model_availability_events(request: Request, base_models: list[
 async def get_all_models(request, refresh: bool = False, user: UserModel = None):
     config = await Config.get_many(
         'models.base_models_cache',
+        'openai.api_configs',
+        'ollama.api_configs',
         'router.models',
         'models.default_metadata',
         'models.default_params',
@@ -136,6 +138,16 @@ async def get_all_models(request, refresh: bool = False, user: UserModel = None)
         request.app.state.BASE_MODELS = []
 
     redis = getattr(request.app.state, 'redis', None)
+    api_configs = [
+        *(config.get('openai.api_configs') or {}).values(),
+        *(config.get('ollama.api_configs') or {}).values(),
+    ]
+    # These connections list models with the user's token, so one user's list can't be cached for everyone.
+    if any(
+        api_config.get('enable', True) and api_config.get('auth_type') in ('session', 'system_oauth')
+        for api_config in api_configs
+    ):
+        config['models.base_models_cache'] = False
     use_cache = config.get('models.base_models_cache') and not refresh
     base_models = None
 
@@ -520,8 +532,14 @@ async def add_tether_model(request: Request, user, model_id, models=None):
     """`models` (default: the shared models), plus the user's own model `model_id` when it is one."""
     models = request.app.state.MODELS if models is None else models
     tether_model = await openai.get_tether_model(request, user, model_id)
-    # dict(...items()) is one HGETALL on a Redis-backed pool.
-    return {**dict(models.items()), model_id: tether_model} if tether_model else models
+    if tether_model:
+        # dict(...items()) is one HGETALL on a Redis-backed pool.
+        return {**dict(models.items()), model_id: tether_model}
+    if model_id and model_id not in models:
+        # Another user's load may have replaced the shared models.
+        await get_all_models(request, user=user)
+        models = request.app.state.MODELS
+    return models
 
 
 async def check_model_access(user, model, model_info=None, db=None):

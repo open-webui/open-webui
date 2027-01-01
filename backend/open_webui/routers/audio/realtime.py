@@ -427,7 +427,7 @@ async def realtime_call(ws: WebSocket):
             if model is None:
                 raise ValueError('Agent model is unavailable on the selected machine')
         else:
-            if not ws.app.state.MODELS:
+            if model_id not in ws.app.state.MODELS:
                 await get_all_models(ws, user=user)
             model = ws.app.state.MODELS.get(model_id)
             if not model:

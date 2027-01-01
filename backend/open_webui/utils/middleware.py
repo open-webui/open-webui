@@ -149,7 +149,7 @@ from open_webui.utils.misc import (
     set_last_user_message_content,
     strip_empty_content_blocks,
 )
-from open_webui.utils.models import check_model_access
+from open_webui.utils.models import check_model_access, get_all_models
 from open_webui.utils.oauth import get_system_oauth_token
 from open_webui.utils.payload import apply_params_to_form_data, apply_system_prompt_to_body
 from open_webui.utils.plugin import load_function_module_by_id
@@ -2510,6 +2510,10 @@ async def route_chat_model(request, form_data, user, metadata, model):
             routing_form_data = {**form_data, 'messages': db_messages}
     selected_model_id, strategy = await resolve_router_model(request, model['id'], routing_form_data, user)
     selected_model = request.app.state.MODELS.get(selected_model_id)
+    if not selected_model:
+        # Another user's load may have replaced the shared models.
+        await get_all_models(request, user=user)
+        selected_model = request.app.state.MODELS.get(selected_model_id)
     if not selected_model:
         raise HTTPException(status_code=404, detail='Model not found')
     if user.role == 'user':

@@ -1205,7 +1205,10 @@ async def chat_completion(
             # The user's own connection, reached through their Tether.
             tether_model = await get_tether_model(request, user, model_id)
             if tether_model is None:
-                raise Exception('Model not found')
+                # Another user's load may have replaced the shared models.
+                await get_all_models(request, user=user)
+                if model_id not in request.app.state.MODELS:
+                    raise Exception('Model not found')
 
         model = agent_model or tether_model or request.app.state.MODELS[model_id]
         if tether_model is None:
@@ -1213,6 +1216,10 @@ async def chat_completion(
             missing_base_model = bool(
                 model_info and model_info.base_model_id and model_info.base_model_id not in request.app.state.MODELS
             )
+            if missing_base_model:
+                await get_all_models(request, user=user)
+                model = request.app.state.MODELS.get(model_id, model)
+                missing_base_model = model_info.base_model_id not in request.app.state.MODELS
 
             if missing_base_model and ENABLE_CUSTOM_MODEL_FALLBACK:
                 fallback_model_id = next(
