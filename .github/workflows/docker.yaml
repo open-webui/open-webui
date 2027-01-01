@@ -242,7 +242,7 @@ jobs:
     steps:
       - name: Create Helm charts app token
         id: helm-app-token
-        uses: actions/create-github-app-token@v2.2.2
+        uses: actions/create-github-app-token@v3.5.0
         with:
           app-id: ${{ secrets.HELM_CHARTS_APP_ID }}
           private-key: ${{ secrets.HELM_CHARTS_APP_PRIVATE_KEY }}

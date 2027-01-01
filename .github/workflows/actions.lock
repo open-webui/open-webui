@@ -8,7 +8,7 @@ workflows:
         - 'actions/setup-python@v6.3.0'
     '.github/workflows/docker.yaml':
         - 'actions/checkout@v5.1.0'
-        - 'actions/create-github-app-token@v2.2.2'
+        - 'actions/create-github-app-token@v3.5.0'
         - 'actions/download-artifact@v5.0.0'
         - 'actions/github-script@v8.0.0'
         - 'actions/upload-artifact@v4.6.2'
@@ -37,9 +37,9 @@ dependencies:
         commit: 'sha1-fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09'
         owner_id: 44036562
         repo_id: 197814629
-    'actions/create-github-app-token@v2.2.2':
-        ref: 'v2.2.2'
-        commit: 'sha1-fee1f7d63c2ff003460e3d139729b119787bc349'
+    'actions/create-github-app-token@v3.5.0':
+        ref: 'v3.5.0'
+        commit: 'sha1-acaece7d8da19e4b5d04e168913c70a76932682e'
         owner_id: 44036562
         repo_id: 642580244
     'actions/download-artifact@v5.0.0':
