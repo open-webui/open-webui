@@ -135,7 +135,7 @@ jobs:
           touch "/tmp/digests/${digest#sha256:}"
 
       - name: Upload digest
-        uses: actions/upload-artifact@v4.6.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: digests-${{ matrix.variant.name }}-${{ env.PLATFORM_PAIR }}
           path: /tmp/digests/*

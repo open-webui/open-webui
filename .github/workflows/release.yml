@@ -65,7 +65,7 @@ jobs:
           fi
 
       - name: Archive source
-        uses: actions/upload-artifact@v4.6.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: release-archive
           path: |

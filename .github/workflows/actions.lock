@@ -11,7 +11,7 @@ workflows:
         - 'actions/create-github-app-token@v2.2.2'
         - 'actions/download-artifact@v5.0.0'
         - 'actions/github-script@v8.0.0'
-        - 'actions/upload-artifact@v4.6.2'
+        - 'actions/upload-artifact@v7.0.2'
         - 'docker/build-push-action@v5.4.0'
         - 'docker/login-action@v3.7.0'
         - 'docker/metadata-action@v5.10.0'
@@ -30,7 +30,7 @@ workflows:
     '.github/workflows/release.yml':
         - 'actions/checkout@v5.1.0'
         - 'actions/github-script@v8.0.0'
-        - 'actions/upload-artifact@v4.6.2'
+        - 'actions/upload-artifact@v7.0.2'
 dependencies:
     'actions/checkout@v5.1.0':
         ref: 'v5.1.0'
@@ -72,9 +72,9 @@ dependencies:
         commit: 'sha1-ece7cb06caefa5fff74198d8649806c4678c61a1'
         owner_id: 44036562
         repo_id: 192625525
-    'actions/upload-artifact@v4.6.2':
-        ref: 'v4.6.2'
-        commit: 'sha1-ea165f8d65b6e75b540449e92b4886f43607fa02'
+    'actions/upload-artifact@v7.0.2':
+        ref: 'v7.0.2'
+        commit: 'sha1-cf430e030ddbb5b0abf93d22962f4752f3646cd9'
         owner_id: 44036562
         repo_id: 192625955
     'docker/build-push-action@v5.4.0':
