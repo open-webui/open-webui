@@ -32,6 +32,7 @@
 		getMachineFeatures,
 		getFileMatches,
 		listFiles,
+		machineRequest,
 		readFile,
 		downloadFileBlob,
 		downloadFilePreview,
@@ -1773,12 +1774,27 @@
 		const machine = selectedMachine;
 		if (!machine || !currentWritable) return;
 
+		if (name === '.' || name === '..' || /[\\/\0]/.test(name)) {
+			toast.error($i18n.t('Enter a file name without slashes.'));
+			return;
+		}
+
+		const directory = currentPath;
+		const pathStatus = await machineRequest<{ exists?: boolean }>(
+			machine,
+			`/files/display?path=${encodeURIComponent(joinPath(directory, name))}`
+		).catch(() => null);
+		if (pathStatus?.exists !== false) {
+			toast.error($i18n.t('Failed to create file'));
+			return;
+		}
+
 		const emptyFile = new File([''], name, { type: 'application/octet-stream' });
-		const result = await uploadToMachine(machine, currentPath, emptyFile);
+		const result = await uploadToMachine(machine, directory, emptyFile);
 		toast[result ? 'success' : 'error'](
 			result ? $i18n.t('File created') : $i18n.t('Failed to create file')
 		);
-		invalidateTreeCache(currentPath);
+		invalidateTreeCache(directory);
 		await refreshBrowser();
 	};
 
