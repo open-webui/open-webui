@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict
 MAX_FILE_BYTES = 10 * 1024 * 1024
 MAX_SKILL_BYTES = 50 * 1024 * 1024
 MAX_IMPORT_BYTES = 200 * 1024 * 1024
+MAX_IMPORT_SKILLS = 1000
 MAX_FILES = 1000
 OPERATIONS_BUDGET_SECONDS = 2
 MAX_PATH_CHARS = 1024
@@ -399,7 +400,13 @@ def parse_import(
         )
         if not roots:
             raise ValueError('Archive contains no SKILL.md')
-        roots = [root for root in roots if not any(root != parent and root.startswith(parent) for parent in roots)]
+        deduped = []
+        for root in roots:
+            if not deduped or not root.startswith(deduped[-1]):
+                deduped.append(root)
+        roots = deduped
+        if len(roots) > MAX_IMPORT_SKILLS:
+            raise ValueError(f'Import exceeds {MAX_IMPORT_SKILLS} skills')
         if any(path.startswith(root) for path in links for root in roots):
             raise ValueError('Archives cannot contain links or special files')
         if not discover_skills and any(not any(p.startswith(root) for root in roots) for p in entries):
@@ -412,6 +419,8 @@ def parse_import(
         packages = [{'files': [encode_file('SKILL.md', data)]}]
     else:
         raise ValueError('Use JSON, ZIP, .skill, or Markdown')
+    if len(packages) > MAX_IMPORT_SKILLS:
+        raise ValueError(f'Import exceeds {MAX_IMPORT_SKILLS} skills')
     total = 0
     result = []
     for package in packages:
