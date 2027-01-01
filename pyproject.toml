@@ -18,7 +18,7 @@ dependencies = [
     "jiter==0.19.0",
     "cryptography==48.0.1",
     "pyotp==2.9.0",
-    "qrcode==8.2",
+    "qrcode==8.3.1",
     "bcrypt==5.0.0",
     "argon2-cffi==25.1.0",
     "PyJWT[crypto]==2.15.1",
