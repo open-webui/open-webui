@@ -127,6 +127,7 @@ async def scheduler_worker_loop(app) -> None:
         SCHEDULER_POLL_INTERVAL,
     )
     next_scheduler_poll = 0.0
+    calendar_alerts_task: Optional[asyncio.Task] = None
 
     while True:
         try:
@@ -167,10 +168,15 @@ async def scheduler_worker_loop(app) -> None:
 
             # Calendar alerts
             if config.get('calendar.enable'):
-                try:
-                    await _check_calendar_alerts(app)
-                except Exception:
-                    log.exception('Scheduler: calendar alert error')
+                if calendar_alerts_task is None or calendar_alerts_task.done():
+                    calendar_alerts_task = asyncio.create_task(_check_calendar_alerts(app))
+                    calendar_alerts_task.add_done_callback(
+                        lambda t: (
+                            not t.cancelled()
+                            and t.exception()
+                            and log.error('Scheduler: calendar alert error', exc_info=t.exception())
+                        )
+                    )
 
                 # Subscribed and CalDAV calendars
                 if config.get('calendar.subscriptions.enable') or config.get('calendar.caldav.enable'):

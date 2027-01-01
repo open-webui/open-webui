@@ -552,6 +552,7 @@ class AutomationTable:
                 return []
 
             from open_webui.utils.automations import schedule_next_run
+            from open_webui.utils.calendar import MAX_EVENT_NS, MIN_EVENT_NS
             from open_webui.utils.recurrence import RecurrenceEvaluationTimeout
 
             # Batch-fetch user timezones so rescheduling respects each
@@ -563,6 +564,7 @@ class AutomationTable:
                 timezone_by_user_id = {uid: tz for uid, tz in tz_result.all()}
 
             claimed = []
+            failed: list[tuple[str, str]] = []
             for row in rows:
                 # Past its expiry it turns off instead, like a pause, even for a slot that came due before.
                 if row.expires_at and now_ns > row.expires_at:
@@ -571,8 +573,18 @@ class AutomationTable:
                     continue
                 try:
                     next_run_at = await schedule_next_run(row.data, tz=timezone_by_user_id.get(row.user_id))
+                    if next_run_at is not None and not (MIN_EVENT_NS <= next_run_at <= MAX_EVENT_NS):
+                        raise ValueError(f'next_run_at out of range: {next_run_at}')
                 except RecurrenceEvaluationTimeout:
-                    log.warning('Skipping automation %s: recurrence evaluation timed out', row.id)
+                    log.warning('Delaying automation %s by 1 hour: recurrence evaluation timed out', row.id)
+                    row.next_run_at = now_ns + 3600 * 1_000_000_000
+                    failed.append((row.id, 'Schedule took too long to calculate and will be tried again in an hour.'))
+                    continue
+                except (ValueError, OverflowError) as e:
+                    log.warning('Disabling automation %s: failed to schedule next run (%s)', row.id, e)
+                    row.is_active = False
+                    row.next_run_at = None
+                    failed.append((row.id, str(e)))
                     continue
                 row.last_run_at = now_ns
                 row.next_run_at = (
@@ -581,6 +593,8 @@ class AutomationTable:
                 claimed.append(row)
 
             await db.commit()
+            for automation_id, error in failed:
+                await AutomationRuns.insert(automation_id, 'error', error=error, db=db)
 
             return [AutomationModel.model_validate(r) for r in claimed]
 
