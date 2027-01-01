@@ -93,7 +93,7 @@ dependencies = [
     "faster-whisper==1.2.1",
     "av==18.1.1", # faster-whisper 1.2.1 breaks on av 19 (#34278)
 
-    "youtube-transcript-api==1.2.4",
+    "youtube-transcript-api==1.2.6",
 
     "ddgs==9.14.4",
 

@@ -85,7 +85,7 @@ rapidocr==3.10.0
 onnxruntime==1.26.0
 faster-whisper==1.2.1
 
-youtube-transcript-api==1.2.4
+youtube-transcript-api==1.2.6
 
 ddgs==9.14.4
 
