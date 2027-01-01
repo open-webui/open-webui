@@ -56,7 +56,7 @@ dependencies = [
     "google-re2==1.1.20251105",
     "mcp==2.3.0",
 
-    "openai==2.29.0",
+    "openai==3.76.1",
     "anthropic==0.86.0",
 
     "chromadb==1.5.9",

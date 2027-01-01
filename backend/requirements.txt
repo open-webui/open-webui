@@ -48,7 +48,7 @@ loguru==0.7.3
 tiktoken==0.13.0
 mcp==2.3.0
 
-openai==2.29.0
+openai==3.76.1
 anthropic==0.86.0
 
 chromadb==1.5.9
