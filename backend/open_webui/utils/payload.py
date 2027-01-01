@@ -201,9 +201,28 @@ def remove_open_webui_params(params: dict) -> dict:
     return params
 
 
+# Providers answer with these models instead of the requested one, without our model access check.
+FALLBACK_PARAMS = {
+    # OpenRouter
+    'models',
+    # OpenRouter and LiteLLM
+    'fallbacks',
+    # LiteLLM
+    'context_window_fallbacks',
+    'content_policy_fallbacks',
+}
+
+
 def normalize_payload_keys(payload: dict) -> dict:
-    """Drop keys that are also there in lowercase, in the payload and its messages."""
-    payload = {key: value for key, value in payload.items() if key == key.casefold() or key.casefold() not in payload}
+    """Drop fallback models, and keys that are also there in lowercase, in the payload and its messages."""
+    payload = {
+        key: value
+        for key, value in payload.items()
+        if key.casefold() not in FALLBACK_PARAMS and (key == key.casefold() or key.casefold() not in payload)
+    }
+    for key, value in payload.items():
+        if key.casefold() == 'extra_body' and isinstance(value, dict):
+            payload[key] = normalize_payload_keys(value)
     if isinstance(payload.get('messages'), list):
         payload['messages'] = [
             normalize_payload_keys(message) if isinstance(message, dict) else message for message in payload['messages']
