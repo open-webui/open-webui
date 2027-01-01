@@ -13,6 +13,8 @@ from bs4 import BeautifulSoup
 from lxml import etree
 from open_webui.retrieval.loaders.base import Document
 
+MAX_TEXT_LENGTH: int = 100 * 1024 * 1024
+
 
 class TextLoader:
     def __init__(self, file_path, encoding=None):
@@ -339,6 +341,31 @@ class MsgLoader(TextLoader):
                 text = part.get_content() if part is not None else ''
                 if part is not None and part.get_content_type() == 'text/html':
                     text = _html_body_text(text)
+        return [Document(page_content=text, metadata={'source': self.file_path})]
+
+
+class ExcelLoader(TextLoader):
+    def load(self) -> list[Document]:
+        import pandas as pd
+        from msoffcrypto import OfficeFile
+
+        with open(self.file_path, 'rb') as file:
+            try:
+                is_encrypted = OfficeFile(file).is_encrypted()
+            except Exception:
+                # Not an Office file or too damaged to tell; reading it fails below.
+                is_encrypted = False
+        if is_encrypted:
+            raise ValueError('XLSX file is password protected.')
+
+        xls = pd.ExcelFile(self.file_path, engine='calamine')
+        text_parts = []
+        for sheet_name in xls.sheet_names:
+            df = pd.read_excel(xls, sheet_name=sheet_name)
+            text_parts.append(f'Sheet: {sheet_name}\n{df.to_string(index=False)}')
+        text = '\n\n'.join(text_parts)
+        if len(text) > MAX_TEXT_LENGTH:
+            text = re.sub(' {2,}', '  ', text)
         return [Document(page_content=text, metadata={'source': self.file_path})]
 
 
