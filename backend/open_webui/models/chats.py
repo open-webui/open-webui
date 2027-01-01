@@ -1103,7 +1103,7 @@ class ChatTable:
     ) -> ChatModel | None:
         try:
             async with self._chat_transaction(id) as (session, chat_item):
-                if chat_item is None:
+                if chat_item is None or chat_item.archived:
                     return None
                 if expected_title is not None and chat_item.title != expected_title:
                     return None
@@ -1115,12 +1115,35 @@ class ChatTable:
         except Exception:
             return None
 
-    async def update_chat_tags_by_id(self, id: str, tags: list[str]) -> None:
+    async def update_chat_tags_by_id(self, id: str, tags: list[str]) -> bool:
         """Replace a chat's tags. Runs after every completion with tag generation enabled."""
         async with get_async_db_context() as session:
-            owner_id = (await session.execute(select(Chat.user_id).filter_by(id=id))).scalar_one_or_none()
-        if owner_id is not None:
-            await Tags.set_resource_tags('chat', id, tags, owner_id)
+            owner_id = (
+                await session.execute(select(Chat.user_id).filter_by(id=id, archived=False))
+            ).scalar_one_or_none()
+        if owner_id is None:
+            return False
+        await Tags.set_resource_tags('chat', id, tags, owner_id)
+        return True
+
+    async def update_message_follow_ups_by_id_and_message_id(
+        self, id: str, message_id: str, follow_ups: list[str]
+    ) -> bool:
+        """Save follow-ups on an existing leaf message without recreating a deleted one."""
+        async with self._chat_transaction(id) as (session, chat):
+            if chat is None or chat.archived:
+                return False
+            message = await session.get(ChatMessage, f'{id}-{message_id}')
+            if message is None:
+                return False
+            has_child = await session.scalar(
+                select(ChatMessage.id).where(ChatMessage.chat_id == id, ChatMessage.parent_id == message_id).limit(1)
+            )
+            if has_child is not None:
+                return False
+            message.data = {**(message.data or {}), 'followUps': self._clean_null_bytes(follow_ups)}
+            message.updated_at = int(time.time())
+            return True
 
     async def get_chat_title_by_id(self, id: str) -> str | None:
         async with get_async_db_context() as session:

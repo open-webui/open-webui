@@ -337,6 +337,7 @@ if SAFE_MODE:
 
 logging.basicConfig(stream=sys.stdout, level=GLOBAL_LOG_LEVEL)
 log = logging.getLogger(__name__)
+_tasks: set[asyncio.Task] = set()
 
 M_TRIM_THRESHOLD = -1
 M_MMAP_THRESHOLD = -3
@@ -1913,11 +1914,20 @@ async def chat_completion(
             # while still propagating real task cancellation.
             try:
                 if mcp_clients := metadata.get('mcp_clients'):
-                    for client in reversed(list(mcp_clients.values())):
-                        try:
-                            await client.disconnect()
-                        except BaseException as e:
-                            log.debug('Error disconnecting MCP client: %s', e)
+                    clients = list(reversed(mcp_clients.values()))
+
+                    async def disconnect_mcp_clients():
+                        for client in clients:
+                            try:
+                                await client.disconnect()
+                            except asyncio.CancelledError:
+                                raise
+                            except BaseException as e:
+                                log.debug('Error disconnecting MCP client: %s', e)
+
+                    task = asyncio.create_task(disconnect_mcp_clients())
+                    _tasks.add(task)
+                    task.add_done_callback(_tasks.discard)
             except BaseException as e:
                 log.debug('Error cleaning up MCP clients: %s', e)
 
