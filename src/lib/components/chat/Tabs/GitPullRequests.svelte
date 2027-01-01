@@ -52,6 +52,7 @@
 		isDraft: boolean;
 		body: string;
 		headRefName: string;
+		headRefOid?: string;
 		baseRefName: string;
 		url: string;
 		mergeable?: string;
@@ -86,6 +87,8 @@
 	let searchTimer: ReturnType<typeof setTimeout> | undefined;
 	let view: 'summary' | 'code' | 'checks' | 'activity' = 'summary';
 	let diff = '';
+	// Keep the reviewed commit pinned so tab switches cannot target unseen pushes.
+	let headRefOid = '';
 	let listLoading = false;
 	let loading = false;
 	let busy = false;
@@ -226,8 +229,13 @@
 		error = '';
 		try {
 			if (tab === 'code') {
-				const data = await request<{ diff: string }>('diff', { number: String(pr.number) });
-				if (version === generation) diff = data.diff;
+				const data = await request<{ diff: string; headRefOid?: string }>('diff', {
+					number: String(pr.number)
+				});
+				if (version === generation) {
+					diff = data.diff;
+					if (data.headRefOid) headRefOid = data.headRefOid;
+				}
 			} else if (tab === 'checks') {
 				const data = await request<{ items: NonNullable<PullRequest['statusCheckRollup']> }>(
 					'checks',
@@ -236,7 +244,10 @@
 				if (version === generation) selected = { ...pr, statusCheckRollup: data.items };
 			} else {
 				const data = await request<PullRequest>('view', { number: String(pr.number) });
-				if (version === generation) selected = data;
+				if (version === generation) {
+					selected = data;
+					if (!headRefOid) headRefOid = data.headRefOid ?? '';
+				}
 			}
 		} catch (reason) {
 			if (version === generation) error = String(reason instanceof Error ? reason.message : reason);
@@ -260,7 +271,8 @@
 					base,
 					head,
 					draft,
-					strategy: mergeMethod
+					strategy: mergeMethod,
+					head_oid: headRefOid || selected?.headRefOid || ''
 				}
 			);
 			creating = editing = false;
@@ -290,6 +302,7 @@
 		loading = false;
 		error = '';
 		selected = null;
+		headRefOid = '';
 		editing = false;
 		creating = true;
 		title = body = '';
@@ -304,6 +317,7 @@
 	const back = () => {
 		++generation;
 		selected = null;
+		headRefOid = '';
 		creating = editing = false;
 		diff = '';
 		error = '';
@@ -394,7 +408,10 @@
 					pr.number
 						? 'bg-base-100/40 dark:bg-base-800/25'
 						: 'hover:bg-base-100/30 dark:hover:bg-base-800/20'}"
-					on:click={() => select(pr)}
+					on:click={() => {
+						headRefOid = '';
+						void select(pr);
+					}}
 					><span class="flex w-full min-w-0 items-center gap-1.5"
 						><span class="min-w-0 flex-1 truncate text-xs text-base-800 dark:text-base-200"
 							>{pr.title}</span
