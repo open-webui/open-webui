@@ -36,12 +36,19 @@ def answer_value(value):
     return value
 
 
+MAX_ELICIT_FIELDS = 200
+MAX_ELICIT_SCHEMA_BYTES = 256 * 1024
+
+
 async def elicit(output, params, request):
     """Present ACP's flat form schema through the existing ask-user card."""
     if params.get('mode') != 'form':
         return {'action': 'decline'}
-    properties = params.get('requestedSchema', {}).get('properties', {})
-    required = params.get('requestedSchema', {}).get('required', [])
+    schema = params.get('requestedSchema', {})
+    properties = schema.get('properties', {})
+    if len(properties) > MAX_ELICIT_FIELDS or len(json.dumps(schema).encode('utf-8')) > MAX_ELICIT_SCHEMA_BYTES:
+        return {'action': 'decline'}
+    required = set(schema.get('required', []))
     questions, choices = [], {}
     for key, spec in properties.items():
         if key.endswith('_custom') and key[:-7] in properties:

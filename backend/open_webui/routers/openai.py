@@ -274,6 +274,9 @@ async def get_openai_connection(idx: int) -> tuple[str, str, dict]:
     return url, key, api_config
 
 
+MAX_TETHER_MODELS = 2000
+
+
 @cached(ttl=MODELS_CACHE_TTL, key_builder=lambda _func, user: f'openai_tether_models_{user.id}')
 async def get_tether_models(user) -> dict[str, dict]:
     """Models of the OpenAI-compatible connections the user added in Tether, listed through it."""
@@ -284,7 +287,9 @@ async def get_tether_models(user) -> dict[str, dict]:
             async with client.get(f'{base_url}/models') as response:
                 if response.status >= 400:
                     raise RuntimeError(f'HTTP {response.status}')
-                ids = [model['id'] for model in (await response.json()).get('data', []) if model.get('id')]
+                ids = [model['id'] for model in (await response.json()).get('data', []) if model.get('id')][
+                    :MAX_TETHER_MODELS
+                ]
         return [
             {
                 'id': model_id,

@@ -33,6 +33,9 @@ def model_controls(model):
     return controls
 
 
+MAX_AGENT_CATALOG_MODELS = 2000
+
+
 async def get_models(request, user, metadata, *, provider=None, cwd=None):
     machine_id = metadata.get('machine_id')
     if not machine_id:
@@ -75,5 +78,5 @@ async def get_models(request, user, metadata, *, provider=None, cwd=None):
         for agent in catalog.get('agents', [])
         if agent.get('available')
         for model in agent.get('models', [])
-    ]
+    ][:MAX_AGENT_CATALOG_MODELS]
     return list({model['id']: model for model in models}.values())

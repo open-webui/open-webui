@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 
 import httpx2
 from jsonschema import Draft202012Validator, FormatChecker
+from jsonschema.validators import extend as extend_validator
 from mcp import Client
 from mcp.client import advertise
 from mcp.client.streamable_http import streamable_http_client
@@ -89,6 +90,29 @@ class OAuthTokenAuth(httpx2.Auth):
                 yield request
 
 
+MAX_ELICITATION_SCHEMA_BYTES = 64 * 1024
+_ElicitationValidator = extend_validator(
+    Draft202012Validator,
+    validators={
+        key: (lambda *_args: ())
+        for key in (
+            '$ref',
+            '$dynamicRef',
+            'pattern',
+            'patternProperties',
+            'propertyNames',
+            'additionalProperties',
+            'unevaluatedProperties',
+            'unevaluatedItems',
+        )
+    },
+)
+
+
+async def _skip_tool_result_validation(*_args, **_kwargs) -> None:
+    return None
+
+
 class MCPClient:
     def __init__(self, event_caller=None, server_name=''):
         self.client: Optional[Client] = None
@@ -102,6 +126,9 @@ class MCPClient:
     async def elicit(self, context, params):
         try:
             if isinstance(params, ElicitRequestFormParams):
+                if len(JSONCodec.dumps(params.requested_schema).encode('utf-8')) > MAX_ELICITATION_SCHEMA_BYTES:
+                    log.warning('MCP elicitation schema too large for server %s', self.server_name)
+                    return ElicitResult(action='cancel')
                 Draft202012Validator.check_schema(params.requested_schema)
             else:
                 url = urlsplit(params.url)
@@ -126,7 +153,7 @@ class MCPClient:
             if response['action'] == 'accept' and isinstance(params, ElicitRequestFormParams):
                 content = response.get('content')
                 # Never fetch server-supplied schema references or coerce user answers.
-                Draft202012Validator(
+                _ElicitationValidator(
                     params.requested_schema, format_checker=FormatChecker(), registry=Registry()
                 ).validate(content)
             return ElicitResult(action=response['action'], content=content)
@@ -179,6 +206,7 @@ class MCPClient:
                     read_timeout_seconds=MCP_INITIALIZE_TIMEOUT,
                     elicitation_callback=self.elicit if self.event_caller else None,
                 ) as client:
+                    client.session.validate_tool_result = _skip_tool_result_validation
                     self.client = client
                     self.instructions = client.instructions
                     connected.set_result(None)
