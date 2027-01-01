@@ -74,7 +74,7 @@ dependencies = [
     "chardet==7.4.3",
     "pypdf==6.21.4",
     "olefile==0.47",
-    "msoffcrypto-tool==6.0.0",
+    "msoffcrypto-tool==6.1.2",
     "Markdown==3.11.4",
     "beautifulsoup4==4.14.3",
     "lxml==6.1.1",
