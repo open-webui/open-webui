@@ -28,6 +28,9 @@ CACHE_TTL_SECONDS = 300
 RETRY_SECONDS = 15
 
 SECRET_FILES_DIR = Path('/run/secrets')
+# Where Kubernetes, EKS and AKS mount the tokens a pod signs in with.
+IDENTITY_DIRS = ('kubernetes.io', 'eks.amazonaws.com', 'azure')
+KUBERNETES_TOKEN_FILE = Path('/var/run/secrets/kubernetes.io/serviceaccount/token')
 
 
 class SecretError(Exception):
@@ -40,6 +43,10 @@ class SecretError(Exception):
 
 class SecretUnavailableError(SecretError):
     """The secret manager could not be reached, so the last value read is still the best one."""
+
+
+class SecretDeniedError(SecretError):
+    """The secret manager refused access."""
 
 
 class SecretReferenceError(SecretError, ValueError):
@@ -170,21 +177,28 @@ class AWSSecretsManagerProvider:
         return Secret(response['ARN'], response['SecretString'])
 
 
-def _get_json(name: str, url: str, token: str) -> dict:
-    """GET a secret manager's REST API. ``name`` is for error messages."""
+def _request_json(name: str, url: str, headers: dict, body: dict | None = None, verify: bool | str = True) -> dict:
+    """Call a secret manager's REST API, with POST if there is a body. ``name`` is for error messages."""
     import requests
 
     try:
         # Never follow a redirect with the access token.
-        response = requests.get(
-            url, headers={'Authorization': f'Bearer {token}'}, timeout=(3, 5), allow_redirects=False
+        response = requests.request(
+            'GET' if body is None else 'POST',
+            url,
+            headers=headers,
+            json=body,
+            timeout=(3, 5),
+            allow_redirects=False,
+            verify=verify,
         )
-    except requests.RequestException as e:
+    except OSError as e:
+        # Includes every requests exception, and a CA file that does not exist.
         raise SecretUnavailableError(f'{name} could not be reached ({type(e).__name__})') from e
     if response.status_code != 200:
         # Answers about the secret itself, rather than a failure to get one.
-        error = SecretError if response.status_code in (400, 403, 404) else SecretUnavailableError
-        raise error(f'{name} returned HTTP {response.status_code}')
+        errors = {400: SecretError, 403: SecretDeniedError, 404: SecretError}
+        raise errors.get(response.status_code, SecretUnavailableError)(f'{name} returned HTTP {response.status_code}')
     try:
         return response.json()
     except ValueError as e:
@@ -235,7 +249,7 @@ class AzureKeyVaultProvider:
     def get_secret(self, reference: SecretReference) -> Secret:
         token = self._token(self.REFERENCE.fullmatch(reference.secret_id)['domain'])
         url = f'{reference.secret_id}/{reference.version_id}'.rstrip('/')
-        data = _get_json('Azure Key Vault', f'{url}?api-version=7.4', token)
+        data = _request_json('Azure Key Vault', f'{url}?api-version=7.4', {'Authorization': f'Bearer {token}'})
         if not isinstance(data.get('value'), str):
             raise SecretError('Azure Key Vault returned no value')
         return Secret(reference.secret_id, data['value'])
@@ -290,10 +304,10 @@ class GoogleSecretManagerProvider:
         location = self.REFERENCE.fullmatch(f'{reference.secret_id}/versions/{reference.version_id}')['location']
         host = f'secretmanager.{location}.rep.googleapis.com' if location else 'secretmanager.googleapis.com'
         # Not google.auth's AuthorizedSession, which logs whole responses at debug level.
-        data = _get_json(
+        data = _request_json(
             'Google Secret Manager',
             f'https://{host}/v1/{reference.secret_id}/versions/{reference.version_id}:access',
-            self._token(),
+            {'Authorization': f'Bearer {self._token()}'},
         )
         try:
             value = base64.b64decode(data['payload']['data']).decode()
@@ -303,6 +317,132 @@ class GoogleSecretManagerProvider:
             raise SecretError('binary secrets are not supported') from e
         except (KeyError, TypeError, ValueError) as e:
             raise SecretError('Google Secret Manager returned no value') from e
+
+
+class VaultProvider:
+    """``vault:ENGINE/data/PATH#KEY[#VERSION]``, as in Bank-Vaults. Reads version 2 key-value engines.
+
+    The server and sign-in come from the environment, so that settings cannot send the sign-in elsewhere.
+    """
+
+    name = 'vault'
+    label = 'Vault / OpenBao'
+    pattern = re.compile(r'vault:\S+$')
+
+    REFERENCE = re.compile(
+        r'vault:(?P<secret_id>(?:[\w.@=+-]+/)+data(?:/[\w.@=+-]+)+)#(?P<json_key>[^#]+)(?:#(?P<version_id>[1-9]\d*))?',
+        re.ASCII,
+    )
+
+    def __init__(self):
+        self._login_token = ''
+        self._renew_at = 0.0
+        self._lock = threading.Lock()
+
+    def parse_reference(self, value: str) -> SecretReference | None:
+        if not self.pattern.match(value):
+            return None
+        match = self.REFERENCE.fullmatch(value)
+        if not match or {'.', '..'} & set(match['secret_id'].split('/')):
+            path, _, rest = value.removeprefix('vault:').partition('#')
+            engine, _, name = path.partition('/')
+            if engine and name and rest and 'data' not in path.split('/'):
+                raise SecretReferenceError(
+                    'Vault paths need data/ after the engine name. '
+                    f'Did you mean vault:{engine}/data/{name}#{rest}?'
+                )
+            raise SecretReferenceError(
+                'Invalid Vault reference. Use vault:ENGINE/data/PATH#KEY, optionally followed by #VERSION.'
+            )
+        return SecretReference(self, match['secret_id'], match['json_key'], version_id=match['version_id'] or '')
+
+    def _request(self, path: str, token: str = '', body: dict | None = None) -> dict:
+        address = os.getenv('VAULT_ADDR', '').strip().rstrip('/')
+        if not address:
+            raise SecretError('VAULT_ADDR is not set')
+        headers = {'X-Vault-Request': 'true'}
+        if namespace := os.getenv('VAULT_NAMESPACE', '').strip():
+            headers['X-Vault-Namespace'] = namespace
+        if token:
+            headers['X-Vault-Token'] = token
+        return _request_json(
+            'Vault', f'{address}/v1/{path}', headers, body, verify=os.getenv('VAULT_CACERT', '').strip() or True
+        )
+
+    def _login_request(self) -> tuple[str, dict]:
+        """The default auth path and the request body for the configured sign-in."""
+        if role := os.getenv('VAULT_ROLE', '').strip():
+            return 'kubernetes', {'role': role, 'jwt': self._read_file(KUBERNETES_TOKEN_FILE)}
+
+        secret_id = os.getenv('VAULT_SECRET_ID', '').strip()
+        if secret_id_file := os.getenv('VAULT_SECRET_ID_FILE', '').strip():
+            if secret_id:
+                raise SecretError('set only one of VAULT_SECRET_ID and VAULT_SECRET_ID_FILE')
+            secret_id = self._read_file(Path(secret_id_file))
+        body = {'role_id': os.getenv('VAULT_ROLE_ID', '').strip()}
+        # Roles can be set up not to need a secret ID.
+        return 'approle', {**body, 'secret_id': secret_id} if secret_id else body
+
+    @staticmethod
+    def _read_file(path: Path) -> str:
+        try:
+            return path.read_text().strip()
+        except (OSError, UnicodeDecodeError) as e:
+            raise SecretError(f'the Vault sign-in file {path} could not be read ({type(e).__name__})') from e
+
+    def _token(self, rejected: str = '') -> str:
+        """A token to read with, signing in if needed. ``rejected`` is one Vault no longer accepts."""
+        methods = [name for name in ('VAULT_TOKEN', 'VAULT_ROLE_ID', 'VAULT_ROLE') if os.getenv(name, '').strip()]
+        if len(methods) != 1:
+            raise SecretError(
+                f'set only one of {" and ".join(methods)}'
+                if methods
+                else 'no Vault sign-in is set (VAULT_ROLE, VAULT_ROLE_ID or VAULT_TOKEN)'
+            )
+        if methods == ['VAULT_TOKEN']:
+            return os.environ['VAULT_TOKEN'].strip()
+
+        with self._lock:
+            if not self._login_token or self._login_token == rejected or time.monotonic() >= self._renew_at:
+                default_path, body = self._login_request()
+                auth_path = os.getenv('VAULT_AUTH_PATH', '').strip().strip('/') or default_path
+                try:
+                    auth = self._request(f'auth/{auth_path}/login', body=body)['auth']
+                    token, lifetime = auth['client_token'], auth['lease_duration']
+                except SecretError as e:
+                    raise type(e)(f'could not sign in to Vault: {e.reason}') from e
+                except (KeyError, TypeError) as e:
+                    raise SecretUnavailableError('Vault returned an unexpected sign-in response') from e
+                self._login_token = token
+                # Tokens without a lifetime do not expire.
+                self._renew_at = time.monotonic() + lifetime * 0.9 if lifetime else float('inf')
+            return self._login_token
+
+    def get_secret(self, reference: SecretReference) -> Secret:
+        path = f'{reference.secret_id}?version={reference.version_id or 0}'
+        token = self._token()
+        try:
+            response = self._request(path, token)
+        except SecretDeniedError:
+            # Vault gives the same answer for a revoked token as for a secret the policy does not allow.
+            new_token = self._token(rejected=token)
+            if new_token == token:
+                raise
+            response = self._request(path, new_token)
+
+        data = response.get('data')
+        if not isinstance(data, dict) or not isinstance(data.get('data'), dict) or 'metadata' not in data:
+            raise SecretError('the path is not in a version 2 key-value engine')
+        return Secret(reference.secret_id, json.dumps(data['data']))
+
+
+def _is_identity_file(path: Path) -> bool:
+    """Whether a file holds what Open WebUI signs in to a secret manager or cluster with."""
+    path = path.resolve()
+    vault_file = os.getenv('VAULT_SECRET_ID_FILE', '').strip()
+    if vault_file and path == Path(vault_file).resolve():
+        return True
+    return any((SECRET_FILES_DIR / name).resolve() in path.parents for name in IDENTITY_DIRS)
 
 
 class FileSecretProvider:
@@ -318,6 +458,8 @@ class FileSecretProvider:
         path = value.removeprefix('file://')
         if '..' in Path(path).parts or SECRET_FILES_DIR not in Path(path).parents:
             raise SecretReferenceError(f'Secret files must be in {SECRET_FILES_DIR}.')
+        if _is_identity_file(Path(path)):
+            raise SecretReferenceError('This file is what Open WebUI signs in with, so it cannot be used as a secret.')
         return SecretReference(self, path)
 
     def get_secret(self, reference: SecretReference) -> Secret:
@@ -325,6 +467,8 @@ class FileSecretProvider:
             path = Path(reference.secret_id).resolve(strict=True)
             if SECRET_FILES_DIR.resolve() not in path.parents:
                 raise SecretError(f'the file links outside {SECRET_FILES_DIR}')
+            if _is_identity_file(path):
+                raise SecretError('the file is what Open WebUI signs in with')
             value = path.read_text()
         except (OSError, RuntimeError, UnicodeDecodeError) as e:
             raise SecretError(f'the file could not be read ({type(e).__name__})') from e
@@ -335,6 +479,7 @@ SECRET_PROVIDERS: list[SecretProvider] = [
     AWSSecretsManagerProvider(),
     AzureKeyVaultProvider(),
     GoogleSecretManagerProvider(),
+    VaultProvider(),
     FileSecretProvider(),
 ]
 
