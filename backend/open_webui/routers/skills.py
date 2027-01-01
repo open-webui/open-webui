@@ -660,7 +660,9 @@ async def diff_skill_file(
     if any(f and f.get('encoding') for f in files):
         return {'binary': True}
     before, after = ((file or {}).get('content', '') for file in files)
-    diff = '\n'.join(unified_text_diff(before, after, f'{from_id[:7]}/{path}', f'{to_id[:7]}/{path}'))
+    diff = '\n'.join(
+        await asyncio.to_thread(unified_text_diff, before, after, f'{from_id[:7]}/{path}', f'{to_id[:7]}/{path}')
+    )
     return {
         'binary': False,
         'diff': diff,

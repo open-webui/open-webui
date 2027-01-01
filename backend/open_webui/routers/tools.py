@@ -1251,7 +1251,7 @@ async def get_tool_history_diff(
     await require_tool_history_access(id, user, db)
     before = await require_tool_history_entry(id, from_id, db)
     after = await require_tool_history_entry(id, to_id, db)
-    return tool_diff(before, after)
+    return await asyncio.to_thread(tool_diff, before, after)
 
 
 @router.get('/id/{id}/history/{history_id}')
