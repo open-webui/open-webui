@@ -51,7 +51,7 @@ dependencies = [
     "loguru==0.7.3",
 
     "tiktoken==0.13.0",
-    "regex==2026.5.9",
+    "regex==2026.12.31",
     "snowballstemmer==3.2.1",
     "google-re2==1.1.20251105",
     "mcp==2.3.0",

@@ -18,7 +18,7 @@ authlib==1.9.11
 joserfc==1.7.7
 
 requests==2.34.2
-regex==2026.5.9
+regex==2026.12.31
 snowballstemmer==3.2.1
 google-re2==1.1.20251105 # bounded compilation and linear-time knowledge searches
 aiohttp==3.14.5 # do not update to 3.13.3 - broken
