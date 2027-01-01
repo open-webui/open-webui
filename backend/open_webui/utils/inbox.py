@@ -302,10 +302,12 @@ def chat_message_text(message):
         return get_output_text(message.output)
     if isinstance(message.content, str):
         return message.content
+    if not isinstance(message.content, list):
+        return ''
     return ''.join(
-        part.get('text', '')
-        for part in message.content or []
-        if isinstance(part, dict) and part.get('type') in {'text', 'output_text'}
+        str(part.get('text') or '')
+        for part in message.content
+        if isinstance(part, dict) and part.get('type') in ('text', 'output_text')
     )
 
 
