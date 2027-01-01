@@ -180,16 +180,31 @@ class CalendarUpdateForm(BaseModel):
 
 async def validate_calendar_rrule(value: Optional[str]) -> None:
     if value:
-        from open_webui.utils.recurrence import rrule_interval_seconds
+        await validate_calendar_rrules([value])
 
-        try:
-            interval = await rrule_interval_seconds(value)
-        except ValueError:
-            raise
-        except Exception as e:
-            raise ValueError(ERROR_MESSAGES.AUTOMATION_INVALID_RRULE(e)) from e
-        if interval is not None and interval < MIN_CALENDAR_RRULE_INTERVAL_SECONDS:
-            raise ValueError(ERROR_MESSAGES.CALENDAR_RRULE_TOO_FREQUENT)
+
+async def validate_calendar_rrules(values: list[Optional[str]], *, drop_unsupported: bool = False) -> set[str]:
+    rrules = list(dict.fromkeys(value for value in values if value))
+    if not rrules:
+        return set()
+    from open_webui.utils.recurrence import evaluate_recurrence, rrule_intervals
+
+    try:
+        intervals = await evaluate_recurrence(rrule_intervals, rrules, drop_unsupported)
+    except ValueError:
+        raise
+    except Exception as e:
+        raise ValueError(ERROR_MESSAGES.AUTOMATION_INVALID_RRULE(e)) from e
+    unsupported = {
+        rrule
+        for rrule, interval in zip(rrules, intervals)
+        if interval is not None and interval < MIN_CALENDAR_RRULE_INTERVAL_SECONDS
+    }
+    if drop_unsupported:
+        return unsupported
+    if unsupported:
+        raise ValueError(ERROR_MESSAGES.CALENDAR_RRULE_TOO_FREQUENT)
+    return set()
 
 
 def event_alert_at(start_at: int, meta: Optional[dict]) -> Optional[int]:
