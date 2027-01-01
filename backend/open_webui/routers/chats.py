@@ -61,7 +61,7 @@ from open_webui.utils.auth import get_admin_user, get_optional_verified_user, ge
 from open_webui.utils.chat_fork import build_fork_history
 from open_webui.utils.context_compaction import compact_chat_branch, get_chat_context_usage
 from open_webui.utils.json_codec import JSONCodec
-from open_webui.utils.misc import get_message_list
+from open_webui.utils.misc import CONTEXT_SUMMARY_KEYS, get_message_list, strip_hidden_output
 from open_webui.utils.models import get_all_models
 from open_webui.utils.tool_permissions import DEFAULT_TOOL_PERMISSIONS_AUTO_PROMPT, get_tool_permissions_auto_config
 from open_webui.utils.tool_search import DEFAULT_TOOL_SEARCH_DECISIONS_PROMPT, validate_decisions_config
@@ -165,8 +165,18 @@ async def can_read_shared_chat(user, shared, db: AsyncSession) -> bool:
     )
 
 
-async def chat_responses(chats, tags=None, db=None) -> list[ChatResponse]:
-    """Full chats as the API returns them, with their tag ids in meta.tags."""
+def strip_hidden_message(message: dict, chat_user_id: str, viewer_id: str) -> dict:
+    """The message as the viewer may see it. Authors see their own in full."""
+    if (message.get('user_id') or chat_user_id) == viewer_id:
+        return message
+    message = {key: value for key, value in message.items() if key not in CONTEXT_SUMMARY_KEYS}
+    if message.get('output'):
+        message['output'] = strip_hidden_output(message['output'])
+    return message
+
+
+async def chat_responses(chats, viewer_id: str | None, tags=None, db=None) -> list[ChatResponse]:
+    """Full chats as the viewer may see them, or complete ones for None, with their tag ids in meta.tags."""
     if tags is None:
         tags = await Tags.get_tags_by_resources('chat', [chat.id for chat in chats], db=db)
     responses = []
@@ -174,21 +184,33 @@ async def chat_responses(chats, tags=None, db=None) -> list[ChatResponse]:
         response = ChatResponse.model_validate(chat, from_attributes=True)
         if chat.id in tags:
             response.meta = {**response.meta, 'tags': [tag['id'] for tag in tags[chat.id]]}
+        if viewer_id is not None:
+            history = response.chat.get('history') or {}
+            if history.get('messages'):
+                messages = {
+                    message_id: strip_hidden_message(message, chat.user_id, viewer_id)
+                    for message_id, message in history['messages'].items()
+                }
+                response.chat['history'] = {**history, 'messages': messages}
+            if response.chat.get('messages'):
+                response.chat['messages'] = [
+                    strip_hidden_message(message, chat.user_id, viewer_id) for message in response.chat['messages']
+                ]
         responses.append(response)
     return responses
 
 
-async def chat_response(chat, tags=None, db=None) -> ChatResponse:
-    return (await chat_responses([chat], tags=tags, db=db))[0]
+async def chat_response(chat, viewer_id: str | None, tags=None, db=None) -> ChatResponse:
+    return (await chat_responses([chat], viewer_id, tags=tags, db=db))[0]
 
 
 async def shared_chat_response(chat, user=None, db=None):
     from open_webui.models.users import Users
 
-    data = (await chat_response(chat, db=db)).model_dump()
+    data = (await chat_response(chat, user.id if user else '', db=db)).model_dump()
     if user is None or chat.user_id != user.id:
         data['variables'] = {}
-        for key in ('params', 'tool_servers', 'tool_ids', 'filter_ids', 'variables'):
+        for key in ('system', 'params', 'tool_servers', 'tool_ids', 'filter_ids', 'variables'):
             data['chat'].pop(key, None)
         if data['chat'].get('files'):
             # The owner set these, but replies open them with the replier's access.
@@ -951,7 +973,7 @@ async def create_new_chat(
             subject_id=chat.id,
             data={'title': chat.title, 'folder_id': chat.folder_id},
         )
-        return await chat_response(chat, db=db)
+        return await chat_response(chat, user.id, db=db)
     except HTTPException:
         raise
     except Exception as e:
@@ -976,7 +998,7 @@ async def import_chats(
             set_message_authors(chat_form.chat, user)
             await filter_chat_files(chat_form.chat, user)
         chats = await Chats.import_chats(user.id, form_data.chats, db=db)
-        responses = await chat_responses(chats, db=db)
+        responses = await chat_responses(chats, user.id, db=db)
         await Tags.ensure_tags_exist(
             list({tag_id for response in responses for tag_id in response.meta.get('tags', [])}), user.id, db=db
         )
@@ -1100,7 +1122,9 @@ async def get_chats_by_folder_id(
     if children_folders:
         folder_ids.extend([folder.id for folder in children_folders])
 
-    return await chat_responses(await Chats.get_chats_by_folder_ids_and_user_id(folder_ids, user.id, db=db), db=db)
+    return await chat_responses(
+        await Chats.get_chats_by_folder_ids_and_user_id(folder_ids, user.id, db=db), user.id, db=db
+    )
 
 
 @router.get('/folder/{folder_id}/list', response_model=list[ChatTitleIdResponse])
@@ -1176,7 +1200,7 @@ async def generate_chat_export_ndjson(user_id: str):
                 log.warning(f'Skipping chat {item.id} in export: it could not be loaded')
                 continue
             try:
-                yield (await chat_response(chat, tags=tags)).model_dump_json() + '\n'
+                yield (await chat_response(chat, user_id, tags=tags)).model_dump_json() + '\n'
             except Exception as e:
                 log.exception(f'Error serializing chat {chat.id}: {e}')
 
@@ -1199,7 +1223,7 @@ async def get_user_chats(user=Depends(get_verified_user)):
 
 @router.get('/all/archived', response_model=list[ChatResponse])
 async def get_user_archived_chats(user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
-    return await chat_responses(await Chats.get_archived_chats_by_user_id(user.id, db=db), db=db)
+    return await chat_responses(await Chats.get_archived_chats_by_user_id(user.id, db=db), user.id, db=db)
 
 
 # Get All Tags
@@ -1222,7 +1246,7 @@ async def get_all_user_tags(user=Depends(get_verified_user), db: AsyncSession = 
 async def get_all_user_chats_in_db(user=Depends(get_admin_user), db: AsyncSession = Depends(get_async_session)):
     if not ENABLE_ADMIN_EXPORT:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
-    return await chat_responses(await Chats.get_chats(db=db), db=db)
+    return await chat_responses(await Chats.get_chats(db=db), None, db=db)
 
 
 # Get Archived Chats
@@ -1620,13 +1644,15 @@ async def get_chat_by_id(
         from open_webui.utils.agents.session import ensure_chat_selections
 
         chat = await ensure_chat_selections(chat)
-        data = await shared_chat_response(chat, user, db=db)
-        data['write_access'] = await Chats.has_chat_access(id, user, db=db, permission='write', chat=chat)
-        data = apply_response_streams(
-            data,
+        context_usage = await get_chat_context_usage(chat)
+        streamed_chat = apply_response_streams(
+            {'chat': chat.chat},
             await get_response_streams_by_chat_id(request.app.state.redis, id),
         )
-        data['context_usage'] = await get_chat_context_usage(chat)
+        data = await shared_chat_response(chat, user, db=db)
+        data['write_access'] = await Chats.has_chat_access(id, user, db=db, permission='write', chat=chat)
+        data['stream_sequences'] = streamed_chat.get('stream_sequences')
+        data['context_usage'] = context_usage
         data['run_ids'] = (
             await Chats.filter_run_ids_by_user_id(
                 chat, user.id, await list_run_ids_by_item_id(request.app.state.redis, id)
@@ -1868,7 +1894,7 @@ async def update_chat_message_by_id(
         subject_id=message_id,
         data={'chat_id': id, 'content_preview': (form_data.content or '')[:300]},
     )
-    return await chat_response(await Chats.get_chat_by_id(id) or chat, db=db)
+    return await chat_response(await Chats.get_chat_by_id(id) or chat, user.id, db=db)
 
 
 @router.delete('/{id}/messages/{message_id}', response_model=ChatResponse | None)
@@ -1899,7 +1925,7 @@ async def delete_chat_message_by_id(
         subject_id=message_id,
         data={'chat_id': id},
     )
-    return await chat_response(chat, db=db)
+    return await chat_response(chat, user.id, db=db)
 
 
 # Send Chat Message Event By Id
@@ -2053,7 +2079,7 @@ async def pin_chat_by_id(
             subject_id=id,
             subject_type='chat',
         )
-        return await chat_response(chat, db=db)
+        return await chat_response(chat, user.id, db=db)
     else:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=ERROR_MESSAGES.DEFAULT())
 
@@ -2191,7 +2217,7 @@ async def fork_chat_by_id(
         subject_id=fork.id,
         data={'original_chat_id': id, 'forked_from_message_id': source_message_id},
     )
-    return await chat_response(fork, db=db)
+    return await chat_response(fork, user.id, db=db)
 
 
 @router.post('/{id}/clone', response_model=ChatResponse | None)
@@ -2219,7 +2245,7 @@ async def clone_chat_by_id(
                 ChatImportForm(
                     **{
                         'chat': updated_chat,
-                        'meta': (await chat_response(chat, db=db)).meta,
+                        'meta': (await chat_response(chat, user.id, db=db)).meta,
                         'variables': chat.variables or {},
                         'pinned': chat.pinned,
                         'folder_id': chat.folder_id,
@@ -2238,7 +2264,7 @@ async def clone_chat_by_id(
                 subject_id=chat.id,
                 data={'original_chat_id': id},
             )
-            return await chat_response(chat, db=db)
+            return await chat_response(chat, user.id, db=db)
         else:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -2311,7 +2337,7 @@ async def clone_shared_chat_by_id(
             ChatImportForm(
                 **{
                     'chat': updated_chat,
-                    'meta': (await chat_response(chat, db=db)).meta,
+                    'meta': (await chat_response(chat, user.id, db=db)).meta,
                     'variables': {},
                     'pinned': chat.pinned,
                     'folder_id': None,
@@ -2323,7 +2349,7 @@ async def clone_shared_chat_by_id(
 
     if chats:
         chat = chats[0]
-        return await chat_response(chat, db=db)
+        return await chat_response(chat, user.id, db=db)
     else:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -2344,7 +2370,7 @@ async def archive_chat_by_id(
     if await Chats.is_chat_owner(id, user.id, db=db):
         chat = await Chats.toggle_chat_archive_by_id(id, db=db)
 
-        response = await chat_response(chat, db=db)
+        response = await chat_response(chat, user.id, db=db)
         if chat.archived:
             # Cancel any in-flight LLM tasks before archiving
             await stop_item_runs(request.app.state.redis, id)
@@ -2361,7 +2387,7 @@ async def archive_chat_by_id(
             subject_id=id,
             subject_type='chat',
         )
-        return await chat_response(chat, db=db)
+        return await chat_response(chat, user.id, db=db)
     else:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=ERROR_MESSAGES.DEFAULT())
 
@@ -2396,7 +2422,7 @@ async def share_chat_by_id(
                 subject_id=id,
                 data={'share_id': chat.share_id, 'updated': True},
             )
-            return await chat_response(chat, db=db)
+            return await chat_response(chat, user.id, db=db)
 
     # Create a new share
     shared = await SharedChats.create(id, user.id, db=db, share_mode=form_data.share_mode if form_data else None)
@@ -2414,7 +2440,7 @@ async def share_chat_by_id(
         subject_id=id,
         data={'share_id': shared.id},
     )
-    return await chat_response(chat, db=db)
+    return await chat_response(chat, user.id, db=db)
 
 
 # Delete shared chat
@@ -2487,7 +2513,7 @@ async def update_shared_chat_access_by_id(
 
     await refresh_access(f'chat:{id}')
 
-    return await chat_response(chat, db=db)
+    return await chat_response(chat, user.id, db=db)
 
 
 # Get Shared Chat Access By Id
@@ -2577,7 +2603,7 @@ async def update_chat_folder_id_by_id(
         )
         if chat.user_id != user.id:
             return await shared_chat_response(chat, user, db=db)
-        return await chat_response(chat, db=db)
+        return await chat_response(chat, user.id, db=db)
     else:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=ERROR_MESSAGES.DEFAULT())
 

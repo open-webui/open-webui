@@ -2226,8 +2226,16 @@
 			if (event.shared) {
 				if (type === 'chat:messages') {
 					removeTypingUser(event.user_id);
+					// Earlier replies come without their output.
+					const missesEarlierReply = Object.values(event.data.data.messages).some(
+						(message: any) =>
+							message.role !== 'user' &&
+							message.childrenIds?.length &&
+							!history.messages[message.id]
+					);
 					mergeChatMessages(event.data.data);
 					void drainStreamQueues(event.chat_id, true);
+					if (missesEarlierReply) void refreshChat();
 					return;
 				}
 				if (type === 'chat:access' || type === 'chat:active') {

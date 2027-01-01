@@ -148,6 +148,7 @@ from open_webui.utils.misc import (
     prepend_to_first_user_message_content,
     set_last_user_message_content,
     strip_empty_content_blocks,
+    strip_hidden_output,
 )
 from open_webui.utils.models import check_model_access, get_all_models
 from open_webui.utils.oauth import get_system_oauth_token
@@ -4591,6 +4592,10 @@ async def outlet_filter_handler(ctx):
                                 outlet_message_id,
                                 message_update,
                             )
+                        if message.get('output'):
+                            author_id = original_message.get('user_id')
+                            if author_id != user.id and (author_id or not await Chats.is_chat_owner(chat_id, user.id)):
+                                message['output'] = strip_hidden_output(message['output'])
 
             if event_emitter:
                 await event_emitter(

@@ -62,7 +62,7 @@ from open_webui.utils.auth import get_verified_user_by_token
 from open_webui.utils.channels import get_user_ids_with_channels_permission
 from open_webui.utils.chat_id import is_saved_chat_id, is_temporary_chat_id
 from open_webui.utils.json_codec import SOCKETIO_JSON, JSONCodec, dumps_bytes
-from open_webui.utils.misc import get_output_text
+from open_webui.utils.misc import get_output_text, has_hidden_arguments, strip_hidden_output
 from open_webui.utils.redis import (
     build_sentinel_kwargs,
     build_sentinel_url,
@@ -1883,6 +1883,7 @@ async def _make_channel_emitter(request_info):
 
 async def get_event_emitter(request_info, update_db=True):
     from open_webui.utils.chat import get_temporary_chat
+    from open_webui.utils.response import handle_responses_streaming_event
 
     redis = get_redis_client(async_mode=True) if is_temporary_chat_id(request_info.get('chat_id')) else None
 
@@ -1890,7 +1891,10 @@ async def get_event_emitter(request_info, update_db=True):
     if (request_info.get('chat_id') or '').startswith('channel:'):
         return await _make_channel_emitter(request_info)
 
+    output = []
+
     async def __event_emitter__(event_data):
+        nonlocal output
         user_id = request_info['user_id']
         chat_id = request_info['chat_id']
         message_id = request_info['message_id']
@@ -1961,6 +1965,25 @@ async def get_event_emitter(request_info, update_db=True):
                     'sequence',
                 }
                 shared_event = {'type': event_type, 'data': {key: value for key, value in data.items() if key in keys}}
+            if event_type in {'chat:completion', 'response:completion', 'chat:runs:cancel'} and event_data.get('data'):
+                data = {**shared_event['data']}
+                if data.get('output'):
+                    output = data['output']
+                    data['output'] = strip_hidden_output(output)
+                elif event_type == 'response:completion':
+                    # Only the place of each item is needed, so the text of a long reply is not copied for every delta.
+                    output, _ = handle_responses_streaming_event(
+                        {**data, 'delta': ''}, output or request_info.get('initial_output') or []
+                    )
+                    if data.get('item'):
+                        data['item'] = strip_hidden_output([*output, data['item']])[-1]
+                    elif response_output := (data.get('response') or {}).get('output'):
+                        data['response'] = {**data['response'], 'output': strip_hidden_output(response_output)}
+                    elif data.get('type', '').startswith('response.function_call_arguments.'):
+                        items = output[data.get('output_index', -1) :]
+                        if not items or has_hidden_arguments(items[0]):
+                            data.update(delta='', arguments='{}')
+                shared_event = {'type': event_type, 'data': data}
             if shared_event:
                 await sio.emit(
                     'events',

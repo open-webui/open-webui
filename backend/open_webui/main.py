@@ -294,7 +294,7 @@ from open_webui.utils.middleware import (
     publish_chat_failed_event,
     route_chat_model,
 )
-from open_webui.utils.misc import get_response_error_detail, merge_model_params
+from open_webui.utils.misc import CONTEXT_SUMMARY_KEYS, get_response_error_detail, merge_model_params
 from open_webui.utils.model_ids import strip_provider_model_prefix
 from open_webui.utils.models import (
     check_model_access,
@@ -1658,8 +1658,14 @@ async def chat_completion(
                         event_emitter = await get_event_emitter(
                             {**metadata, 'message_id': turn['currentId']}, update_db=False
                         )
+                        # Marking an earlier reply done here would freeze it half loaded on a page that missed its end.
                         turn['messages'] = {
-                            mid: {key: value for key, value in message.items() if key != 'meta'}
+                            mid: {
+                                key: value
+                                for key, value in message.items()
+                                if key not in ('meta', 'output', *CONTEXT_SUMMARY_KEYS)
+                                and not (key == 'done' and value)
+                            }
                             for mid, message in turn['messages'].items()
                         }
                         await event_emitter({'type': 'chat:messages', 'data': turn})
