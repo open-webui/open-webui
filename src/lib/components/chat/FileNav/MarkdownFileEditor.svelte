@@ -14,7 +14,11 @@
 	import { toast } from 'svelte-sonner';
 	import RichTextInput from '$lib/components/common/RichTextInput.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
-	import { downloadFileBlob, uploadNewFileToMachine } from '$lib/apis/machines';
+	import {
+		downloadFileBlob,
+		normalizeMachinePath,
+		uploadNewFileToMachine
+	} from '$lib/apis/machines';
 	import MarkdownDocument, { resolveDocumentPath } from './MarkdownDocument.svelte';
 	import KatexRenderer from '../Messages/Markdown/KatexRenderer.svelte';
 	import markedKatexExtension from '$lib/utils/marked/katex-extension';
@@ -266,7 +270,7 @@
 		// Keep the insertion point stable if the user types while the upload is running.
 		currentEditor.on('transaction', mapPosition);
 		const current = generation;
-		const documentPath = path.replace(/\\/g, '/');
+		const documentPath = normalizeMachinePath(path);
 		const directory = documentPath.slice(0, documentPath.lastIndexOf('/')) || '/';
 		const capturedTarget = target;
 		const upload = (async () => {

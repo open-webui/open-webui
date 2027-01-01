@@ -94,6 +94,7 @@
 		resolveMachineTarget,
 		machineRequest,
 		MachineRequestError,
+		normalizeMachinePath,
 		type MachineTarget
 	} from '$lib/apis/machines';
 	import { formatChord, keybindings, matchKeybinding, Shortcut } from '$lib/shortcuts';
@@ -1075,7 +1076,7 @@
 		if (!target) return;
 		const { selector: machineId, context } = target;
 		const sourceChatId = fileChatId(target);
-		path = path.replace(/\\/g, '/').replace(/\/{2,}/g, '/');
+		path = normalizeMachinePath(path);
 		const existing = tabs.tabs.find(
 			(tab) =>
 				tab.kind === 'file' && !tab.untitled && tab.path === path && sameFileTarget(tab, target)

@@ -1,5 +1,6 @@
 <script lang="ts" context="module">
 	import { Marked } from 'marked';
+	import { joinMachinePath, normalizeMachinePath } from '$lib/apis/machines';
 	import markedKatexExtension from '$lib/utils/marked/katex-extension';
 	import { footnoteExtension } from '$lib/utils/marked/footnote-extension';
 	import { emptyTaskExtension } from '$lib/utils/marked/empty-task-extension';
@@ -20,14 +21,13 @@
 		if (/^[a-z][a-z\d+.-]*:/i.test(reference) && !/^[a-z]:[\\/]/i.test(reference)) return null;
 		let path: string;
 		try {
-			path = decodeURIComponent(reference.split(/[?#]/)[0]).replace(/\\/g, '/');
+			path = decodeURIComponent(reference.split(/[?#]/)[0].replace(/\\/g, '/'));
 		} catch {
 			return null;
 		}
 		if (/[\x00-\x1f]/.test(path)) return null;
-		const base = documentPath.replace(/\\/g, '/');
-		if (!path.startsWith('/') && !/^[a-z]:\//i.test(path))
-			path = base.slice(0, base.lastIndexOf('/') + 1) + path;
+		const base = normalizeMachinePath(documentPath);
+		path = joinMachinePath(base.slice(0, base.lastIndexOf('/') + 1), path);
 		const prefix = /^[a-z]:\//i.test(path) ? path.slice(0, 3) : '/';
 		const parts: string[] = [];
 		for (const part of path.slice(prefix.length).split('/')) {

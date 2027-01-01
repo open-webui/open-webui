@@ -143,6 +143,7 @@
 	import {
 		listFiles,
 		listMachineSkills,
+		normalizeMachinePath,
 		resolveMachineTarget,
 		setCwd,
 		type FilesystemFile
@@ -617,14 +618,14 @@
 		if (!target) return toast.error($i18n.t('Machine unavailable'));
 
 		// Like the Files path bar, look up the entry instead of guessing from its extension.
-		path = path.replace(/\\/g, '/').replace(/\/$/, '');
+		path = normalizeMachinePath(path).replace(/\/$/, '');
 		const slash = path.lastIndexOf('/');
 		const listing = await listFiles(target, path.slice(0, slash + 1));
 		if (signal.aborted || target.selector !== $selectedMachineId || !canOpenPath) return;
 		if (!listing) return toast.error($i18n.t('Failed to load directory'));
 		const name = path.slice(slash + 1);
 		const entry = listing.entries.find(
-			(item) => item.name.split(/[\\/]/).filter(Boolean).at(-1) === name
+			(item) => item.name.split('/').filter(Boolean).at(-1) === name
 		);
 		if (!entry) return toast.error($i18n.t('File not found.'));
 
