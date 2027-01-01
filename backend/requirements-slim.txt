@@ -93,7 +93,7 @@ opentelemetry-sdk==1.45.2
 opentelemetry-exporter-otlp==1.45.2
 opentelemetry-instrumentation==0.66b2
 opentelemetry-instrumentation-fastapi==0.66b2
-opentelemetry-instrumentation-sqlalchemy==0.66b2
+opentelemetry-instrumentation-sqlalchemy==0.67b2
 opentelemetry-instrumentation-redis==0.66b2
 opentelemetry-instrumentation-requests==0.66b2
 opentelemetry-instrumentation-logging==0.66b2
