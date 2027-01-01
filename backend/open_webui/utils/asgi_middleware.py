@@ -110,6 +110,10 @@ class AppHTTPMiddleware:
             await self.app(scope, receive, send)
             return
 
+        if '\x00' in scope['path']:
+            await JSONResponse({'detail': 'Invalid request path.'}, status_code=400)(scope, receive, send)
+            return
+
         if await self._reject_invalid_websocket(scope, receive, send):
             return
 
