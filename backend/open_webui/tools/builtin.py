@@ -82,7 +82,7 @@ from open_webui.utils.artifacts import ArtifactOperation
 from open_webui.utils.chat_id import is_saved_chat_id, is_temporary_chat_id
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.memory import get_chat_search_condition
-from open_webui.utils.misc import limit_search_terms
+from open_webui.utils.misc import SKILL_TOOL_NAMES, limit_search_terms
 from open_webui.utils.notifications import notify_target
 from open_webui.utils.sanitize import sanitize_code
 from open_webui.utils.secrets import resolve_secret
@@ -874,10 +874,15 @@ async def run_program(
     from open_webui.utils.tool_permissions import ToolApprovalRequired
     from open_webui.utils.tool_sandbox import run_sandboxed
 
+    is_channel_chat = ((__metadata__ or {}).get('chat_id') or '').startswith('channel:')
     callable_names = [
         name
         for name, tool in __metadata__['tools'].items()
-        if name not in ('run_program', 'ask_user') and 'callable' in tool
+        if name not in ('run_program', 'ask_user')
+        and 'callable' in tool
+        and not (
+            is_channel_chat and (tool.get('hidden') or (tool.get('type') == 'builtin' and name in SKILL_TOOL_NAMES))
+        )
     ]
 
     async def call_tool(name: str, arguments: dict | None = None):

@@ -62,7 +62,7 @@ from open_webui.utils.auth import get_verified_user_by_token
 from open_webui.utils.channels import get_user_ids_with_channels_permission
 from open_webui.utils.chat_id import is_saved_chat_id, is_temporary_chat_id
 from open_webui.utils.json_codec import SOCKETIO_JSON, JSONCodec, dumps_bytes
-from open_webui.utils.misc import get_output_text
+from open_webui.utils.misc import get_output_text, is_hidden_tool_call, strip_hidden_output
 from open_webui.utils.redis import (
     build_sentinel_kwargs,
     build_sentinel_url,
@@ -1734,7 +1734,11 @@ async def _make_channel_emitter(request_info):
     channel_id = request_info['chat_id'].removeprefix('channel:')
     message_id = request_info['message_id']
 
-    state = {'last_emit_at': 0.0, 'last_save_at': 0.0, 'output': []}
+    state = {
+        'last_emit_at': 0.0,
+        'last_save_at': 0.0,
+        'output': list(request_info.get('initial_output') or []),
+    }
     EMIT_INTERVAL = 0.15  # ~6 updates/sec
     SAVE_INTERVAL = 1.0
 
@@ -1822,7 +1826,42 @@ async def _make_channel_emitter(request_info):
             from open_webui.utils.response import handle_responses_streaming_event
 
             data = event_data.get('data', {})
-            state['output'], _ = handle_responses_streaming_event(data, state['output'])
+            prior_output = state['output']
+            state['output'], _ = handle_responses_streaming_event(data, prior_output)
+            if data.get('item'):
+                data = {**data, 'item': strip_hidden_output([*prior_output, data['item']])[-1]}
+            elif response_output := (data.get('response') or {}).get('output'):
+                stripped_output = strip_hidden_output([*prior_output, *response_output])[-len(response_output) :]
+                data = {**data, 'response': {**data['response'], 'output': stripped_output}}
+            elif data.get('type', '').startswith('response.function_call_arguments.'):
+                item_id = data.get('item_id')
+                item = (
+                    next(
+                        (
+                            output_item
+                            for output_item in state['output']
+                            if isinstance(output_item, dict)
+                            and item_id in (output_item.get('id'), output_item.get('call_id'))
+                        ),
+                        None,
+                    )
+                    if item_id
+                    else None
+                )
+                if item is None:
+                    output_index = data.get('output_index')
+                    if output_index is None:
+                        output_index = len(state['output']) - 1
+                    item = (
+                        state['output'][output_index]
+                        if type(output_index) is int and 0 <= output_index < len(state['output'])
+                        else None
+                    )
+                if not item or is_hidden_tool_call(item):
+                    if 'delta' in data:
+                        data = {**data, 'delta': ''}
+                    if 'arguments' in data:
+                        data = {**data, 'arguments': '{}'}
             await sio.emit(
                 'events:channel',
                 {

@@ -34,6 +34,10 @@ CONTEXT_TAGS = {
 }
 CONTEXT_TAG_RE = re.compile(r'<(/?(?:attached_files|' + '|'.join(CONTEXT_TAGS) + r'))>', re.IGNORECASE)
 MAX_DIFF_LINES = 5000
+SKILL_TOOL_NAMES = frozenset(
+    {'view_skill', 'read_skill_file', 'grep_skill_files', 'create_skill', 'update_skill_files'}
+)
+HIDDEN_TOOL_NAMES = SKILL_TOOL_NAMES | {'search_tools', 'call_tool'}
 
 
 def append_user_context(message: dict, text: str) -> None:
@@ -347,6 +351,55 @@ def get_output_text(output: list | None) -> str:
             texts.append(text)
 
     return '\n'.join(texts)
+
+
+def is_hidden_tool_call(item: dict) -> bool:
+    """Whether a tool call's arguments and result stay hidden in channels."""
+    name = item.get('name')
+    if item.get('hidden') or not isinstance(name, str) or not name:
+        return True
+    tool_id = item.get('tool_id')
+    if (item.get('tool_type') or 'builtin') != 'builtin' or (
+        isinstance(tool_id, str) and tool_id and not tool_id.startswith('builtin:')
+    ):
+        return False
+    if name in HIDDEN_TOOL_NAMES:
+        return True
+    return name == 'run_program' and any(
+        tool_name in str(item.get('arguments') or '') for tool_name in HIDDEN_TOOL_NAMES
+    )
+
+
+def strip_hidden_output(output: list) -> list:
+    """Output items without hidden context, arguments and results."""
+    hidden_call_ids: set[str] = set()
+    stripped_output = []
+    for item in output:
+        item_type = item.get('type') if isinstance(item, dict) else None
+        if item_type == 'open_webui:context':
+            item = {**item, 'text': ''}
+        elif item_type == 'open_webui:context_compaction':
+            item = {**item, 'summary': ''}
+        elif item_type == 'function_call':
+            # A batch also holds the arguments of other, hidden calls.
+            item = {
+                key: value
+                for key, value in item.items()
+                if key not in ('original_arguments', 'provider_function', 'provider_batch', 'tool_targets')
+            }
+            if is_hidden_tool_call(item):
+                for identifier in (item.get('call_id'), item.get('id')):
+                    if isinstance(identifier, str) and identifier:
+                        hidden_call_ids.add(identifier)
+                item['arguments'] = '{}'
+                item.pop('display_labels', None)
+        elif item_type == 'function_call_output':
+            call_id = item.get('call_id')
+            if isinstance(call_id, str) and call_id in hidden_call_ids:
+                item = {key: value for key, value in item.items() if key not in ('files', 'embeds')}
+                item['output'] = []
+        stripped_output.append(item)
+    return stripped_output
 
 
 def get_paired_tool_call_ids(messages: list[dict]) -> list[set[str]]:

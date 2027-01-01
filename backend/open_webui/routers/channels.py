@@ -64,6 +64,7 @@ from open_webui.utils.apps import (
 from open_webui.utils.auth import get_admin_user, get_verified_user, get_verified_user_by_id, is_verified_user
 from open_webui.utils.channels import extract_mentions, get_user_ids_with_channels_permission, replace_mentions
 from open_webui.utils.files import FILE_CONTENT_URL_PATTERN, get_image_base64_from_file_id
+from open_webui.utils.misc import strip_hidden_output
 from open_webui.utils.models import (
     get_all_models,
     get_filtered_models,
@@ -167,7 +168,7 @@ async def get_current_message(
     for stream in await get_response_streams_by_chat_id(request.app.state.redis, f'channel:{message.channel_id}'):
         if stream.get('message_id') == message.id:
             message.content = stream.get('content', '')
-            message.data = {**(message.data or {}), 'output': stream.get('output') or []}
+            message.data = {**(message.data or {}), 'output': strip_hidden_output(stream.get('output') or [])}
     return message
 
 
