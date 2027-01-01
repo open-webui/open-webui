@@ -15,7 +15,7 @@ from datetime import timedelta
 from email.message import Message
 from functools import lru_cache
 from pathlib import Path
-from typing import Callable, Optional, Sequence, Union
+from typing import Any, Callable, Optional, Sequence, Union
 
 import aiohttp
 from fastapi import HTTPException
@@ -1643,3 +1643,41 @@ def bm25_scores(corpus: Sequence[Sequence[str]], query: Sequence[str]) -> list[f
             if freq:
                 scores[index] += weight * idf * (freq * (k1 + 1) / (freq + length_norms[index]))
     return scores
+
+
+FILE_OWNER_KEYS = frozenset(
+    {'user', 'user_id', 'access_grants', 'access_control', 'write_access', 'collection', 'owner_name', 'created_by'}
+)
+
+
+def strip_file_owners(value: Any) -> Any:
+    """Drop owner and access fields from chat files or sources."""
+    if isinstance(value, list):
+        return [strip_file_owners(file) for file in value]
+    if not isinstance(value, dict):
+        return value
+    file = {key: field for key, field in value.items() if key not in FILE_OWNER_KEYS}
+    for key in file.keys() & {'file', 'files', 'source', 'metadata'}:
+        file[key] = strip_file_owners(file[key])
+    if isinstance(file.get('data'), dict) and 'files' in file['data']:
+        file['data'] = {**file['data'], 'files': strip_file_owners(file['data']['files'])}
+    return file
+
+
+def strip_chat_file_owners(chat_data: Any) -> Any:
+    """Drop owner and access fields from the files and sources of a chat, message or event."""
+    if not isinstance(chat_data, dict):
+        return chat_data
+    chat_data = dict(chat_data)
+    for key in chat_data.keys() & {'files', 'sources'}:
+        chat_data[key] = strip_file_owners(chat_data[key])
+    for key in chat_data.keys() & {'history', 'meta', 'run'}:
+        chat_data[key] = strip_chat_file_owners(chat_data[key])
+    messages = chat_data.get('messages')
+    if isinstance(messages, list):
+        chat_data['messages'] = [strip_chat_file_owners(message) for message in messages]
+    elif isinstance(messages, dict):
+        chat_data['messages'] = {
+            message_id: strip_chat_file_owners(message) for message_id, message in messages.items()
+        }
+    return chat_data

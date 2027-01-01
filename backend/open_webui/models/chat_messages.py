@@ -11,9 +11,10 @@ from typing import Any, Optional
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from open_webui.internal.db import Base, get_async_db_context
+from open_webui.utils.misc import strip_chat_file_owners
 from open_webui.utils.response import normalize_usage
 from open_webui.utils.session_records import has_pending_tool_approval, normalize_tool_output, recorded_timestamp
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator
 from sqlalchemy import (
     JSON,
     BigInteger,
@@ -345,6 +346,11 @@ class ChatMessageModel(BaseModel):
     created_at: int
     updated_at: int
 
+    @field_validator('files', 'sources', 'meta', mode='before')
+    @classmethod
+    def strip_owner_fields(cls, value: Any, info: ValidationInfo) -> Any:
+        return strip_chat_file_owners({info.field_name: value})[info.field_name]
+
     @field_validator('done', mode='before')
     @classmethod
     def normalize_done(cls, value: Optional[bool]) -> bool:
@@ -385,6 +391,7 @@ class ChatMessageTable:
             value = next((data[key] for key in keys if data.get(key)), None)
             return value if isinstance(value, str) else None
 
+        data = strip_chat_file_owners(data)
         columns = dict(
             id=composite_id,
             chat_id=chat_id,
@@ -554,7 +561,7 @@ class ChatMessageTable:
     def to_message(self, row: Row) -> dict:
         """The message dict a row was saved from, in the shape of chat.history.messages."""
         # Read by key: attribute reads on a Row are several times slower, which long chats feel.
-        return {**self._message_to_dict(row._mapping), **(row.data or {})}
+        return strip_chat_file_owners({**self._message_to_dict(row._mapping), **(row.data or {})})
 
     async def get_messages_map_by_chat_id(self, chat_id: str, db: Optional[AsyncSession] = None) -> Optional[dict]:
         """Build a {message_id: message_dict} map from chat_message rows.

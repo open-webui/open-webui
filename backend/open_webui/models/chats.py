@@ -22,7 +22,13 @@ from open_webui.models.chat_messages import ChatMessage, ChatMessages
 from open_webui.models.folders import Folders
 from open_webui.models.tags import Tags, delete_resource_tags, get_tag_id, resource_tag_filter
 from open_webui.runs import has_active_runs
-from open_webui.utils.misc import get_output_text, limit_search_terms, sanitize_data_for_db, sanitize_text_for_db
+from open_webui.utils.misc import (
+    get_output_text,
+    limit_search_terms,
+    sanitize_data_for_db,
+    sanitize_text_for_db,
+    strip_chat_file_owners,
+)
 from open_webui.utils.session_records import has_pending_tool_approval
 from pydantic import BaseModel, ConfigDict, field_validator
 from sqlalchemy import (
@@ -274,6 +280,11 @@ class ChatModel(BaseModel):
     last_read_at: int | None = None
     timer_at: int | None = None
 
+    @field_validator('chat', 'meta', mode='before')
+    @classmethod
+    def strip_owner_fields(cls, value: Any) -> Any:
+        return strip_chat_file_owners(value)
+
     @field_validator('variables', mode='before')
     @classmethod
     def normalize_variables(cls, value):
@@ -515,7 +526,7 @@ class ChatTable:
             ChatModel.model_validate(chat).model_copy(
                 update={
                     'chat': {
-                        **(chat.chat or {}),
+                        **strip_chat_file_owners(chat.chat or {}),
                         'history': {'messages': messages.get(chat.id, {}), 'currentId': chat.current_message_id},
                     }
                 }
@@ -966,7 +977,7 @@ class ChatTable:
                     updated['history'] = self.merge_history(updated['history'], {})
                     self._repair_chat_current_id(updated)
 
-                updated = self._clean_null_bytes(updated)
+                updated = strip_chat_file_owners(self._clean_null_bytes(updated))
                 chat_item.chat = self._without_history(updated)
                 chat_item.title = updated.get('title', 'New Chat')
                 if 'history' in chat:
@@ -1423,7 +1434,7 @@ class ChatTable:
                     return None
 
                 chat = {
-                    **(chat_item.chat or {}),
+                    **strip_chat_file_owners(chat_item.chat or {}),
                     'history': {
                         'messages': await ChatMessages.get_messages_map_by_chat_id(id, db=session) or {},
                         'currentId': chat_item.current_message_id,

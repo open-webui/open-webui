@@ -8,6 +8,7 @@ from open_webui.utils.machines import normalize_machine_id
 from open_webui.models.chat_messages import ChatMessages
 from open_webui.models.chats import Chats
 from open_webui.utils.auth import decode_token
+from open_webui.utils.misc import strip_chat_file_owners
 
 
 def model_id(state):
@@ -34,7 +35,7 @@ async def ensure_chat_selections(chat):
         if row is None:
             return chat
         # Check missing fields under the lock so concurrent selection changes win.
-        data = normalize_machine_id(dict(row.chat or {}))
+        data = normalize_machine_id(strip_chat_file_owners(row.chat or {}))
         data.setdefault('models', [model_id(state)])
         data.setdefault('machine_id', state['machine_id'])
         if data['machine_id'] == state['machine_id']:
