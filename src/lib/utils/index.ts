@@ -2459,6 +2459,20 @@ export const sanitizeSvg = (svg: string): string => {
 	}
 };
 
+/** Object URLs run on our origin, so a preview must not keep a content type that can execute. */
+export const toPreviewBlob = async (blob: Blob): Promise<Blob> => {
+	const type = blob.type.split(';')[0].trim().toLowerCase();
+	if (type === 'image/svg+xml') {
+		const svg = new DOMParser()
+			.parseFromString(sanitizeSvg(await blob.text()), 'text/html')
+			.querySelector('svg');
+		if (svg) return new Blob([new XMLSerializer().serializeToString(svg)], { type });
+	}
+	return /^(image|video|audio)\/(?!.*xml)/.test(type)
+		? blob
+		: new Blob([blob], { type: 'application/octet-stream' });
+};
+
 /** Reduces document HTML to its content. Render it with `scopedHtml` when it keeps its style sheets. */
 export const sanitizeDocument = (html: string, keepStyles = false): string => {
 	const disableControls = (node: Element) => {

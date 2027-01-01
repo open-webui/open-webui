@@ -47,7 +47,7 @@
 		type MachineCwd
 	} from '$lib/apis/machines';
 	import { isFolderSessionId, isSavedChatId, isTemporaryChatId } from '$lib/utils/chatId';
-	import { copyToClipboard } from '$lib/utils';
+	import { copyToClipboard, toPreviewBlob } from '$lib/utils';
 	import { normalizeDocumentTargetPage } from '$lib/utils/documentPreview';
 
 	import Spinner from '../common/Spinner.svelte';
@@ -1446,13 +1446,13 @@
 		} as any;
 		if (isImage(filePath)) {
 			const result = await downloadFileBlob(machine, filePath);
-			if (result) next.fileImageUrl = URL.createObjectURL(result.blob);
+			if (result) next.fileImageUrl = URL.createObjectURL(await toPreviewBlob(result.blob));
 		} else if (isVideo(filePath)) {
 			const result = await downloadFileBlob(machine, filePath);
-			if (result) next.fileVideoUrl = URL.createObjectURL(result.blob);
+			if (result) next.fileVideoUrl = URL.createObjectURL(await toPreviewBlob(result.blob));
 		} else if (isAudio(filePath)) {
 			const result = await downloadFileBlob(machine, filePath);
-			if (result) next.fileAudioUrl = URL.createObjectURL(result.blob);
+			if (result) next.fileAudioUrl = URL.createObjectURL(await toPreviewBlob(result.blob));
 		} else if (isPdf(filePath)) {
 			const result = await downloadFileBlob(machine, filePath);
 			if (result) next.filePdfData = await result.blob.arrayBuffer();

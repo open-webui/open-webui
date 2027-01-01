@@ -15,6 +15,7 @@
 	import FilePreview from '$lib/components/chat/FileNav/FilePreview.svelte';
 	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
 	import { fileIconName } from '$lib/components/chat/FileNav/fileIcon';
+	import { toPreviewBlob } from '$lib/utils';
 	import { normalizeDocumentTargetPage } from '$lib/utils/documentPreview';
 
 	export let item: any;
@@ -131,7 +132,7 @@
 			if (isImage(path) || isVideo(path) || isAudio(path)) {
 				const result = await blobForPreview();
 				if (!result) throw new Error(t('Preview failed'));
-				const url = URL.createObjectURL(result.blob);
+				const url = URL.createObjectURL(await toPreviewBlob(result.blob));
 				objectUrls = [...objectUrls, url];
 				if (isImage(path)) fileImageUrl = url;
 				else if (isVideo(path)) fileVideoUrl = url;

@@ -18,6 +18,7 @@
 	import MarkdownDocument, { resolveDocumentPath } from './MarkdownDocument.svelte';
 	import KatexRenderer from '../Messages/Markdown/KatexRenderer.svelte';
 	import markedKatexExtension from '$lib/utils/marked/katex-extension';
+	import { toPreviewBlob } from '$lib/utils';
 	import { emptyTaskExtension } from '$lib/utils/marked/empty-task-extension';
 
 	export let value = '';
@@ -273,11 +274,12 @@
 			try {
 				for (const file of files) {
 					if (current !== generation || currentEditor.isDestroyed || readOnly) break;
+					const blob = await toPreviewBlob(file);
 					const result = await uploadNewFileToMachine(capturedTarget!, directory, file);
 					if (current !== generation || currentEditor.isDestroyed || readOnly) break;
 					if (!result) throw new Error($i18n.t('Failed to upload file.'));
 					const name = result.path.split('/').pop()!;
-					const url = URL.createObjectURL(file);
+					const url = URL.createObjectURL(blob);
 					images.set(
 						url,
 						`./${encodeURIComponent(name).replace(/[()]/g, (char) => '%' + char.charCodeAt(0).toString(16))}`
@@ -320,8 +322,9 @@
 				if (!file || !target?.baseUrl) return;
 				try {
 					const result = await downloadFileBlob(target, file);
-					if (!result || current !== generation) return;
-					const url = URL.createObjectURL(result.blob);
+					const blob = result && (await toPreviewBlob(result.blob));
+					if (!blob || current !== generation) return;
+					const url = URL.createObjectURL(blob);
 					images.set(url, reference);
 					image.src = url;
 				} catch {

@@ -2,6 +2,7 @@
 	import type { MachineTarget } from '$lib/apis/machines';
 	export let target: MachineTarget | null = null;
 	import { downloadFileBlob, type FileEntry } from '$lib/apis/machines';
+	import { toPreviewBlob } from '$lib/utils';
 	import { fileIconName } from './fileIcon';
 	import Icon from './Icon.svelte';
 
@@ -33,9 +34,10 @@
 			if (!observations.some((item) => item.isIntersecting)) return;
 			observer.disconnect();
 			void downloadFileBlob(target, path, controller.signal)
-				.then((result) => {
-					if (disposed || !result) return;
-					objectUrl = URL.createObjectURL(result.blob);
+				.then((result) => result && toPreviewBlob(result.blob))
+				.then((blob) => {
+					if (disposed || !blob) return;
+					objectUrl = URL.createObjectURL(blob);
 					imageUrl = objectUrl;
 				})
 				.catch(() => {

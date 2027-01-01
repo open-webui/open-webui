@@ -45,7 +45,7 @@
 	import { writable } from 'svelte/store';
 	import { v4 as uuidv4 } from 'uuid';
 	import { downloadFileBlob } from '$lib/apis/machines';
-	import { sanitizeDocument } from '$lib/utils';
+	import { sanitizeDocument, toPreviewBlob } from '$lib/utils';
 	import MarkdownTokens from '../Messages/Markdown/MarkdownTokens.svelte';
 	import type { Token, Tokens } from 'marked';
 	import { toast } from 'svelte-sonner';
@@ -76,9 +76,10 @@
 			const current = generation;
 			urls.set(
 				file,
-				downloadFileBlob(target, file).then((result) => {
-					if (!result || current !== generation) return null;
-					const url = URL.createObjectURL(result.blob);
+				downloadFileBlob(target, file).then(async (result) => {
+					const blob = result && (await toPreviewBlob(result.blob));
+					if (!blob || current !== generation) return null;
+					const url = URL.createObjectURL(blob);
 					objectUrls.push(url);
 					return url;
 				})
