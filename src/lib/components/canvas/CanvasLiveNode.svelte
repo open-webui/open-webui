@@ -34,6 +34,7 @@
 	let preview: CanvasFilePreview | undefined;
 	// A table or a page is edited as the text it is made of.
 	let source = false;
+	let editableInPlace = false;
 	// A page takes the pointer only while it is used, so the canvas can be moved and zoomed over it; its title still
 	// moves it then.
 	let using = false;
@@ -168,13 +169,16 @@
 					? ''
 					: 'opacity-0'}"
 			>
-				{#if canvas.canEdit && (isDrawnText(node.name ?? '') || isMarkdownFile(node.name ?? ''))}
+				{#if canvas.canEdit && (editableInPlace || isDrawnText(node.name ?? '') || isMarkdownFile(node.name ?? ''))}
 					<Tooltip content={source ? $i18n.t('Preview') : $i18n.t('Edit')}>
 						<button
 							type="button"
 							class="nodrag flex size-5 items-center justify-center rounded-md bg-base-900/80 text-white"
 							aria-label={source ? $i18n.t('Preview') : $i18n.t('Edit')}
-							on:click={() => (source = !source)}
+							on:click={() => {
+								left = false;
+								if (!editableInPlace) source = !source;
+							}}
 						>
 							{#if source}<Eye className="size-3" />{:else}<Pencil className="size-3" />{/if}
 						</button>
@@ -210,6 +214,7 @@
 			{:else if started && stored}
 				<CanvasFilePreview
 					bind:this={preview}
+					bind:editableInPlace
 					{id}
 					file={stored}
 					name={node.name ?? ''}

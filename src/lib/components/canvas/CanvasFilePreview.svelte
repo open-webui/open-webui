@@ -35,12 +35,17 @@
 	export let using = false;
 	/** A file shown as a page or a table is shown as its text, to edit it. */
 	export let source = false;
+	export let editableInPlace = false;
 
 	const i18n: typeof i18nType = getContext('i18n');
 	const canvas = getContext<CanvasContext>('canvas');
 
 	let preview: LoadedPreview | null = null;
 	let loading = true;
+	$: editableInPlace =
+		extensionOf(name) === 'xlsx'
+			? !!preview?.excelWorkbook
+			: preview?.fileContent !== undefined && !isDrawnText(name) && !isMarkdownFile(name);
 	let loaded: Promise<void> = Promise.resolve();
 
 	// A 3D model runs, or shows the last picture of itself.
