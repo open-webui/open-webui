@@ -125,7 +125,7 @@ python3-saml==1.16.0
 ## Trace
 opentelemetry-api==1.45.2
 opentelemetry-sdk==1.45.2
-opentelemetry-exporter-otlp==1.45.2
+opentelemetry-exporter-otlp==1.46.2
 opentelemetry-instrumentation==0.66b2
 opentelemetry-instrumentation-fastapi==0.66b2
 opentelemetry-instrumentation-sqlalchemy==0.66b2
