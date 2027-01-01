@@ -487,27 +487,6 @@ class FeedbackTable:
 
             return FeedbackListResponse(items=feedbacks, total=total)
 
-    async def update_feedback_by_id(
-        self, id: str, form_data: FeedbackForm, db: Optional[AsyncSession] = None
-    ) -> Optional[FeedbackModel]:
-        async with get_async_db_context(db) as db:
-            result = await db.execute(select(Feedback).filter_by(id=id))
-            feedback = result.scalars().first()
-            if not feedback:
-                return None
-
-            if form_data.data:
-                feedback.data = form_data.data.model_dump()
-            if form_data.meta:
-                feedback.meta = form_data.meta
-            if form_data.snapshot:
-                feedback.snapshot = form_data.snapshot.model_dump()
-
-            feedback.updated_at = int(time.time())
-
-            await db.commit()
-            return FeedbackModel.model_validate(feedback)
-
     async def update_feedback_by_id_and_user_id(
         self,
         id: str,
