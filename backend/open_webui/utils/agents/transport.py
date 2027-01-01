@@ -3,6 +3,7 @@
 import asyncio
 import contextlib
 import json
+import re
 import time
 
 import aiohttp
@@ -10,6 +11,8 @@ from fastapi import HTTPException
 
 from open_webui.env import AIOHTTP_CLIENT_SESSION_TOOL_SERVER_SSL
 from open_webui.utils.machines import get_machine_client, get_machine_url, resolve_machine_connection
+
+AGENT_ID_RE = re.compile(r'^[A-Za-z0-9_-][^/\\?#%\s]*$')
 
 
 class MachineTransport:
@@ -59,8 +62,13 @@ class MachineTransport:
                 return data
 
     async def start(self, provider, options):
+        if not isinstance(provider, str) or not AGENT_ID_RE.fullmatch(provider):
+            raise ValueError('Invalid agent provider')
         session = await self.request('POST', f'/agents/{provider}/sessions', options)
-        self.session_id = session['id']
+        session_id = session.get('id') if isinstance(session, dict) else None
+        if not isinstance(session_id, str) or not AGENT_ID_RE.fullmatch(session_id):
+            raise ValueError('Invalid agent session ID')
+        self.session_id = session_id
         self.task = asyncio.create_task(self._pump())
         return session
 

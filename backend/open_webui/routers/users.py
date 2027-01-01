@@ -545,6 +545,8 @@ async def update_user_settings_by_session_user(
     db: AsyncSession = Depends(get_async_session),
 ):
     updated_user_settings = form_data.model_dump(exclude_unset=True)
+    updated_user_settings.pop('functions', None)
+    updated_user_settings.pop('tools', None)
     ui_settings = updated_user_settings.get('ui')
 
     if isinstance(ui_settings, dict):

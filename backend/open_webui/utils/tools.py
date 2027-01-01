@@ -23,7 +23,7 @@ from typing import (
     get_origin,
     get_type_hints,
 )
-from urllib.parse import quote, urlencode
+from urllib.parse import quote, unquote, urlencode, urlsplit
 
 import aiohttp
 import yaml
@@ -2403,9 +2403,20 @@ async def execute_tool_server(
                         continue
                     query_params[param_name] = value
 
+        if not isinstance(route_path, str) or not route_path.startswith('/'):
+            raise Exception('Invalid tool server route path')
         final_url = f'{url.rstrip("/")}{route_path}'
         for key, value in path_params.items():
             final_url = final_url.replace(f'{{{key}}}', quote(str(value), safe=''))
+        path = urlsplit(final_url).path
+        for _ in range(8):
+            decoded = unquote(path)
+            if decoded == path:
+                break
+            path = decoded
+        path = path.replace('\t', '').replace('\r', '').replace('\n', '')
+        if '..' in path.replace('\\', '/').split('/'):
+            raise Exception('Invalid tool server route path')
 
         if query_params:
             final_url = f'{final_url}?{urlencode(query_params, doseq=True)}'
