@@ -86,8 +86,6 @@
 	const loadChats = async () => {
 		if (!model?.id) return;
 		chatListLoading = true;
-		chatList = [];
-		allChatsLoaded = false;
 		try {
 			const res = await getModelChats(
 				getAccessToken(),

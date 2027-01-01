@@ -75,13 +75,13 @@
 		searchController?.abort();
 		searchController = new AbortController();
 		const { signal } = searchController;
-		chatListLoading = false;
+		chatListLoading = true;
 		page = 1;
-		chatList = null;
 		const res = await getArchivedChatList(getAccessToken(), page, getFilter(), signal);
 		if (signal.aborted) return;
 		chatList = res;
 		allChatsLoaded = (chatList ?? []).length === 0;
+		chatListLoading = false;
 		const count = await getArchivedChatCount(getAccessToken());
 		if (!signal.aborted) chatCount = count;
 	};

@@ -13,6 +13,9 @@
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 	type SortKey = 'title' | 'updated_at' | 'user_name';
 
+	let chatListElement: HTMLDivElement;
+	$: (orderBy, direction, chatListElement?.scrollTo(0, 0));
+
 	export let chatList: Array<{
 		id: string;
 		title: string;
@@ -113,7 +116,7 @@
 			{/if}
 		</div>
 	{/if}
-	<div class="max-h-[22rem] overflow-y-scroll">
+	<div bind:this={chatListElement} class="max-h-[22rem] overflow-y-scroll">
 		{#if loading && (!chatList || chatList.length === 0)}
 			<div class="flex justify-center py-8">
 				<Spinner />

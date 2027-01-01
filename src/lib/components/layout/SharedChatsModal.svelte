@@ -55,14 +55,14 @@
 		searchController = new AbortController();
 		const { signal } = searchController;
 		page = 1;
-		chatList = null;
-		chatListLoading = false;
+		chatListLoading = true;
 
 		const loadChats = async () => {
 			const res = await getSharedChatList(getAccessToken(), page, filter, signal);
 			if (signal.aborted) return;
 			chatList = res;
 			allChatsLoaded = (chatList ?? []).length === 0;
+			chatListLoading = false;
 		};
 
 		if (query === '') {
@@ -119,6 +119,7 @@
 	};
 
 	$: if (show) {
+		chatList = null;
 		searchHandler();
 	} else {
 		cancelSearch();
