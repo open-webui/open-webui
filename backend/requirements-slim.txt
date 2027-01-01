@@ -79,7 +79,7 @@ psycopg2-binary==2.9.12
 pgvector==0.4.2
 
 ## File storage
-boto3==1.42.62
+boto3==1.45.9
 
 ## LDAP
 ldap3==2.9.1
