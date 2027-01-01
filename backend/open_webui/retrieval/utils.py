@@ -1375,14 +1375,12 @@ async def has_access_to_collection(collection_name: str, user: UserModel, access
     """Require access to every recognized collection, preserving the policy for unknown names."""
     has_authorized_collection = False
     for resolved_name in resolve_collection_names(collection_name):
-        if resolved_name == 'knowledge-bases':
+        if resolved_name == 'knowledge-bases' or resolved_name.startswith('user-memory-'):
             return False
         if resolved_name.startswith('file-'):
             has_access = await has_access_to_file(
                 file_id=resolved_name[len('file-') :], access_type=access_type, user=user
             )
-        elif resolved_name.startswith('user-memory-'):
-            has_access = resolved_name == f'user-memory-{user.id}'
         elif resolved_name.startswith('web-search-'):
             has_access = resolved_name.startswith(f'web-search-{user.id}-')
         else:
@@ -1409,7 +1407,7 @@ async def filter_accessible_collections(
 
       - any name with characters outside [A-Za-z0-9_-] → rejected
       - file-*          → validated via has_access_to_file
-      - user-memory-*   → must match user's own memory collection
+      - user-memory-*   → always denied (accessed via memory routes)
       - web-search-*    → ephemeral per-query collections, owner-bound to web-search-{user.id}-*
       - knowledge-bases → always denied (system meta-collection)
       - everything else → if the name matches a knowledge base, validated
