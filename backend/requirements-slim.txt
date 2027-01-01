@@ -67,7 +67,7 @@ validators==0.35.0
 
 pillow==13.0.0
 
-youtube-transcript-api==1.2.4
+youtube-transcript-api==1.2.6
 
 azure-ai-documentintelligence==1.0.2
 azure-identity==1.25.3
