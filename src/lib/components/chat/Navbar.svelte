@@ -46,6 +46,7 @@
 	export let chat: any;
 	export let history: any;
 	export let title = '';
+	export let loading: boolean = false;
 	export let tabbed = false;
 	export let tabTitleEditor: Snippet | undefined = undefined;
 	export let tabActions: Snippet | undefined = undefined;
@@ -71,7 +72,7 @@
 
 {#snippet renderTemporaryChatToggle()}
 	{#if $user?.role === 'user' ? ($user?.permissions?.chat?.temporary ?? true) && !($user?.permissions?.chat?.temporary_enforced ?? false) : true}
-		{#if !chat?.id}
+		{#if !loading && !chat?.id}
 			<Tooltip content={$i18n.t(`Temporary Chat`)}>
 				<button
 					class="flex size-6 cursor-pointer items-center justify-center high-contrast:max-md:in-[nav]:size-9 rounded-lg text-base-500 transition-colors hover:text-base-700 dark:text-base-400 dark:hover:text-base-200"
@@ -93,18 +94,20 @@
 
 {#snippet renderTabBarActions()}
 	{@render renderTemporaryChatToggle()}
-	{#if liveParticipants.length > 0}
+	{#if !loading && liveParticipants.length > 0}
 		<div class="flex h-6 shrink-0 items-center px-1">
 			<ChatParticipants participants={liveParticipants} mode="presence" avatarClass="size-4" />
 		</div>
 	{/if}
-	{@render chatStatus?.()}
-	{@render saveChat?.()}
+	{#if !loading}
+		{@render chatStatus?.()}
+		{@render saveChat?.()}
+	{/if}
 {/snippet}
 
 {#snippet renderChatActions()}
 	{#if !tabbed}{@render renderTemporaryChatToggle()}{/if}
-	{#if $mobile && !$temporaryChat && chat && chat.id}
+	{#if $mobile && (loading || (!$temporaryChat && chat?.id))}
 		<Tooltip content={$i18n.t('New Chat')}>
 			<button
 				class="flex size-6 {$showSidebar
@@ -120,14 +123,16 @@
 		</Tooltip>
 	{/if}
 
-	{#if !tabbed && liveParticipants.length > 0}
+	{#if !tabbed && !loading && liveParticipants.length > 0}
 		<div class="flex h-6 shrink-0 items-center px-1">
 			<ChatParticipants participants={liveParticipants} mode="presence" avatarClass="size-4" />
 		</div>
 	{/if}
 
-	{#if !tabbed}{@render chatStatus?.()}{@render saveChat?.()}{/if}
-	{@render chatMenu?.()}
+	{#if !loading}
+		{#if !tabbed}{@render chatStatus?.()}{@render saveChat?.()}{/if}
+		{@render chatMenu?.()}
+	{/if}
 {/snippet}
 
 <button
@@ -151,7 +156,7 @@
 	<div class:hidden={tabbed} class="flex items-center w-full {$mobile ? 'px-1.5' : 'ps-1.5 pe-1'}">
 		<div
 			id="navbar-bg-gradient-to-b"
-			class="{chat?.id
+			class="{!loading && chat?.id
 				? 'visible'
 				: 'invisible'} bg-linear-to-b via-40% to-97% from-base-0/90 via-base-0/50 to-transparent dark:from-base-900/90 dark:via-base-900/50 dark:to-transparent pointer-events-none absolute inset-0 -bottom-10 z-[-1]"
 		></div>
@@ -185,7 +190,7 @@
 						? 'ms-1'
 						: ''}"
 				>
-					{#if chat?.id}
+					{#if !loading && chat?.id}
 						<div class="flex max-w-full min-w-0 items-center gap-2 me-2">
 							{#if tabTitleEditor && !tabbed}
 								{@render tabTitleEditor()}
@@ -212,7 +217,7 @@
 							{/if}
 						</div>
 					{:else}
-						<h1 class="sr-only">{$i18n.t('New Chat')}</h1>
+						{#if !loading}<h1 class="sr-only">{$i18n.t('New Chat')}</h1>{/if}
 						<div class="pointer-events-none invisible flex max-w-full min-w-0 items-center gap-2">
 							<div
 								class="min-w-0 truncate md:py-1 text-start text-[0.9375rem] font-normal text-base-700 dark:text-base-300"
@@ -228,7 +233,7 @@
 
 					{#if !tabbed}{@render renderChatActions()}{/if}
 
-					{#if history.currentId || $selectedMachineId || $user?.role === 'admin' || ($user?.role === 'user' && ($user.permissions?.chat?.side_chat ?? false))}
+					{#if !loading && (history.currentId || $selectedMachineId || $user?.role === 'admin' || ($user?.role === 'user' && ($user.permissions?.chat?.side_chat ?? false)))}
 						<Tooltip content={$i18n.t('Tabs')}>
 							<button
 								class="flex size-6 cursor-pointer items-center justify-center high-contrast:max-md:in-[nav]:size-9 rounded-lg text-base-500 transition-colors hover:text-base-700 dark:text-base-400 dark:hover:text-base-200"
@@ -245,14 +250,14 @@
 		</div>
 	</div>
 
-	{#if !tabbed && $temporaryChat && isTemporaryChatId($chatId)}
+	{#if !loading && !tabbed && $temporaryChat && isTemporaryChatId($chatId)}
 		<div class=" w-full z-30 text-center">
 			<div class="text-xs text-base-500">{$i18n.t('Temporary Chat')}</div>
 		</div>
 	{/if}
 
 	<div class="absolute top-full start-0 end-0 h-fit">
-		{#if !$selectedFolder && !history.currentId && !$chatId && ($banners.length > 0 || ($config?.license_metadata?.type ?? null) === 'trial' || (($config?.license_metadata?.seats ?? null) !== null && ($config?.user_count ?? 0) > $config?.license_metadata?.seats))}
+		{#if !loading && !$selectedFolder && !history.currentId && !$chatId && ($banners.length > 0 || ($config?.license_metadata?.type ?? null) === 'trial' || (($config?.license_metadata?.seats ?? null) !== null && ($config?.user_count ?? 0) > $config?.license_metadata?.seats))}
 			<div class=" w-full z-30">
 				<div
 					class=" flex flex-col gap-1 w-full max-h-28 overflow-y-auto overscroll-contain md:max-h-none md:overflow-visible"
