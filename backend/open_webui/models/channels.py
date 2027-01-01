@@ -809,12 +809,19 @@ class ChannelTable:
     async def get_channels_by_file_id_and_user_id(
         self, file_id: str, user_id: str, db: Optional[AsyncSession] = None
     ) -> list[ChannelModel]:
+        from open_webui.models.messages import Message
+
         async with get_async_db_context(db) as db:
             # 1. Determine which channels have this file
             result = await db.execute(
                 select(ChannelFile)
                 .join(File, File.id == ChannelFile.file_id)
-                .filter(ChannelFile.file_id == file_id, ChannelFile.user_id == File.user_id)
+                .outerjoin(Message, Message.id == ChannelFile.message_id)
+                .filter(
+                    ChannelFile.file_id == file_id,
+                    ChannelFile.user_id == File.user_id,
+                    or_(ChannelFile.message_id.is_(None), Message.id.is_not(None)),
+                )
             )
             channel_file_rows = result.scalars().all()
             channel_ids = [row.channel_id for row in channel_file_rows]
@@ -1022,6 +1029,7 @@ class ChannelTable:
             from open_webui.models.notifications import delete_notifications
 
             recipients = await delete_notifications(resource_type='channel', resource_ids=[id], db=db)
+            await db.execute(delete(ChannelFile).filter_by(channel_id=id))
             await db.execute(delete(Channel).filter(Channel.id == id))
             await db.commit()
             await emit_changes(recipients)
