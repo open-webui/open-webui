@@ -53,7 +53,7 @@ loguru==0.7.3
 
 # AI libraries
 tiktoken==0.13.0
-mcp==2.3.0
+mcp==2.4.1
 
 openai==2.29.0
 

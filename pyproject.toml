@@ -54,7 +54,7 @@ dependencies = [
     "regex==2026.5.9",
     "snowballstemmer==3.2.1",
     "google-re2==1.1.20251105",
-    "mcp==2.3.0",
+    "mcp==2.4.1",
 
     "openai==2.29.0",
     "anthropic==0.86.0",
