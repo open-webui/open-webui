@@ -1,12 +1,13 @@
-import { getUsageTokenCount } from '$lib/utils';
+import { getUsageTokenCount, isRasterImageContentType } from '$lib/utils';
 
 export type ContextBreakdown = { system: number; tools: number; summary: number };
 
 type ContextMessage = {
+	role?: string;
 	content?: unknown;
 	output?: unknown[];
 	tool_calls?: unknown;
-	files?: unknown[];
+	files?: { url?: string }[];
 	usage?: Record<string, unknown>;
 	info?: { usage?: Record<string, unknown> };
 	id?: string;
@@ -42,17 +43,34 @@ const OUTPUT_METADATA_KEYS = new Set([
 	'tool_type',
 	'started_at',
 	'ended_at',
-	'duration'
+	'duration',
+	'files'
 ]);
 
+const isImage = (item: unknown): boolean => {
+	const { type, content_type } = (item ?? {}) as { type?: string; content_type?: string };
+	return type === 'image' || type === 'input_image' || isRasterImageContentType(content_type);
+};
+
+const estimatePartsTokens = (parts: unknown[]): number =>
+	parts.reduce<number>((total, part) => {
+		// Rough estimate, same as the backend; actual tokens vary by model and image size.
+		if (isImage(part)) return total + 2000;
+		return total + estimateTokens((part as { text?: string })?.text || part);
+	}, 0);
+
 const estimateOutputTokens = (output: unknown[]): number =>
-	estimateTokens(
-		output.map((item) =>
-			item && typeof item === 'object'
-				? Object.fromEntries(Object.entries(item).filter(([key]) => !OUTPUT_METADATA_KEYS.has(key)))
-				: item
-		)
-	);
+	output.reduce<number>((total, item) => {
+		if (!item || typeof item !== 'object') return total + estimateTokens(item);
+		const sent = Object.fromEntries(
+			Object.entries(item).filter(([key]) => !OUTPUT_METADATA_KEYS.has(key))
+		);
+		if (Array.isArray(sent.output)) {
+			total += estimatePartsTokens(sent.output);
+			delete sent.output;
+		}
+		return total + estimateTokens(sent);
+	}, 0);
 
 export const estimateMessagesTokens = (messages: ContextMessage[]): number =>
 	messages.reduce((total, message) => {
@@ -61,9 +79,15 @@ export const estimateMessagesTokens = (messages: ContextMessage[]): number =>
 		next += message.output?.length
 			? estimateOutputTokens(message.output)
 			: estimateTokens(message.content) + estimateTokens(message.tool_calls);
-		if (message.files?.length) {
+		let files = message.files ?? [];
+		if (message.role === 'user') {
+			// Images are sent as image parts, not file tags. Without a URL they are not sent.
+			next += estimatePartsTokens(files.filter((file) => isImage(file) && file.url));
+			files = files.filter((file) => !isImage(file));
+		}
+		if (files.length) {
 			next += estimateTokens(
-				JSON.stringify(message.files).replace(/data:[\w/+.;=%-]*;base64,[A-Za-z0-9+/=]*/g, '')
+				JSON.stringify(files).replace(/data:[\w/+.;=%-]*;base64,[A-Za-z0-9+/=]*/g, '')
 			);
 		}
 		return next;

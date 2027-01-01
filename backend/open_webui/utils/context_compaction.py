@@ -20,6 +20,7 @@ from open_webui.utils.misc import (
     get_system_message,
     get_system_prompt_from_message,
     is_empty_reply,
+    is_raster_image_content_type,
 )
 from open_webui.utils.payload import apply_params_to_form_data
 from open_webui.utils.task import (
@@ -44,6 +45,7 @@ OUTPUT_METADATA_KEYS = {
     'started_at',
     'ended_at',
     'duration',
+    'files',
 }
 
 DEFAULT_CONTEXT_COMPACTION_PROMPT = """### Previous Summary:
@@ -628,25 +630,44 @@ def _response_text(response: Any) -> str:
     return '\n'.join(part for part in parts if part)
 
 
+def _is_image(item: Any) -> bool:
+    return isinstance(item, dict) and (
+        item.get('type') in {'image', 'image_url', 'input_image'}
+        or is_raster_image_content_type(item.get('content_type'))
+    )
+
+
+def _estimate_parts_tokens(parts: list) -> int:
+    total = 0
+    for part in parts:
+        if not isinstance(part, dict):
+            total += _estimate_tokens(part)
+        elif _is_image(part) or part.get('type') in {'input_audio', 'video_url'}:
+            # Rough estimate; actual tokens vary by model and media size.
+            total += 2000
+        else:
+            total += _estimate_tokens(part.get('text') or part.get('content') or part)
+    return total
+
+
 def _estimate_messages_tokens(messages: list[dict]) -> int:
     total = 0
     for message in messages:
         total += 4
         content = message.get('content')
         if isinstance(content, list):
-            for item in content:
-                if not isinstance(item, dict):
-                    total += _estimate_tokens(item)
-                elif item.get('type') in {'image', 'image_url', 'input_audio', 'video_url'}:
-                    total += 1000
-                else:
-                    total += _estimate_tokens(item.get('text') or item.get('content') or item)
+            total += _estimate_parts_tokens(content)
         else:
             total += _estimate_tokens(content)
 
         total += _estimate_output_tokens(message.get('output'))
         total += _estimate_tokens(message.get('tool_calls'))
-        files = message.get('files')
+        files = message.get('files') or []
+        if message.get('role') == 'user':
+            # Images are sent as image_url parts, which list content already has. Without a URL they are not sent.
+            if not isinstance(content, list):
+                total += _estimate_parts_tokens([file for file in files if _is_image(file) and file.get('url')])
+            files = [file for file in files if not _is_image(file)]
         if files:
             # Inline data is not part of the file tags sent to the model.
             total += _estimate_tokens(BASE64_DATA_URI_RE.sub('', JSONCodec.dumps(files, ensure_ascii=False)))
@@ -654,15 +675,14 @@ def _estimate_messages_tokens(messages: list[dict]) -> int:
 
 
 def _estimate_output_tokens(output: list | None) -> int:
-    return _estimate_tokens(
-        [
-            {key: value for key, value in item.items() if key not in OUTPUT_METADATA_KEYS}
-            if isinstance(item, dict)
-            else item
-            for item in output or []
-        ]
-        or None
-    )
+    total = 0
+    for item in output or []:
+        if isinstance(item, dict):
+            item = {key: value for key, value in item.items() if key not in OUTPUT_METADATA_KEYS}
+            if isinstance(item.get('output'), list):
+                total += _estimate_parts_tokens(item.pop('output'))
+        total += _estimate_tokens(item)
+    return total
 
 
 def _estimate_tokens(value: Any) -> int:
