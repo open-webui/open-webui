@@ -13,7 +13,7 @@ workflows:
         - 'actions/github-script@v8.0.0'
         - 'actions/upload-artifact@v4.6.2'
         - 'docker/build-push-action@v5.4.0'
-        - 'docker/login-action@v3.7.0'
+        - 'docker/login-action@v4.8.0'
         - 'docker/metadata-action@v5.10.0'
         - 'docker/setup-buildx-action@v3.12.0'
         - 'docker/setup-qemu-action@v3.7.0'
@@ -82,9 +82,9 @@ dependencies:
         commit: 'sha1-ca052bb54ab0790a636c9b5f226502c73d547a25'
         owner_id: 5429470
         repo_id: 241092383
-    'docker/login-action@v3.7.0':
-        ref: 'v3.7.0'
-        commit: 'sha1-c94ce9fb468520275223c153574b00df6fe4bcc9'
+    'docker/login-action@v4.8.0':
+        ref: 'v4.8.0'
+        commit: 'sha1-8aa5831fb8d48d8f76594c7ddde61ae58019f550'
         owner_id: 5429470
         repo_id: 287743349
     'docker/metadata-action@v5.10.0':
