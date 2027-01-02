@@ -1475,16 +1475,25 @@ def get_tool_specs(tool_module: object) -> list[dict]:
 # Valid HTTP methods per OpenAPI 3.x – used to skip extension keys (x-*)
 # and non-operation path-item fields (summary, description, servers, parameters).
 OPENAPI_HTTP_METHODS = {'get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'}
+MAX_TOOL_SERVER_SPEC_BYTES = 16 * 1024 * 1024
 
 
-def resolve_schema(schema, components, resolved_schemas=None):
+def resolve_schema(schema, components, resolved_schemas=None, budget: list[int] | None = None):
     """
     Recursively resolves a JSON schema using OpenAPI components.
     """
-    if not schema:
+    if budget is None:
+        budget = [MAX_TOOL_SERVER_SPEC_BYTES]
+
+    if not isinstance(schema, dict) or not schema:
         return {}
 
-    if resolved_schemas is None:
+    budget[0] -= 64
+    if budget[0] <= 0:
+        raise ValueError('Tool server spec is too large')
+
+    is_root = resolved_schemas is None
+    if is_root:
         resolved_schemas = set()
 
     if '$ref' in schema:
@@ -1500,23 +1509,32 @@ def resolve_schema(schema, components, resolved_schemas=None):
         for part in ref_parts[1:]:  # Skip the initial 'components'
             resolved = resolved.get(part, {})
         # Per-path visited set so sibling refs to the same schema still resolve
-        return resolve_schema(resolved, components, resolved_schemas | {schema_name})
+        if isinstance(resolved, dict) and resolved:
+            budget[0] -= len(json.dumps(resolved, default=str))
+            if budget[0] <= 0:
+                raise ValueError('Tool server spec is too large')
+        return resolve_schema(resolved, components, resolved_schemas | {schema_name}, budget)
+
+    if is_root:
+        budget[0] -= len(json.dumps(schema, default=str))
+        if budget[0] <= 0:
+            raise ValueError('Tool server spec is too large')
 
     resolved_schema = copy.deepcopy(schema)
 
     # Recursively resolve inner schemas
     if 'properties' in resolved_schema:
         for prop, prop_schema in resolved_schema['properties'].items():
-            resolved_schema['properties'][prop] = resolve_schema(prop_schema, components, resolved_schemas)
+            resolved_schema['properties'][prop] = resolve_schema(prop_schema, components, resolved_schemas, budget)
 
     if 'items' in resolved_schema:
-        resolved_schema['items'] = resolve_schema(resolved_schema['items'], components, resolved_schemas)
+        resolved_schema['items'] = resolve_schema(resolved_schema['items'], components, resolved_schemas, budget)
 
     # Resolve composition keywords (oneOf, anyOf, allOf) which may contain $ref
     for keyword in ('oneOf', 'anyOf', 'allOf'):
         if keyword in resolved_schema and isinstance(resolved_schema[keyword], list):
             resolved_schema[keyword] = [
-                resolve_schema(inner, components, resolved_schemas) for inner in resolved_schema[keyword]
+                resolve_schema(inner, components, resolved_schemas, budget) for inner in resolved_schema[keyword]
             ]
 
     return resolved_schema
@@ -1533,6 +1551,7 @@ def convert_openapi_to_tool_payload(openapi_spec):
         list: A list of tool payloads.
     """
     tool_payload = []
+    budget = [MAX_TOOL_SERVER_SPEC_BYTES]
 
     for path, methods in openapi_spec.get('paths', {}).items():
         if not isinstance(methods, dict):
@@ -1584,7 +1603,7 @@ def convert_openapi_to_tool_payload(openapi_spec):
                     if param_schema.get('enum') and isinstance(param_schema.get('enum'), list):
                         description += f'. Possible values: {", ".join(str(v) for v in param_schema.get("enum"))}'
                     param_property = {
-                        **resolve_schema(param_schema, openapi_spec.get('components', {})),
+                        **resolve_schema(param_schema, openapi_spec.get('components', {}), budget=budget),
                         'description': description,
                     }
 
@@ -1601,7 +1620,7 @@ def convert_openapi_to_tool_payload(openapi_spec):
                     content = request_body.get('content', {})
                     json_schema = content.get('application/json', {}).get('schema')
                     if json_schema:
-                        resolved_schema = resolve_schema(json_schema, openapi_spec.get('components', {}))
+                        resolved_schema = resolve_schema(json_schema, openapi_spec.get('components', {}), budget=budget)
 
                         if resolved_schema.get('properties'):
                             tool['parameters']['properties'].update(resolved_schema['properties'])
@@ -2119,6 +2138,56 @@ async def get_machine_tools(
     return tools_dict, system_prompt
 
 
+class _ToolServerSpecLoader(yaml.SafeLoader):
+    def flatten_mapping(self, node: yaml.MappingNode, _seen: set[int] | None = None) -> None:
+        seen = set() if _seen is None else _seen
+        if id(node) in seen:
+            raise ValueError('Tool server spec is too large')
+        seen.add(id(node))
+        size = len(node.value)
+        for key, value in node.value:
+            if key.tag != 'tag:yaml.org,2002:merge':
+                continue
+            for part in value.value if isinstance(value, yaml.SequenceNode) else [value]:
+                if isinstance(part, yaml.MappingNode):
+                    self.flatten_mapping(part, seen)
+                    size += len(part.value)
+                    if size > 10_000:
+                        raise ValueError('Tool server spec is too large')
+        seen.discard(id(node))
+        super().flatten_mapping(node)
+
+
+def _check_expanded_size(obj: Any, limit: int = MAX_TOOL_SERVER_SPEC_BYTES) -> None:
+    sizes: dict[int, int] = {}
+    stack = [(obj, False)]
+    visiting: set[int] = set()
+    while stack:
+        current, expanded = stack.pop()
+        obj_id = id(current)
+        if obj_id in sizes:
+            continue
+        if isinstance(current, dict):
+            children = [child for pair in current.items() for child in pair]
+        elif isinstance(current, (list, tuple, set)):
+            children = list(current)
+        else:
+            sizes[obj_id] = len(current.encode('utf-8')) if isinstance(current, str) else len(str(current))
+            continue
+        if not expanded:
+            if obj_id in visiting:
+                continue
+            visiting.add(obj_id)
+            stack.append((current, True))
+            stack.extend((child, False) for child in children if id(child) not in sizes and id(child) not in visiting)
+        else:
+            visiting.discard(obj_id)
+            total = min(64 + sum(sizes.get(id(child), 0) for child in children), limit + 1)
+            if total > limit:
+                raise ValueError('Tool server spec is too large')
+            sizes[obj_id] = total
+
+
 async def get_tool_server_data(
     url: str, headers: dict | None, service: str = 'open_terminal', user_id: str | None = None
 ) -> dict[str, Any]:
@@ -2140,21 +2209,26 @@ async def get_tool_server_data(
             url, user_id or _headers.get('X-User-Id'), service=service, timeout=timeout, trust_env=True
         ) as session:
             async with session.get(url, headers=_headers, ssl=AIOHTTP_CLIENT_SESSION_TOOL_SERVER_SSL) as response:
+                raw = bytearray()
+                async for chunk in response.content.iter_chunked(64 * 1024):
+                    if len(raw) + len(chunk) > MAX_TOOL_SERVER_SPEC_BYTES:
+                        raise ValueError('Tool server spec is too large')
+                    raw.extend(chunk)
+                text_content = raw.decode(getattr(response, 'charset', None) or 'utf-8', errors='replace')
                 if response.status != 200:
-                    error_body = await response.json()
-                    raise Exception(error_body)
-
-                text_content = await response.text()
+                    raise Exception(JSONCodec.loads(text_content))
 
                 # Check if URL ends with .yaml or .yml to determine format
                 if url.lower().endswith(('.yaml', '.yml')):
-                    res = yaml.safe_load(text_content)
+                    res = await asyncio.to_thread(yaml.load, text_content, Loader=_ToolServerSpecLoader)
+                    await asyncio.to_thread(_check_expanded_size, res)
                 else:
                     try:
-                        res = JSONCodec.loads(text_content)
+                        res = await asyncio.to_thread(JSONCodec.loads, text_content)
                     except JSONCodec.JSONDecodeError:
                         # Fall back to YAML for non-.yml URLs that aren't valid JSON
-                        res = yaml.safe_load(text_content)
+                        res = await asyncio.to_thread(yaml.load, text_content, Loader=_ToolServerSpecLoader)
+                        await asyncio.to_thread(_check_expanded_size, res)
 
     except (aiohttp.ClientConnectionError, TimeoutError) as err:
         error = str(err) or type(err).__name__
@@ -2287,10 +2361,16 @@ async def get_tool_servers_data(servers: list[dict[str, Any]]) -> list[dict[str,
             log.warning(f"Invalid OpenAPI spec from {url}: missing 'paths'")
             continue
 
+        try:
+            specs = await asyncio.to_thread(convert_openapi_to_tool_payload, response)
+        except Exception as e:
+            log.error('Failed to convert OpenAPI spec from %s: %s', url, e)
+            continue
+
         response = {
             'openapi': response,
             'info': response.get('info', {}),
-            'specs': convert_openapi_to_tool_payload(response),
+            'specs': specs,
         }
 
         openapi_data = response.get('openapi', {})
