@@ -2578,6 +2578,8 @@ async def process_chat_payload(request, form_data, user, metadata, model):
         chat and chat.user_id == user.id and payload_tools is None and use_builtin_tools
     )
 
+    request_has_system_message = get_system_message(form_data.get('messages', [])) is not None
+
     if is_saved_chat_id(chat_id) and user_message_id:
         # Earlier turns replay their <source> ids, so this turn's sources continue that numbering.
         metadata['citation_source_ids'] = {}
@@ -2745,7 +2747,9 @@ async def process_chat_payload(request, form_data, user, metadata, model):
 
     # Channel prompts quote other members' messages, so they never get this user's variables.
     system_message = get_system_message(form_data.get('messages', []))
-    if system_message and not chat_id.startswith('channel:'):  # Chat Controls/User Settings
+    if (
+        system_message and request_has_system_message and not chat_id.startswith('channel:')
+    ):  # Chat Controls/User Settings
         try:
             form_data = await apply_system_prompt_to_body(
                 system_message.get('content'), form_data, metadata, user, replace=True
@@ -2990,20 +2994,21 @@ async def process_chat_payload(request, form_data, user, metadata, model):
         and user_message_id
     ):
         stored_message = await Chats.get_message_by_id_and_message_id(chat_id, user_message_id) or {}
-        await Chats.upsert_message_to_chat_by_id_and_message_id(
-            chat_id,
-            user_message_id,
-            {
-                'meta': {
-                    **(stored_message.get('meta') or {}),
-                    'skills_create': {
-                        'original_text': get_content_from_message(stored_message),
-                        'expanded_text': get_last_user_message(form_data['messages']),
-                    },
-                }
-            },
-            touch=False,
-        )
+        if is_own_message(stored_message, user):
+            await Chats.upsert_message_to_chat_by_id_and_message_id(
+                chat_id,
+                user_message_id,
+                {
+                    'meta': {
+                        **(stored_message.get('meta') or {}),
+                        'skills_create': {
+                            'original_text': get_content_from_message(stored_message),
+                            'expanded_text': get_last_user_message(form_data['messages']),
+                        },
+                    }
+                },
+                touch=False,
+            )
 
     # If the original caller provided tools, use them as-is (skip resolution).
     # Otherwise, save any tools that filter inlets added for merging later.

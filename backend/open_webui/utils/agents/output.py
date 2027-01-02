@@ -299,7 +299,7 @@ class Output:
                 message = await Chats.get_message_by_id_and_message_id(
                     self.metadata['chat_id'], self.metadata['message_id']
                 )
-                if not message:
+                if not message or message.get('user_id') != self.user.id:
                     raise ValueError('Agent conversation was removed')
                 saved = next((i for i in message.get('output', []) if i.get('call_id') == call_id), {})
                 resolution = saved.get('agent_resolution')
