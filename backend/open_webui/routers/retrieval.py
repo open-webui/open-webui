@@ -79,8 +79,10 @@ from open_webui.retrieval.utils import (
     filter_accessible_collections,
     get_content_from_url,
     get_embedding_function,
+    get_local_reranking_model,
     get_model_path,
     RERANKING_CONFIG_KEYS,
+    RERANKING_MODEL_LOCK,
     get_app_reranking_function,
     is_media_content_type,
     is_youtube_url,
@@ -251,12 +253,9 @@ async def load_reranking_model(app, config: dict | None = None):
             if torch.cuda.is_available():
                 torch.cuda.empty_cache()
 
-    if (
-        config['rag.reranking_engine'] not in ('external', 'decisions')
-        and config['rag.enable_hybrid_search']
-        and not config['rag.bypass_embedding_and_retrieval']
-    ):
-        app.state.rf = await asyncio.to_thread(get_rf, (config['rag.reranking_model'] or '').strip())
+    model = get_local_reranking_model(config)
+    app.state.rf = await asyncio.to_thread(get_rf, model)
+    app.state.rf_model_name = model
 
 
 # API routes
@@ -563,6 +562,13 @@ async def get_embedding_function_by_config(config: dict, ef):
 _ef_lock = asyncio.Lock()
 
 
+def get_local_embedding_model(config: dict) -> str | None:
+    """The local embedding model these settings use, if any."""
+    if USE_SLIM or config['rag.embedding_engine'] != '':
+        return None
+    return config['rag.embedding_model'] or None
+
+
 def get_app_embedding_function(app):
     """Embeds with the stored settings at call time, so every instance follows config changes."""
 
@@ -576,15 +582,14 @@ def get_app_embedding_function(app):
 
 
 async def _get_embedding_model(app: FastAPI, config: dict) -> tuple[Any, dict]:
-    """Load this instance's local embedding model on first use."""
-    ef = app.state.ef
-    if ef is not None or config['rag.embedding_engine'] != '' or not config['rag.embedding_model'] or USE_SLIM:
-        return ef, config
+    """Load this instance's local embedding model on first use and after a change."""
+    if app.state.ef_model_name == get_local_embedding_model(config):
+        return app.state.ef, config
 
     async with _ef_lock:
         config = {**config, **(await Config.get_many(*EMBEDDING_CONFIG_KEYS))}
-        if app.state.ef is None and config['rag.embedding_engine'] == '' and config['rag.embedding_model']:
-            app.state.ef = await asyncio.to_thread(get_ef, '', config['rag.embedding_model'])
+        if app.state.ef_model_name != get_local_embedding_model(config):
+            await load_embedding_model(app, config)
         return app.state.ef, config
 
 
@@ -596,6 +601,7 @@ async def load_embedding_model(app, config: dict | None = None):
     if app.state.ef is not None:
         # unloads current internal embedding model and clears VRAM cache
         app.state.ef = None
+        app.state.ef_model_name = None
         import gc
 
         gc.collect()
@@ -606,6 +612,8 @@ async def load_embedding_model(app, config: dict | None = None):
                 torch.cuda.empty_cache()
 
     app.state.ef = await asyncio.to_thread(get_ef, config['rag.embedding_engine'], config['rag.embedding_model'])
+    if app.state.ef is not None:
+        app.state.ef_model_name = config['rag.embedding_model']
 
 
 @router.post('/embedding/update')
@@ -1133,13 +1141,6 @@ async def update_rag_config(request: Request, form_data: ConfigForm, user=Depend
             )
         except ToolSearchError as e:
             raise HTTPException(400, str(e))
-    try:
-        await load_reranking_model(request.app, config)
-    except Exception as e:
-        log.error(f'Error loading reranking model: {e}')
-        updates['rag.enable_hybrid_search'] = False
-        config['rag.enable_hybrid_search'] = False
-
     if form_data.web is not None:
         for field, value in form_data.web.model_dump(exclude_unset=True).items():
             if field == 'YOUTUBE_LOADER_TRANSLATION':
@@ -1150,7 +1151,16 @@ async def update_rag_config(request: Request, form_data: ConfigForm, user=Depend
                 updates[RETRIEVAL_CONFIG_KEYS[field]] = value
         config.update(updates)
 
-    await Config.upsert(updates)
+    async with RERANKING_MODEL_LOCK:
+        try:
+            await load_reranking_model(request.app, config)
+        except Exception as e:
+            log.error(f'Error loading reranking model: {e}')
+            request.app.state.rf_model_name = None
+            updates['rag.enable_hybrid_search'] = False
+            config['rag.enable_hybrid_search'] = False
+
+        await Config.upsert(updates)
 
     return {
         'status': True,
