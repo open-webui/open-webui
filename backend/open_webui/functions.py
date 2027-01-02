@@ -281,7 +281,7 @@ async def generate_function_chat_completion(request, form_data, user, models: di
     function_module = await get_function_module_by_id(request, pipe_id)
 
     pipe = function_module.pipe
-    form_data = normalize_payload_keys(form_data)
+    form_data = normalize_payload_keys(form_data, user)
     params = await get_function_params(function_module, form_data, user, extra_params)
 
     if form_data.get('stream', False):

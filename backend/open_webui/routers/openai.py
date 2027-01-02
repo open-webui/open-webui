@@ -466,7 +466,7 @@ async def get_anthropic_request_target(request: Request, form_data: dict, user: 
             headers.pop('Authorization', None)
             headers.setdefault('x-api-key', key)
 
-    return requested_model, normalize_payload_keys(payload), url, key, headers, cookies
+    return requested_model, normalize_payload_keys(payload, user), url, key, headers, cookies
 
 
 async def count_anthropic_tokens(request: Request, form_data: dict, user: UserModel) -> int:
@@ -1718,7 +1718,7 @@ async def generate_chat_completion(
     if not is_streaming_request:
         payload.pop('stream_options', None)
 
-    payload = JSONCodec.dumps(normalize_payload_keys(payload))
+    payload = JSONCodec.dumps(normalize_payload_keys(payload, user))
 
     r = None
     streaming = False
@@ -1861,7 +1861,7 @@ async def embeddings(request: Request, form_data: dict, user):
 
     form_data['model'] = strip_provider_model_prefix(form_data['model'], api_config.get('prefix_id'))
     # Prepare payload/body
-    body = JSONCodec.dumps(normalize_payload_keys(form_data))
+    body = JSONCodec.dumps(normalize_payload_keys(form_data, user))
 
     r = None
     streaming = False
@@ -1993,7 +1993,7 @@ async def responses(
     url, key, api_config = await get_openai_connection(idx)
 
     payload['model'] = strip_provider_model_prefix(payload['model'], api_config.get('prefix_id'))
-    body = JSONCodec.dumps(normalize_payload_keys(payload))
+    body = JSONCodec.dumps(normalize_payload_keys(payload, user))
 
     r = None
     streaming = False

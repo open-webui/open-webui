@@ -119,7 +119,7 @@ async def send_request(
         r = await session.request(
             method,
             url,
-            data=JSONCodec.dumps(normalize_payload_keys(payload)) if payload is not None else None,
+            data=JSONCodec.dumps(normalize_payload_keys(payload, user)) if payload is not None else None,
             headers=headers,
             cookies=cookies,
             ssl=AIOHTTP_CLIENT_SESSION_SSL,
