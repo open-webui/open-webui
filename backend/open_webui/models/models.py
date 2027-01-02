@@ -446,7 +446,7 @@ class ModelsTable:
     async def get_model_owner_ids_by_file_id(
         self,
         file_id: str,
-        owner_id: str,
+        owner_id: str | None,
         db: AsyncSession | None = None,
         include_background: bool = False,
         include_profile_image: bool = False,
@@ -456,7 +456,7 @@ class ModelsTable:
             # File ids are server-generated uuids, so the text match can only over-match.
             result = await db.execute(
                 select(Model.id, Model.user_id, Model.meta).filter(
-                    Model.user_id == owner_id,
+                    (Model.user_id == owner_id if owner_id is not None else True),
                     (Model.base_model_id.is_not(None) if not include_background else True),
                     cast(Model.meta, String).like(f'%{file_id}%'),
                 )
