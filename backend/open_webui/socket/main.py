@@ -3,9 +3,12 @@ from __future__ import annotations
 import asyncio
 import copy
 import logging
+import math
 import random
+import re
 import sys
 import time
+import zlib
 from contextlib import suppress
 from functools import wraps
 from typing import Any, Awaitable, Callable, NamedTuple
@@ -72,7 +75,7 @@ from open_webui.utils.redis import (
 )
 from open_webui.utils.sessions import refresh_socket_token, socket_token
 from redis.exceptions import RedisError
-from socketio.packet import Packet
+from socketio.packet import BINARY_ACK, Packet
 from starlette.requests import HTTPConnection
 
 logging.basicConfig(stream=sys.stdout, level=GLOBAL_LOG_LEVEL)
@@ -88,6 +91,9 @@ SOCKETIO_CORS_ORIGINS = '*' if CORS_ALLOW_ORIGIN == ['*'] else CORS_ALLOW_ORIGIN
 
 # Large notes outgrow the 1 MB default; match uvicorn's 16 MiB websocket limit
 SOCKETIO_MAX_HTTP_BUFFER_SIZE = 16 * 1024 * 1024
+MAX_AWARENESS_UPDATE_BYTES = 4096
+HEX_COLOR = re.compile(r'#[0-9a-fA-F]{6}')
+DEFAULT_AWARENESS_COLOR = '#FF6B6B'
 
 
 def get_room_sid_map(manager, namespace: str, room: str):
@@ -96,13 +102,26 @@ def get_room_sid_map(manager, namespace: str, room: str):
 
 
 class JSONOnlyPacket(Packet):
-    """Packet class for JSON-serializable payloads only, skipping python-socketio's per-emit binary scan."""
+    """Packet class for JSON payloads and binary acks, skipping python-socketio's per-emit binary scan."""
 
     uses_binary_events = False
 
+    def decode(self, encoded_packet: Any) -> int:
+        if not isinstance(encoded_packet, str) or encoded_packet[:1] == '5':
+            raise ValueError('binary packets not allowed')
+        attachment_count = super().decode(encoded_packet)
+        if (self.packet_type == BINARY_ACK) != bool(attachment_count):
+            raise ValueError('binary packets not allowed')
+        if (
+            attachment_count
+            and SOCKETIO_JSON.dumps(self.data, separators=(',', ':')).count('"_placeholder":') > attachment_count
+        ):
+            raise ValueError('too many binary placeholders')
+        return attachment_count
+
     @classmethod
     def reconstruct_binary(cls, data: Any, attachments: list[bytes]):
-        """Normalize client attachments to int lists, the form the Yjs handlers store and apply."""
+        """Normalize binary reply attachments to int lists, the form callers expect."""
         return super().reconstruct_binary(data, [list(attachment) for attachment in attachments])
 
 
@@ -122,7 +141,7 @@ if WEBSOCKET_MANAGER == 'redis':
         else WEBSOCKET_REDIS_OPTIONS
     )
     manager_class = AsyncRedisRoomChannelManager if WEBSOCKET_REDIS_ROOM_CHANNELS else socketio.AsyncRedisManager
-    redis_manager = manager_class(ws_redis_url, redis_options=ws_redis_options, json=SOCKETIO_JSON)
+    redis_manager = manager_class(ws_redis_url, redis_options=ws_redis_options, json=JSONCodec)
     sio = socketio.AsyncServer(
         cors_allowed_origins=SOCKETIO_CORS_ORIGINS,
         async_mode='asgi',
@@ -1047,12 +1066,17 @@ async def channel_events(sid, data):
         return
 
     if event_type == 'typing':
+        typing_data = event_data.get('data')
+        typing = typing_data.get('typing') if isinstance(typing_data, dict) else None
+        message_id = data.get('message_id')
+        if not isinstance(typing, bool) or (message_id is not None and not isinstance(message_id, str)):
+            return
         await sio.emit(
             'events:channel',
             {
                 'channel_id': data['channel_id'],
-                'message_id': data.get('message_id', None),
-                'data': event_data,
+                'message_id': message_id,
+                'data': {'type': 'typing', 'data': {'typing': typing}},
                 'user': UserNameResponse(**user).model_dump(),
             },
             room=room,
@@ -1279,7 +1303,8 @@ async def ydoc_document_join(sid, data):
 
         user_id = user['id']
         user_name = user.get('name', '')
-        user_color = data.get('user_color', '#000000')
+        raw_color = data.get('user_color')
+        user_color = raw_color if isinstance(raw_color, str) and HEX_COLOR.fullmatch(raw_color) else '#000000'
 
         # Serialise per user so parallel joins cannot exceed the limit
         async with SOCKET_EVENT_LOCKS.setdefault(('user', user_id), asyncio.Lock()):
@@ -1534,7 +1559,7 @@ async def yjs_document_update(sid, data):
                 return list(ydoc.get_update())
 
         if update:
-            user_id = data.get('user_id', sid)
+            user_id = user['id']
 
             stored = await YDOC_MANAGER.append_to_updates(
                 document_id=document_id,
@@ -1629,6 +1654,29 @@ async def yjs_document_leave(sid, data):
         log.error(f'Error in yjs_document_leave: {e}')
 
 
+def is_valid_yjs_cursor(cursor: Any) -> bool:
+    if not isinstance(cursor, dict):
+        return False
+    for endpoint in ('anchor', 'head'):
+        position = cursor.get(endpoint)
+        if not isinstance(position, dict):
+            return False
+        for key in ('type', 'item'):
+            ref = position.get(key)
+            if ref is None:
+                continue
+            if not isinstance(ref, dict) or any(
+                type(ref.get(field)) is not int or ref.get(field) < 0 for field in ('client', 'clock')
+            ):
+                return False
+        tname = position.get('tname')
+        if tname is not None and not isinstance(tname, str):
+            return False
+        if position.get('type') is None and position.get('item') is None and tname is None:
+            return False
+    return True
+
+
 @sio.on('ydoc:awareness:update')
 async def yjs_awareness_update(sid, data):
     """Handle awareness updates (cursors, selections, etc.)"""
@@ -1640,8 +1688,48 @@ async def yjs_awareness_update(sid, data):
         room = f'doc_{document_id}'
         if room not in sio.rooms(sid):  # must have joined the document first
             return
-        update = data['update']
-        if document_id.startswith('note:'):
+        raw_update = data.get('update')
+        if document_id.startswith('canvas:'):
+            if raw_update is None:
+                update = None
+            elif isinstance(raw_update, dict) and all(
+                type(raw_update.get(k)) in (int, float) and math.isfinite(raw_update.get(k)) for k in ('x', 'y')
+            ):
+                update = {'x': raw_update['x'], 'y': raw_update['y']}
+            else:
+                return
+        elif document_id.startswith('note:'):
+            if (
+                not isinstance(raw_update, list)
+                or len(raw_update) > MAX_AWARENESS_UPDATE_BYTES
+                or not all(type(byte) is int and 0 <= byte <= 255 for byte in raw_update)
+            ):
+                return
+            try:
+                parsed = SOCKETIO_JSON.loads(bytes(raw_update).decode('utf-8'))
+            except (UnicodeDecodeError, ValueError):
+                return
+            if not isinstance(parsed, dict) or len(parsed) != 1:
+                return
+            state = next(iter(parsed.values()))
+            if not isinstance(state, dict):
+                return
+            raw_user = state.get('user') if isinstance(state.get('user'), dict) else {}
+            raw_color = raw_user.get('color')
+            color = (
+                raw_color if isinstance(raw_color, str) and HEX_COLOR.fullmatch(raw_color) else DEFAULT_AWARENESS_COLOR
+            )
+            normalized_state: dict[str, Any] = {'user': {'name': user.get('name', ''), 'color': color, 'id': sid}}
+            if 'cursor' in state:
+                if state['cursor'] is not None and not is_valid_yjs_cursor(state['cursor']):
+                    return
+                normalized_state['cursor'] = state['cursor']
+            update = list(
+                SOCKETIO_JSON.dumps({str(zlib.crc32(sid.encode())): normalized_state}, separators=(',', ':')).encode(
+                    'utf-8'
+                )
+            )
+
             note_id = document_id.split(':')[1]
             cursor = data.get('cursor')
             position = data.get('cursor_position')
@@ -1652,8 +1740,7 @@ async def yjs_awareness_update(sid, data):
                 if (
                     location
                     and location.get('document_id') == document_id
-                    and isinstance(cursor, dict)
-                    and isinstance(cursor.get('head'), dict)
+                    and is_valid_yjs_cursor(cursor)
                     and len(dumps_bytes(cursor)) <= 1024
                     and isinstance(position, int)
                     and 0 <= position <= 100_000_000
@@ -1677,6 +1764,8 @@ async def yjs_awareness_update(sid, data):
                 is_updated = await asyncio.to_thread(move_cursor)
             if is_updated:
                 await publish_note_presence(note_id)
+        else:
+            return
 
         # Broadcast to the room; user_id is the authenticated identity, not client-supplied
         await sio.emit(
