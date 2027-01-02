@@ -362,6 +362,9 @@ async def convert_responses_stream_to_chat_completions(body_iterator):
     is_responses_stream = False
     done = False
     async for line in body_iterator:
+        if not is_responses_stream and (b'response.' if isinstance(line, bytes) else 'response.') not in line:
+            yield line
+            continue
         text = line.decode('utf-8', 'replace') if isinstance(line, bytes) else line
         if text.startswith('event:') and (
             is_responses_stream or text.removeprefix('event:').strip().startswith('response.')

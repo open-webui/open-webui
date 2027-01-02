@@ -1,5 +1,7 @@
 import inspect
 import logging
+from collections.abc import Callable, Iterable
+from typing import Any
 
 from open_webui.env import ENABLE_FUNCTIONS
 from open_webui.models.functions import Functions
@@ -14,6 +16,7 @@ class FilterContext:
         self.valves_by_id = None
         self.function_valves = {}
         self.user_valves = {}
+        self.stream_handlers: dict[str, tuple[Any, tuple[str, ...], bool]] = {}
 
     async def get_active_filters(self):
         if self.active_filters is None:
@@ -33,6 +36,19 @@ class FilterContext:
         if user_valves_key not in self.user_valves:
             self.user_valves[user_valves_key] = await get_user_valves(filter_id, user_id, UserValves)
         return self.user_valves[user_valves_key]
+
+    def get_stream_handler(self, filter_id: str, handler: Callable[..., Any]) -> tuple[tuple[str, ...], bool]:
+        handler_func = getattr(handler, '__func__', handler)
+        cached = self.stream_handlers.get(filter_id)
+        if cached is not None:
+            cached_func, accepted_keys, is_coroutine = cached
+            if cached_func is handler_func:
+                return accepted_keys, is_coroutine
+
+        accepted_keys = tuple(key for key in inspect.signature(handler).parameters if key != 'event')
+        is_coroutine = inspect.iscoroutinefunction(handler)
+        self.stream_handlers[filter_id] = (handler_func, accepted_keys, is_coroutine)
+        return accepted_keys, is_coroutine
 
 
 def get_filter_context(request):
@@ -132,16 +148,15 @@ async def apply_filter_valves(function_module, filter_context, valves_by_id, fil
     return valves_by_id
 
 
-def get_filter_params(sig, filter_id, filter_type, form_data, extra_params):
-    params = {'event': form_data} if filter_type == 'stream' else {'body': form_data}
-    return params | {
-        k: v
-        for k, v in {
-            **extra_params,
-            '__id__': filter_id,
-        }.items()
-        if k in sig.parameters
-    }
+def get_filter_params(accepted_keys: Iterable[str], filter_id, filter_type, form_data, extra_params):
+    param_key = 'event' if filter_type == 'stream' else 'body'
+    params = {param_key: form_data}
+    for key in accepted_keys:
+        if key == '__id__':
+            params['__id__'] = filter_id
+        elif key != param_key and key in extra_params:
+            params[key] = extra_params[key]
+    return params
 
 
 async def apply_user_valves(function_module, filter_context, filter_id, params):
@@ -154,12 +169,6 @@ async def apply_user_valves(function_module, filter_context, filter_id, params):
     else:
         user_valves = await get_user_valves(filter_id, user_id, function_module.UserValves)
     params['__user__']['valves'] = user_valves
-
-
-async def run_filter_handler(handler, params):
-    if inspect.iscoroutinefunction(handler):
-        return await handler(**params)
-    return handler(**params)
 
 
 async def process_filter_function(
@@ -187,16 +196,20 @@ async def process_filter_function(
 
     try:
         valves_by_id = await apply_filter_valves(function_module, filter_context, valves_by_id, filter_ids, filter_id)
-        sig = inspect.signature(handler)
-        params = get_filter_params(sig, filter_id, filter_type, form_data, extra_params)
+        if filter_type == 'stream' and filter_context is not None:
+            accepted_keys, is_coroutine = filter_context.get_stream_handler(filter_id, handler)
+        else:
+            accepted_keys = inspect.signature(handler).parameters
+            is_coroutine = inspect.iscoroutinefunction(handler)
+        params = get_filter_params(accepted_keys, filter_id, filter_type, form_data, extra_params)
 
-        if '__user__' in sig.parameters:
+        if '__user__' in accepted_keys:
             try:
                 await apply_user_valves(function_module, filter_context, filter_id, params)
             except Exception:
                 log.exception('Failed to get user valves for filter %s', filter_id)
 
-        form_data = await run_filter_handler(handler, params)
+        form_data = await handler(**params) if is_coroutine else handler(**params)
     except Exception:
         if filter_type == 'inlet':
             log.debug('Error in inlet filter %s', filter_id, exc_info=True)

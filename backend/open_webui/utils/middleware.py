@@ -364,6 +364,18 @@ def _start_tag_pattern(start_tag: str) -> str:
     return re.escape(start_tag)
 
 
+def _compile_tag_matchers(tags: list[tuple[str, str]]) -> tuple[tuple, int, bool]:
+    patterns = tuple((start_tag, end_tag, re.compile(_start_tag_pattern(start_tag))) for start_tag, end_tag in tags)
+    max_start_tag_length = max((len(start_tag) for start_tag, _ in tags), default=1)
+    has_angle_tags = any(start_tag.startswith('<') and start_tag.endswith('>') for start_tag, _ in tags)
+    return patterns, max_start_tag_length, has_angle_tags
+
+
+DEFAULT_REASONING_TAG_MATCHERS = _compile_tag_matchers(DEFAULT_REASONING_TAGS)
+DEFAULT_SOLUTION_TAG_MATCHERS = _compile_tag_matchers(DEFAULT_SOLUTION_TAGS)
+DEFAULT_CODE_INTERPRETER_TAG_MATCHERS = _compile_tag_matchers(DEFAULT_CODE_INTERPRETER_TAGS)
+
+
 def output_id(prefix: str) -> str:
     """Generate OR-style ID: prefix + 24-char hex UUID."""
     return f'{prefix}_{uuid4().hex[:24]}'
@@ -4896,7 +4908,7 @@ async def streaming_chat_response_handler(response, ctx):
             tag_boundary_positions = {}
             response_stream_run_id = metadata.get('run_id') or metadata.get('message_id')
 
-            def tag_output_handler(content_type, tags, output):
+            def tag_output_handler(content_type, tag_matchers: tuple[tuple, int, bool], output):
                 """
                 Detect special tags (reasoning, solution, code_interpreter) in streaming
                 content and create corresponding OR-aligned output items directly.
@@ -4991,18 +5003,16 @@ async def streaming_chat_response_handler(response, ctx):
                     item = output[-1]
                     item_text = get_last_text(output)
                     scanned_length = get_scanned_length(item, item_text)
-                    max_start_tag_length = max((len(start_tag) for start_tag, _ in tags), default=1)
+                    patterns, max_start_tag_length, has_angle_tags = tag_matchers
                     search_start = max(0, scanned_length - max_start_tag_length + 1)
 
-                    if scanned_length and any(
-                        start_tag.startswith('<') and start_tag.endswith('>') for start_tag, _ in tags
-                    ):
+                    if scanned_length and has_angle_tags:
                         open_tag_start, last_tag_boundary = get_tag_boundaries(item, item_text, scanned_length)
                         if open_tag_start > last_tag_boundary:
                             search_start = min(search_start, open_tag_start)
 
-                    for start_tag, end_tag in tags:
-                        match = re.compile(_start_tag_pattern(start_tag)).search(item_text, search_start)
+                    for start_tag, end_tag, start_tag_regex in patterns:
+                        match = start_tag_regex.search(item_text, search_start)
                         if match:
                             before_tag = item_text[: match.start()]
                             # A tag quoted in a code block or inline code is part of the answer
@@ -5089,7 +5099,7 @@ async def streaming_chat_response_handler(response, ctx):
                                 else:
                                     set_last_text(output, after_tag)
 
-                                _, recursive_end = tag_output_handler(content_type, tags, output)
+                                _, recursive_end = tag_output_handler(content_type, tag_matchers, output)
                                 if recursive_end:
                                     end_flag = True
 
@@ -5408,12 +5418,17 @@ async def streaming_chat_response_handler(response, ctx):
                 )
             )
 
-            reasoning_tags = []
+            reasoning_tag_matchers = None
             if DETECT_REASONING_TAGS:
-                if isinstance(reasoning_tags_param, list) and len(reasoning_tags_param) == 2:
-                    reasoning_tags = [(reasoning_tags_param[0], reasoning_tags_param[1])]
+                if (
+                    isinstance(reasoning_tags_param, list)
+                    and len(reasoning_tags_param) == 2
+                    and isinstance(reasoning_tags_param[0], str)
+                    and isinstance(reasoning_tags_param[1], str)
+                ):
+                    reasoning_tag_matchers = _compile_tag_matchers([(reasoning_tags_param[0], reasoning_tags_param[1])])
                 else:
-                    reasoning_tags = DEFAULT_REASONING_TAGS
+                    reasoning_tag_matchers = DEFAULT_REASONING_TAG_MATCHERS
 
             try:
                 # deltas of a continued reply assume the client already holds the prior output
@@ -5612,6 +5627,8 @@ async def streaming_chat_response_handler(response, ctx):
                             # Some upstreams return plain JSON error lines in a streaming response
                             # (without SSE `data:` prefix). Try to normalize these into standard
                             # error events so frontend and DB paths still receive them.
+                            if not data.lstrip().startswith('{'):
+                                continue
                             try:
                                 raw_obj = JSONCodec.loads(data)
                                 raw_error = raw_obj.get('error') if isinstance(raw_obj, dict) else None
@@ -6283,13 +6300,13 @@ async def streaming_chat_response_handler(response, ctx):
                                             ):
                                                 tag_output, _ = tag_output_handler(
                                                     'reasoning',
-                                                    reasoning_tags,
+                                                    reasoning_tag_matchers,
                                                     output,
                                                 )
 
                                             solution_output, _ = tag_output_handler(
                                                 'solution',
-                                                DEFAULT_SOLUTION_TAGS,
+                                                DEFAULT_SOLUTION_TAG_MATCHERS,
                                                 output,
                                             )
                                             if solution_output is not None:
@@ -6298,7 +6315,7 @@ async def streaming_chat_response_handler(response, ctx):
                                         if DETECT_CODE_INTERPRETER:
                                             code_output, end = tag_output_handler(
                                                 'code_interpreter',
-                                                DEFAULT_CODE_INTERPRETER_TAGS,
+                                                DEFAULT_CODE_INTERPRETER_TAG_MATCHERS,
                                                 output,
                                             )
                                             if code_output is not None:
