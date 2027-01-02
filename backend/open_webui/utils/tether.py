@@ -149,6 +149,7 @@ class Stream:
         self.sequence = self.incoming = 0
         self.window = presence.get('window', 256 * 1024)
         self.credit = self.receive_credit = self.window
+        self.queued: int = 0
         self.wake = asyncio.Event()
         # Model output arrives as many tiny frames; a count of 64 failed streams far inside their window.
         self.queue = asyncio.Queue(maxsize=self.window // MIN_FRAME_COST)
@@ -208,11 +209,17 @@ class Stream:
         if len(data) > self.receive_credit:
             self.fail('Receive window exceeded')
             return
+        size = 4 + len(json.dumps(header, separators=(',', ':'))) + len(data)
+        if self.queued + size > 3 * self.window:
+            self.fail('Relay consumer too slow')
+            return
         self.receive_credit -= len(data)
         try:
             self.queue.put_nowait((header, data))
         except asyncio.QueueFull:
             self.fail('Relay consumer too slow')
+            return
+        self.queued += size
 
     def fail(self, message, disconnected=False):
         if self.error:
@@ -222,6 +229,7 @@ class Stream:
         self.wake.set()
         while not self.queue.empty():
             self.queue.get_nowait()
+        self.queued = 0
         self.queue.put_nowait(({'type': 'error', 'message': message, 'disconnected': disconnected}, b''))
 
     async def receive(self):
@@ -235,6 +243,7 @@ class Stream:
         if header['type'] == 'error':
             self.fail(str(header.get('message', 'Response interrupted'))[:500], header.get('disconnected') is True)
             raise self.error
+        self.queued -= 4 + len(json.dumps(header, separators=(',', ':'))) + len(data)
         return header, data
 
     async def consumed(self, count):
@@ -296,17 +305,18 @@ class Connection:
     def forward(self, header, data):
         if self.closing:
             return
-        if self.queued + len(data) > BUFFER_BUDGET:
+        size = 4 + len(json.dumps(header, separators=(',', ':'))) + len(data)
+        if self.queued + size > BUFFER_BUDGET + WINDOW:
             # Never block the listener on a stuck socket: drop the connection in the background.
             self.closing = asyncio.create_task(self.disconnect())
             return
-        self.queued += len(data)
+        self.queued += size
         self.outbox.put_nowait((header, data))
 
     async def _forward(self):
         while True:
             header, data = await self.outbox.get()
-            self.queued -= len(data)
+            self.queued -= 4 + len(json.dumps(header, separators=(',', ':'))) + len(data)
             try:
                 await self.send(header, data)
             except Exception:
