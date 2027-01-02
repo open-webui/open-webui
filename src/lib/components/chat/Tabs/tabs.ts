@@ -374,9 +374,8 @@ export const fileTabId = (machineId: string, path: string) =>
 
 // Queries selecting an editor resource identify a tab; view queries stay within it.
 export function pageTabKey(url: URL): string | null {
-	if (url.pathname.startsWith('/workspace/functions')) return null;
 	if (
-		!/^\/(?:$|c\/|channels\/|notes(?:\/|$)|canvases(?:\/|$)|artifacts(?:\/|$)|library(?:\/|$)|tasks(?:\/|$)|automations(?:\/|$)|calendar(?:\/|$)|workspace(?:\/|$)|playground(?:\/|$))/.test(
+		!/^\/(?:$|c\/|channels\/|notes(?:\/|$)|canvases(?:\/|$)|artifacts(?:\/|$)|library(?:\/|$)|tasks(?:\/|$)|automations(?:\/|$)|calendar(?:\/|$)|workspace(?:\/(?:(?:models|tools|skills)(?:\/(?:create|edit))?|(?:knowledge|prompts)(?:\/[^/]+)?))?\/?$|playground(?:\/|$))/.test(
 			url.pathname
 		)
 	)

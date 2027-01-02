@@ -148,7 +148,7 @@
 		setCwd,
 		type FilesystemFile
 	} from '$lib/apis/machines';
-	import type { OpenMachinePath } from './Messages/machinePaths';
+	import { lineSuffix, type OpenMachinePath } from './Messages/machinePaths';
 	import { generateOpenAIChatCompletion, getErrorMessage } from '$lib/apis/openai';
 	import { processUrl, processWebSearch } from '$lib/apis/retrieval';
 	import {
@@ -624,9 +624,18 @@
 		if (signal.aborted || target.selector !== $selectedMachineId || !canOpenPath) return;
 		if (!listing) return toast.error($i18n.t('Failed to load directory'));
 		const name = path.slice(slash + 1);
-		const entry = listing.entries.find(
+		let entry = listing.entries.find(
 			(item) => item.name.split('/').filter(Boolean).at(-1) === name
 		);
+		if (!entry) {
+			const nameWithoutLine = name.replace(lineSuffix, '');
+			if (nameWithoutLine !== name) {
+				entry = listing.entries.find(
+					(item) => item.name.split('/').filter(Boolean).at(-1) === nameWithoutLine
+				);
+				path = path.slice(0, slash + 1) + nameWithoutLine;
+			}
+		}
 		if (!entry) return toast.error($i18n.t('File not found.'));
 
 		if (embedded) onOpenMachinePath?.(target, path, entry.type);

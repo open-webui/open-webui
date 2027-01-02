@@ -30,7 +30,7 @@
 
 	import { WEBUI_BASE_URL } from '$lib/constants';
 	import { config, skills, machineSkills, user } from '$lib/stores';
-	import { safeLinkUrl, sanitizeDocument, unescapeHtml } from '$lib/utils';
+	import { decodeString, safeLinkUrl, sanitizeDocument, unescapeHtml } from '$lib/utils';
 
 	import Image from '$lib/components/common/Image.svelte';
 	import KatexRenderer from './KatexRenderer.svelte';
@@ -93,6 +93,12 @@
 				if (!folderId && appLayout?.openPageTab && !url.pathname.startsWith('/c/'))
 					appLayout.openPageTab({ href: url.pathname + url.search + url.hash, label: '' });
 				else goto(url.pathname + url.search + url.hash);
+			} else if (onOpenPath) {
+				const path = decodeString(href.split('#')[0]);
+				if (isMachinePath(path)) {
+					e.preventDefault();
+					onOpenPath(path);
+				}
 			}
 		} catch {
 			// Invalid URL, let browser handle it
