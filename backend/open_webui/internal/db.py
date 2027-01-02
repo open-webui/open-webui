@@ -511,10 +511,33 @@ if 'sqlite' in ASYNC_SQLALCHEMY_DATABASE_URL:
 
         _soft_limit, _hard_limit = resource.getrlimit(resource.RLIMIT_NOFILE)
         if _soft_limit < _hard_limit:
-            try:
-                resource.setrlimit(resource.RLIMIT_NOFILE, (_hard_limit, _hard_limit))
-            except (ValueError, OSError):
-                log.warning('Open file limit stays at %s', _soft_limit)
+            _target_limit = _hard_limit
+            if sys.platform == 'darwin' and _hard_limit == resource.RLIM_INFINITY:
+                # launchd leaves the hard limit unlimited, so cap the soft limit at kern.maxfilesperproc.
+                import ctypes
+
+                _max_files_per_proc = ctypes.c_int(0)
+                _max_files_per_proc_size = ctypes.c_size_t(ctypes.sizeof(_max_files_per_proc))
+                if (
+                    ctypes.CDLL(None).sysctlbyname(
+                        b'kern.maxfilesperproc',
+                        ctypes.byref(_max_files_per_proc),
+                        ctypes.byref(_max_files_per_proc_size),
+                        None,
+                        ctypes.c_size_t(0),
+                    )
+                    == 0
+                    and _max_files_per_proc.value > 0
+                ):
+                    _target_limit = _max_files_per_proc.value
+                else:
+                    _target_limit = _soft_limit
+                    log.warning('Open file limit stays at %s (kern.maxfilesperproc unavailable)', _soft_limit)
+            if _soft_limit < _target_limit:
+                try:
+                    resource.setrlimit(resource.RLIMIT_NOFILE, (_target_limit, _hard_limit))
+                except (ValueError, OSError):
+                    log.warning('Open file limit stays at %s', _soft_limit)
 
     # Generous default — async coroutines + no session sharing = high connection demand.
     # No pool_pre_ping: a local SQLite file cannot drop connections, and the
