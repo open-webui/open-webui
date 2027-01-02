@@ -33,6 +33,7 @@ from open_webui.utils.auth import get_admin_user, get_verified_user
 from open_webui.utils.misc import unified_text_diff
 from open_webui.utils.skill_files import (
     MAX_IMPORT_BYTES,
+    MAX_IMPORT_SKILLS,
     file_bytes,
     file_summaries,
     load_skill_from_url,
@@ -193,6 +194,8 @@ async def export_skills(
         user.id, 'workspace.skills_export', await Config.get('user.permissions'), db=db
     ):
         raise HTTPException(403, 'Export permission required')
+    if ids is not None:
+        ids = list(dict.fromkeys(ids))
     if version_id and (not ids or len(ids) != 1):
         raise HTTPException(400, 'Select one skill to export a historical version')
     if format == 'skill' and (not ids or len(ids) != 1):
@@ -744,7 +747,7 @@ async def clone_skill(
 
 
 async def read_import(files: list[UploadFile]):
-    packages, total = [], 0
+    packages, total, decoded_total = [], 0, 0
     try:
         if len(files) > 10000:
             raise ValueError('Too many uploaded files')
@@ -759,21 +762,39 @@ async def read_import(files: list[UploadFile]):
 
                 folder_files.append(encode_file(validate_path(file.filename), data))
             else:
-                packages.extend(await asyncio.to_thread(parse_import, data, file.filename or ''))
+                parsed = await asyncio.to_thread(parse_import, data, file.filename or '')
+                if len(packages) + len(parsed) > MAX_IMPORT_SKILLS:
+                    raise ValueError(f'Import exceeds {MAX_IMPORT_SKILLS} skills')
+                decoded_total += sum(
+                    len(file_bytes(parsed_file)) for parsed_package in parsed for parsed_file in parsed_package['files']
+                )
+                if decoded_total > MAX_IMPORT_BYTES:
+                    raise ValueError('Import exceeds 200 MiB decoded')
+                packages.extend(parsed)
         if folder_files:
             roots = sorted(f['path'][: -len('SKILL.md')] for f in folder_files if f['path'].endswith('/SKILL.md'))
-            roots = [root for root in roots if not any(root != parent and root.startswith(parent) for parent in roots)]
+            deduped = []
+            for root in roots:
+                if not deduped or not root.startswith(deduped[-1]):
+                    deduped.append(root)
+            roots = deduped
             if not roots:
                 raise ValueError('Select a folder containing one or more non-nested skills')
+            if len(packages) + len(roots) > MAX_IMPORT_SKILLS:
+                raise ValueError(f'Import exceeds {MAX_IMPORT_SKILLS} skills')
             if any(not any(f['path'].startswith(root) for root in roots) for f in folder_files):
                 raise ValueError('Files outside skill directories')
             for root in roots:
                 package = {
                     'files': [{**f, 'path': f['path'][len(root) :]} for f in folder_files if f['path'].startswith(root)]
                 }
-                packages.extend(await asyncio.to_thread(parse_import, json.dumps(package).encode(), 'skill.json'))
-        if sum(len(file_bytes(f)) for p in packages for f in p['files']) > MAX_IMPORT_BYTES:
-            raise ValueError('Import exceeds 200 MiB decoded')
+                parsed = await asyncio.to_thread(parse_import, json.dumps(package).encode(), 'skill.json')
+                decoded_total += sum(
+                    len(file_bytes(parsed_file)) for parsed_package in parsed for parsed_file in parsed_package['files']
+                )
+                if decoded_total > MAX_IMPORT_BYTES:
+                    raise ValueError('Import exceeds 200 MiB decoded')
+                packages.extend(parsed)
         return packages
     except (ValueError, KeyError, TypeError, UnicodeError, zipfile.BadZipFile) as error:
         raise HTTPException(400, str(error))
