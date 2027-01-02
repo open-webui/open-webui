@@ -54,7 +54,14 @@
 		settings,
 		user
 	} from '$lib/stores';
-	import { refreshSidebar, setChatTitle } from '$lib/stores/chatList';
+	import {
+		refreshChatList,
+		refreshFolderChatLists,
+		refreshSidebar,
+		removeChats,
+		setChatsArchived,
+		setChatTitle
+	} from '$lib/stores/chatList';
 	import { updateFolderChatLists } from '$lib/stores/folderStates';
 	import { getCachedChat, pendingChatRequest, requestChat } from '$lib/stores/chatCache';
 	import { closeChatTabs } from '$lib/stores/chatViewStates';
@@ -338,21 +345,33 @@
 		}
 	};
 
-	const refreshAfterChange = async (folderId: string | null = null, removed = false) => {
+	const refreshAfterChange = async (
+		folderId: string | null = null,
+		removed = false,
+		updateChatList: () => Promise<unknown> = () =>
+			refreshChatList(getAccessToken(), { refreshPinned: true })
+	) => {
 		const restoreFocus =
 			document.activeElement === document.body || itemElement?.contains(document.activeElement);
-		const menus = Array.from(document.getElementsByName('sidebar-chat-menu'));
-		const index = menus.indexOf(menuButtonElement);
-		const neighbors = [...menus.slice(index + 1), ...menus.slice(0, index).reverse()].map(
-			(button) => button.id
+		const items = Array.from(document.querySelectorAll<HTMLElement>('[data-sidebar-chat-id]'));
+		const index = items.indexOf(itemElement);
+		const neighbors = [...items.slice(index + 1), ...items.slice(0, index).reverse()].map(
+			(element) => `sidebar-chat-menu-${element.dataset.sidebarChatId}`
 		);
 
 		await Promise.all([
-			refreshSidebar(getAccessToken()),
+			updateChatList(),
+			refreshFolderChatLists(null),
+			refreshFolderChatLists(),
 			getAllTags(getAccessToken()).then((value) => tags.set(value))
 		]);
 		await tick();
 		if (!restoreFocus || document.activeElement !== document.body) return;
+
+		if (removed && itemElement?.isConnected) {
+			document.getElementById(`sidebar-chat-menu-${id}`)?.focus();
+			return;
+		}
 
 		const fallback = folderId
 			? 'sidebar-folders-button'
@@ -391,7 +410,7 @@
 				await tick();
 			}
 
-			await refreshAfterChange(null, true);
+			await refreshAfterChange(null, true, () => removeChats(getAccessToken(), [id]));
 		}
 
 		deleting = false;
@@ -405,16 +424,19 @@
 
 		try {
 			// The endpoint toggles, so an archived chat (shown under Archived or All) is unarchived.
-			await archiveChatById(getAccessToken(), id);
+			const res = await archiveChatById(getAccessToken(), id);
+			if (!res) throw new Error('Failed to archive chat');
 			updateFolderChatLists({ id }, undefined, true);
 
-			if (!archived && $chatId === id) {
+			if (res.archived && $chatId === id) {
 				await goto('/');
 				chatId.set('');
 			}
 
-			await refreshAfterChange(null, true);
-			toast.success(archived ? $i18n.t('Chat unarchived.') : $i18n.t('Chat archived.'));
+			await refreshAfterChange(null, true, () =>
+				setChatsArchived(getAccessToken(), [{ id, archived: !!res.archived, pinned: !!res.pinned }])
+			);
+			toast.success(res.archived ? $i18n.t('Chat archived.') : $i18n.t('Chat unarchived.'));
 		} catch (error) {
 			console.error('Error archiving chat:', error);
 			toast.error($i18n.t('Failed to archive chat.'));

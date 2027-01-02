@@ -24,7 +24,7 @@
 		unarchiveAllChats
 	} from '$lib/apis/chats';
 	import { chatId, settings, showSettings, user, visibleControls } from '$lib/stores';
-	import { refreshChatList, refreshSidebar } from '$lib/stores/chatList';
+	import { refreshSidebar, removeChats, setChatsArchived } from '$lib/stores/chatList';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
@@ -146,7 +146,9 @@
 		chatList = chatList?.filter((chat) => chat.id !== id) ?? null;
 		if (chatCount !== null) chatCount -= 1;
 
-		await refreshChatList(getAccessToken(), { refreshPinned: true });
+		await setChatsArchived(getAccessToken(), [
+			{ id, archived: !!restored.archived, pinned: !!restored.pinned }
+		]);
 	};
 
 	const deleteHandler = async () => {
@@ -169,7 +171,7 @@
 			chatId.set('');
 		}
 
-		await refreshChatList(getAccessToken());
+		await removeChats(getAccessToken(), [id]);
 	};
 
 	const unarchiveAllHandler = async () => {
