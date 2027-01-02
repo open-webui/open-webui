@@ -491,17 +491,21 @@ def merge_tool_call_batches(output: list[dict]) -> list[dict]:
     members = {call['call_id']: batch_id for batch_id, calls in batches.items() for call in calls}
     replay = []
     emitted = set()
-    remaining = {batch_id: {call['call_id'] for call in calls} for batch_id, calls in batches.items()}
+    # Approval pauses can leave only part of a batch complete. Never replay an unpaired call.
+    remaining = {
+        batch_id: {call['call_id'] for call in calls}
+        for batch_id, calls in batches.items()
+        if len(calls) == calls[0]['provider_batch']['size'] and all(call['call_id'] in results for call in calls)
+    }
     for item in output:
         batch_id = members.get(item.get('call_id'))
         if batch_id is None or item.get('type') not in {'function_call', 'function_call_output'}:
             replay.append(item)
             continue
+        if batch_id not in remaining:
+            continue
         calls = batches[batch_id]
         batch = calls[0]['provider_batch']
-        # Approval pauses can leave only part of a batch complete. Never replay an unpaired call.
-        if len(calls) != batch['size'] or any(call['call_id'] not in results for call in calls):
-            continue
         if item['type'] == 'function_call':
             if batch_id not in emitted:
                 replay.append(
@@ -514,6 +518,8 @@ def merge_tool_call_batches(output: list[dict]) -> list[dict]:
                     }
                 )
                 emitted.add(batch_id)
+            continue
+        if not remaining[batch_id]:
             continue
         remaining[batch_id].discard(item['call_id'])
         if remaining[batch_id]:
@@ -632,11 +638,8 @@ def convert_output_to_messages(
         if not pending_tool_outputs:
             return
 
-        pending_tool_outputs = [
-            result
-            for result in pending_tool_outputs
-            if any(call['id'] == result.get('call_id') for call in pending_tool_calls)
-        ]
+        pending_call_ids = {call['id'] for call in pending_tool_calls}
+        pending_tool_outputs = [result for result in pending_tool_outputs if result.get('call_id') in pending_call_ids]
         flush_pending()
         for output_item in pending_tool_outputs:
             output_parts = output_item.get('output', [])

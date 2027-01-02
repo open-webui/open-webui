@@ -2400,14 +2400,21 @@ def append_context_items(messages: list[dict], output: list | None) -> None:
     """Fold saved hidden context items into the preceding user message."""
     if not isinstance(output, list) or not messages or messages[-1].get('role') != 'user':
         return
-    for item in output:
-        if (
-            isinstance(item, dict)
-            and item.get('type') == 'open_webui:context'
-            and isinstance(item.get('text'), str)
-            and item['text']
-        ):
-            append_user_context(messages[-1], item['text'])
+    texts = [
+        item['text']
+        for item in output
+        if isinstance(item, dict)
+        and item.get('type') == 'open_webui:context'
+        and isinstance(item.get('text'), str)
+        and item['text']
+    ]
+    if not texts:
+        return
+    if isinstance(messages[-1].get('content'), list):
+        for text in texts:
+            append_user_context(messages[-1], text)
+    else:
+        append_user_context(messages[-1], '\n\n'.join(texts))
 
 
 def process_messages_with_output(
