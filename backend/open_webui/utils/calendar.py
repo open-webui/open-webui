@@ -11,13 +11,14 @@ import base64
 import datetime as dt
 import hashlib
 import logging
+import re
 import time
 import uuid
 from typing import Optional
 from urllib.parse import unquote, urljoin, urlsplit
 from xml.etree import ElementTree
 from xml.sax.saxutils import escape
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, available_timezones
 
 import aiohttp
 import icalendar
@@ -25,6 +26,7 @@ from cryptography.fernet import Fernet, InvalidToken
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from dateutil.rrule import rruleset, rrulestr
+from icalendar.parser import Contentlines
 from open_webui.utils.recurrence import RecurrenceEvaluationTimeout, _resolve_tz, evaluate_recurrence
 
 log = logging.getLogger(__name__)
@@ -161,6 +163,160 @@ MAX_EVENT_NS = 2**63 - 1
 MIN_EVENT_YEAR = 1677
 MAX_EVENT_YEAR = 2262
 ICAL_PRODID = '-//Open WebUI//Calendar//EN'
+DEFAULT_ICS_MAX_BYTES = 10 * 1024 * 1024
+MAX_VTIMEZONE_RRULES = 64
+MIN_VTIMEZONE_YEAR = 1600
+VTIMEZONE_RRULE_KEYS = frozenset(
+    {
+        'FREQ',
+        'INTERVAL',
+        'COUNT',
+        'UNTIL',
+        'WKST',
+        'BYMONTH',
+        'BYMONTHDAY',
+        'BYDAY',
+        'BYHOUR',
+        'BYMINUTE',
+        'BYSECOND',
+    }
+)
+DAYS_IN_MONTH = (31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
+VTIMEZONE_BYDAY_RE = re.compile(r'^([+-]?[1-5])?(MO|TU|WE|TH|FR|SA|SU)$')
+KNOWN_TIMEZONES = frozenset(available_timezones())
+INVALID_ICAL_ERROR = 'The link or file is not an iCalendar (.ics) calendar'
+
+
+def _parse_ical(content: bytes) -> icalendar.Calendar:
+    """Parse iCalendar bytes after checking that any custom VTIMEZONE rules stay yearly."""
+    try:
+        lines = Contentlines.from_ical(content)
+    except ValueError as e:
+        raise ValueError(INVALID_ICAL_ERROR) from e
+
+    stack: list[str] = []
+    custom_rrules = 0
+    vtimezone_rrules = 0
+    unsupported_rule = False
+    tzid = ''
+    tzid_count = 0
+    component_rrules = 0
+    has_dtstart = False
+    dtstart_too_early = False
+    max_dtstart_day = 0
+    bare_month: Optional[int] = None
+    for line in lines:
+        if not line or (not stack and 'VTIMEZONE' not in line.upper()):
+            continue
+        try:
+            name, _, value = line.parts()
+        except ValueError as e:
+            raise ValueError(INVALID_ICAL_ERROR) from e
+        prop_name = name.upper()
+        if not stack:
+            if prop_name == 'BEGIN' and value.strip().upper() == 'VTIMEZONE':
+                stack.append('VTIMEZONE')
+                vtimezone_rrules = 0
+                unsupported_rule = False
+                tzid = ''
+                tzid_count = 0
+            continue
+        if len(line.splitlines()) > 1:
+            raise ValueError(INVALID_ICAL_ERROR)
+        if prop_name == 'BEGIN':
+            component = value.strip().upper()
+            if len(stack) != 1 or component not in ('STANDARD', 'DAYLIGHT'):
+                raise ValueError(INVALID_ICAL_ERROR)
+            stack.append(component)
+            component_rrules = 0
+            has_dtstart = False
+            dtstart_too_early = False
+            max_dtstart_day = 0
+            bare_month = None
+        elif prop_name == 'END':
+            ended = stack.pop()
+            if value.strip().upper() != ended:
+                raise ValueError(INVALID_ICAL_ERROR)
+            if len(stack) == 1 and ended in ('STANDARD', 'DAYLIGHT') and component_rrules:
+                if (
+                    not has_dtstart
+                    or dtstart_too_early
+                    or (bare_month is not None and max_dtstart_day > DAYS_IN_MONTH[bare_month - 1])
+                ):
+                    unsupported_rule = True
+            elif ended == 'VTIMEZONE' and not (tzid_count == 1 and tzid.strip('/') in KNOWN_TIMEZONES):
+                if unsupported_rule:
+                    raise ValueError('The calendar contains an unsupported timezone rule')
+                custom_rrules += vtimezone_rrules
+        elif prop_name == 'TZID' and len(stack) == 1:
+            tzid = value
+            tzid_count += 1
+        elif unsupported_rule:
+            continue
+        elif prop_name == 'DTSTART' and len(stack) == 2 and len(value) >= 8 and value[:8].isdigit():
+            has_dtstart = True
+            if int(value[:4]) < MIN_VTIMEZONE_YEAR:
+                dtstart_too_early = True
+            max_dtstart_day = max(max_dtstart_day, int(value[6:8]))
+        elif prop_name == 'EXRULE':
+            unsupported_rule = True
+        elif prop_name == 'RRULE':
+            vtimezone_rrules += 1
+            component_rrules += 1
+            if len(stack) != 2 or component_rrules > 1 or custom_rrules + vtimezone_rrules > MAX_VTIMEZONE_RRULES:
+                unsupported_rule = True
+                continue
+            try:
+                recur = icalendar.vRecur.from_ical(value)
+            except ValueError:
+                unsupported_rule = True
+                continue
+            if (
+                not recur.keys() <= VTIMEZONE_RRULE_KEYS
+                or recur.get('FREQ') != ['YEARLY']
+                or any(len(values) > 1 for key, values in recur.items() if key != 'BYMONTHDAY')
+            ):
+                unsupported_rule = True
+                continue
+            interval = (recur.get('INTERVAL') or [1])[0]
+            count = (recur.get('COUNT') or [None])[0]
+            bymonth = recur.get('BYMONTH') or []
+            month = bymonth[0] if bymonth else None
+            if interval < 1 or (count is not None and count < 1) or (month is not None and not 1 <= month <= 12):
+                unsupported_rule = True
+                continue
+            byday = recur.get('BYDAY') or []
+            bymonthday = recur.get('BYMONTHDAY') or []
+            if byday:
+                match = VTIMEZONE_BYDAY_RE.match(str(byday[0]))
+                if not match:
+                    unsupported_rule = True
+                    continue
+                ordinal = int(match.group(1)) if match.group(1) else None
+                if ordinal is not None:
+                    if bymonthday or (month == 2 and abs(ordinal) == 5):
+                        unsupported_rule = True
+                        continue
+                elif month is None or not 1 <= len(bymonthday) <= 7:
+                    unsupported_rule = True
+                    continue
+            elif len(bymonthday) > 1:
+                unsupported_rule = True
+                continue
+            if bymonthday:
+                if (
+                    month is None
+                    or not all(1 <= abs(day) <= 31 for day in bymonthday)
+                    or not any(abs(day) <= DAYS_IN_MONTH[month - 1] for day in bymonthday)
+                ):
+                    unsupported_rule = True
+            elif month is not None and not byday:
+                bare_month = month
+
+    try:
+        return icalendar.Calendar.from_ical(content)
+    except Exception as e:
+        raise ValueError(INVALID_ICAL_ERROR) from e
 
 
 def _wall_time(value: dt.date, zone) -> str:
@@ -340,7 +496,7 @@ def _event_times(
             delta = end - start
         elif not all_day and isinstance(end, dt.datetime) and (end.tzinfo is None or zone is not None):
             end_dt = end if end.tzinfo else end.replace(tzinfo=zone)
-            if end_dt > start:
+            if end_dt.year <= MAX_EVENT_YEAR and end_dt > start:
                 delta = end_dt - start
         try:
             end = next_start + delta if delta else None
@@ -391,12 +547,9 @@ def parse_ics(content: bytes, tz: Optional[str] = None) -> dict:
     repeating event becomes its own event, and its time is skipped by the
     series. Raises ValueError when the content is not iCalendar.
     """
-    try:
-        cal = icalendar.Calendar.from_ical(content)
-    except Exception as e:
-        raise ValueError('The link or file is not an iCalendar (.ics) calendar') from e
+    cal = _parse_ical(content)
     if cal.name != 'VCALENDAR':
-        raise ValueError('The link or file is not an iCalendar (.ics) calendar')
+        raise ValueError(INVALID_ICAL_ERROR)
 
     owner_zone = _resolve_tz(tz)
     floating_zone = _resolve_tz(str(cal.get('X-WR-TIMEZONE') or '')) or owner_zone
@@ -410,7 +563,7 @@ def parse_ics(content: bytes, tz: Optional[str] = None) -> dict:
         uid = str(item.get('UID') or '') or hashlib.sha256(item.to_ical()).hexdigest()
         recurrence_id = item.decoded('RECURRENCE-ID', None)
         recurrence_key = None
-        if isinstance(recurrence_id, dt.date):
+        if isinstance(recurrence_id, dt.date) and MIN_EVENT_YEAR <= recurrence_id.year <= MAX_EVENT_YEAR:
             try:
                 recurrence_key = _wall_time(recurrence_id, dt.timezone.utc)
             except OverflowError:
@@ -437,8 +590,7 @@ def parse_ics(content: bytes, tz: Optional[str] = None) -> dict:
             'meta': {'alert_minutes': _alert_minutes(item)},
         }
         if recurrence_key is not None:
-            if MIN_EVENT_YEAR <= recurrence_id.year <= MAX_EVENT_YEAR:
-                changed.setdefault(uid, []).append(recurrence_id)
+            changed.setdefault(uid, []).append(recurrence_id)
             events[f'{uid}/{recurrence_key}'] = event
             continue
         events[uid] = event
@@ -532,23 +684,23 @@ def ics_url(url: str) -> str:
     return url
 
 
-async def ics_max_bytes() -> Optional[int]:
+async def ics_max_bytes() -> int:
     from open_webui.models.config import Config
 
     try:
         max_size_mb = int(await Config.get('rag.file.max_size') or 0)
     except (TypeError, ValueError):
         max_size_mb = 0
-    return max_size_mb * 1024 * 1024 if max_size_mb > 0 else None
+    return max_size_mb * 1024 * 1024 if max_size_mb > 0 else DEFAULT_ICS_MAX_BYTES
 
 
-async def _read_body(response, max_bytes: Optional[int]) -> bytes:
+async def _read_body(response, max_bytes: int) -> bytes:
     if any(e.lower() not in ('', 'identity') for e in response.headers.getall('Content-Encoding', ())):
         raise ValueError('The calendar server sent a compressed response')
     body = bytearray()
     async for chunk in response.content.iter_chunked(64 * 1024):
         body.extend(chunk)
-        if max_bytes is not None and len(body) > max_bytes:
+        if len(body) > max_bytes:
             raise ValueError('The calendar is larger than the upload size limit')
     return bytes(body)
 
@@ -752,7 +904,7 @@ async def _propfind(url: str, auth, names, depth: int) -> tuple[dict[str, dict],
     status, _, body, final_url = await _dav(
         'PROPFIND', url, auth, _xml('d:propfind', f'<d:prop>{prop}</d:prop>'), Depth=str(depth)
     )
-    return (_multistatus(body, final_url) if status == 207 else {}), final_url
+    return (await asyncio.to_thread(_multistatus, body, final_url) if status == 207 else {}), final_url
 
 
 def _calendar_info(url: str, props: dict) -> Optional[dict]:
@@ -815,7 +967,8 @@ async def _caldav_etags(url: str, auth) -> dict[str, Optional[str]]:
     status, _, body, final_url = await _dav('REPORT', url, auth, _xml('c:calendar-query', query), Depth='1')
     if status != 207:
         raise ValueError(f'The calendar server could not list the events ({status})')
-    return {href: _text(props, 'd:getetag') for href, props in _multistatus(body, final_url).items() if href != url}
+    found = await asyncio.to_thread(_multistatus, body, final_url)
+    return {href: _text(props, 'd:getetag') for href, props in found.items() if href != url}
 
 
 async def _caldav_get(url: str, auth, hrefs: list[str]) -> dict[str, tuple[Optional[str], bytes]]:
@@ -824,9 +977,10 @@ async def _caldav_get(url: str, auth, hrefs: list[str]) -> dict[str, tuple[Optio
     status, _, body, final_url = await _dav('REPORT', url, auth, _xml('c:calendar-multiget', query), Depth='1')
     if status != 207:
         raise ValueError(f'The calendar server could not send the events ({status})')
+    found = await asyncio.to_thread(_multistatus, body, final_url)
     return {
         href: (_text(props, 'd:getetag'), _text(props, 'c:calendar-data').encode())
-        for href, props in _multistatus(body, final_url).items()
+        for href, props in found.items()
         if _text(props, 'c:calendar-data')
     }
 
@@ -922,23 +1076,28 @@ async def _caldav_read(cal, href: str, key: str, auth):
     if status != 200:
         asyncio.create_task(refresh_subscribed_calendar(cal.id))
         raise ValueError(CALDAV_CONFLICT)
-    resource = icalendar.Calendar.from_ical(body)
-    uid, _, recurrence = key.partition('/')
-    for item in resource.walk('VEVENT'):
-        if str(item.get('UID') or '') != uid:
-            continue
-        if not recurrence:
-            if item.get('RECURRENCE-ID') is None:
-                return resource, item, headers.get('ETag')
-            continue
-        recurrence_id = item.decoded('RECURRENCE-ID', None)
-        if isinstance(recurrence_id, dt.date):
-            try:
-                if _wall_time(recurrence_id, dt.timezone.utc) == recurrence:
-                    return resource, item, headers.get('ETag')
-            except OverflowError:
+
+    def load() -> tuple[icalendar.Calendar, icalendar.Event]:
+        resource = _parse_ical(body)
+        uid, _, recurrence = key.partition('/')
+        for item in resource.walk('VEVENT'):
+            if str(item.get('UID') or '') != uid:
                 continue
-    raise ValueError(CALDAV_CONFLICT)
+            if not recurrence:
+                if item.get('RECURRENCE-ID') is None:
+                    return resource, item
+                continue
+            recurrence_id = item.decoded('RECURRENCE-ID', None)
+            if isinstance(recurrence_id, dt.date) and MIN_EVENT_YEAR <= recurrence_id.year <= MAX_EVENT_YEAR:
+                try:
+                    if _wall_time(recurrence_id, dt.timezone.utc) == recurrence:
+                        return resource, item
+                except OverflowError:
+                    continue
+        raise ValueError(CALDAV_CONFLICT)
+
+    resource, item = await asyncio.to_thread(load)
+    return resource, item, headers.get('ETag')
 
 
 def _set_alarm(item, minutes) -> None:
@@ -1022,8 +1181,9 @@ async def caldav_save_event(previous, changes: dict) -> Optional[dict]:
         for name in ('DTSTAMP', 'LAST-MODIFIED'):
             item.pop(name, None)
             item.add(name, dt.datetime.now(dt.timezone.utc))
-        resource.add_missing_timezones()
-        return {**data, 'etag': await _caldav_put(cal, url, auth, resource.to_ical(), data.get('etag'))}
+        await asyncio.to_thread(resource.add_missing_timezones)
+        content = await asyncio.to_thread(resource.to_ical)
+        return {**data, 'etag': await _caldav_put(cal, url, auth, content, data.get('etag'))}
 
     if target:
         cal, source, auth, tz = target
@@ -1034,9 +1194,10 @@ async def caldav_save_event(previous, changes: dict) -> Optional[dict]:
         item = _ical_event(fields, _resolve_tz(tz), uid)
         _set_alarm(item, fields['meta'].get('alert_minutes'))
         resource.add_component(item)
-        resource.add_missing_timezones()
         href = urljoin(source['url'].rstrip('/') + '/', f'{uid}.ics')
-        data = {**data, 'href': href, 'etag': await _caldav_put(cal, href, auth, resource.to_ical()), 'key': uid}
+        await asyncio.to_thread(resource.add_missing_timezones)
+        content = await asyncio.to_thread(resource.to_ical)
+        data = {**data, 'href': href, 'etag': await _caldav_put(cal, href, auth, content), 'key': uid}
     if origin:
         await caldav_delete_event(previous)
         if not target:
@@ -1059,7 +1220,7 @@ async def caldav_delete_event(event) -> None:
         for series in resource.walk('VEVENT'):
             if str(series.get('UID')) == str(item.get('UID')) and series.get('RECURRENCE-ID') is None:
                 series.add('exdate', recurrence_id.dt)
-        await _caldav_put(cal, url, auth, resource.to_ical(), data.get('etag'))
+        await _caldav_put(cal, url, auth, await asyncio.to_thread(resource.to_ical), data.get('etag'))
         return
 
     status, _, _, _ = await _dav('DELETE', url, auth, **({'If_Match': data['etag']} if data.get('etag') else {}))
