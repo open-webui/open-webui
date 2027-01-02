@@ -59,6 +59,7 @@
 	let searchTimer: ReturnType<typeof setTimeout> | undefined;
 	let listLoading = false;
 	let loading = false;
+	let loaded = false;
 	let busy = false;
 	let listError = '';
 	let error = '';
@@ -150,12 +151,16 @@
 	const select = async (issue: Issue) => {
 		const version = ++generation;
 		selected = issue;
+		loaded = false;
 		creating = editing = false;
 		loading = true;
 		error = '';
 		try {
 			const data = await request<Issue>('view', { number: String(issue.number) });
-			if (version === generation) selected = data;
+			if (version === generation) {
+				selected = data;
+				loaded = true;
+			}
 		} catch (reason) {
 			if (version === generation) error = String(reason instanceof Error ? reason.message : reason);
 		} finally {
@@ -328,7 +333,7 @@
 						? `#${selected.number} · ${selected.title}`
 						: $i18n.t('New issue')}</span
 				>
-				{#if onDraft && selected && !creating && !editing && !loading}<button
+				{#if onDraft && selected && !creating && !editing && loaded}<button
 						class="flex shrink-0 items-center gap-1 h-5 px-1.5 rounded-md font-sans text-[0.625rem] text-base-500 dark:text-base-400 hover:bg-base-100/50 hover:text-base-800 dark:hover:bg-base-0/5 dark:hover:text-base-200 transition-colors duration-75"
 						on:click={() => selected && onDraft?.(issuePrompt($i18n.t, selected))}
 						><Icon name="chat-plus" class="size-2.75" />{$i18n.t('Work on this')}</button
@@ -342,7 +347,7 @@
 						<div slot="content">
 							<DropdownMenu className="w-44">
 								<button
-									disabled={busy}
+									disabled={busy || !loaded}
 									on:click={() => {
 										editing = true;
 										title = selected?.title ?? '';
