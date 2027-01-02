@@ -4,15 +4,34 @@ from __future__ import annotations
 
 import logging
 import time
+from typing import Any
 
 # local imports
+from open_webui.env import RETRIEVAL_SOURCE_METADATA_KEYS
 from open_webui.internal.db import Base, JSONField, get_async_db_context
 from open_webui.utils.misc import sanitize_metadata
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import JSON, BigInteger, Column, String, Text, and_, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = logging.getLogger(__name__)
+
+SHARED_FILE_METADATA_KEYS = ('canvas_id', 'directory_id', 'mask')
+SHARED_CHUNK_METADATA_KEYS = (
+    'source',
+    'name',
+    'file_id',
+    'note_id',
+    'page_id',
+    'parent_id',
+    'page',
+    'external',
+    'parameters',
+    'html',
+    'url',
+    'source_url',
+    *RETRIEVAL_SOURCE_METADATA_KEYS,
+)
 
 
 class File(Base):  # uploaded file record
@@ -91,6 +110,7 @@ class FileModelResponse(BaseModel):
 
 class FileMetadataResponse(BaseModel):
     id: str
+    user_id: str | None = Field(default=None, exclude=True)
     hash: str | None = None
     meta: dict | None = None
     created_at: int  # timestamp in epoch
@@ -100,6 +120,46 @@ class FileMetadataResponse(BaseModel):
 class FileListResponse(BaseModel):
     items: list[FileModelResponse]
     total: int
+
+
+def filter_shared_file_metadata(meta: dict | None) -> dict | None:
+    """Keep only the upload metadata the page needs in the meta of one file."""
+    data = (meta or {}).get('data')
+    if not isinstance(data, dict):
+        return meta
+    return {**meta, 'data': {key: value for key, value in data.items() if key in SHARED_FILE_METADATA_KEYS}}
+
+
+def filter_shared_files(files: list, user_id: str) -> list:
+    """Narrow the metadata of the files this user does not own."""
+    return [
+        file
+        if file.user_id == user_id or not file.meta
+        else type(file).model_validate({**dict(file), 'meta': filter_shared_file_metadata(dict(file.meta))})
+        for file in files
+    ]
+
+
+def filter_embedded_file_metadata(entry: Any) -> Any:
+    """Copy a message, source or file entry with the metadata of its files and chunks narrowed."""
+    if not isinstance(entry, dict):
+        return entry
+    entry = {**entry}
+    if isinstance(entry.get('meta'), dict):
+        entry['meta'] = filter_shared_file_metadata(entry['meta'])
+    for key in entry.keys() & {'file', 'files', 'source', 'sources'}:
+        if isinstance(entry[key], list):
+            entry[key] = [filter_embedded_file_metadata(file) for file in entry[key]]
+        else:
+            entry[key] = filter_embedded_file_metadata(entry[key])
+    if isinstance(entry.get('metadata'), list):
+        entry['metadata'] = [
+            {key: value for key, value in metadata.items() if key in SHARED_CHUNK_METADATA_KEYS}
+            if isinstance(metadata, dict)
+            else metadata
+            for metadata in entry['metadata']
+        ]
+    return entry
 
 
 class FileForm(BaseModel):
@@ -275,13 +335,14 @@ class FilesTable:
     ) -> list[FileMetadataResponse]:
         async with get_async_db_context(db) as db:
             result = await db.execute(
-                select(File.id, File.hash, File.meta, File.created_at, File.updated_at)
+                select(File.id, File.user_id, File.hash, File.meta, File.created_at, File.updated_at)
                 .filter(File.id.in_(ids))
                 .order_by(File.updated_at.desc())
             )
             return [
                 FileMetadataResponse(
                     id=row.id,
+                    user_id=row.user_id,
                     hash=row.hash,
                     meta=row.meta,
                     created_at=row.created_at,

@@ -179,7 +179,7 @@ async def upload_audio(request, audio_data, content_type, metadata, user):
     file_item = await upload_file_handler(
         request,
         file=file,
-        metadata=metadata,
+        metadata={key: metadata[key] for key in ('chat_id', 'message_id', 'channel_id') if key in metadata},
         process=False,
         user=user,
     )

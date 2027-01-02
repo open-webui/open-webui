@@ -20,7 +20,13 @@ from open_webui.events import EVENTS, publish_event
 from open_webui.internal.db import get_async_db, get_async_session
 from open_webui.models.access_grants import AccessGrants
 from open_webui.models.config import Config
-from open_webui.models.files import FileMetadataResponse, FileModel, FileModelResponse, Files
+from open_webui.models.files import (
+    FileMetadataResponse,
+    FileModel,
+    FileModelResponse,
+    Files,
+    filter_shared_files,
+)
 from open_webui.models.groups import Groups
 from open_webui.models.knowledge import (
     KNOWLEDGE_SORTABLE_FIELDS,
@@ -340,7 +346,9 @@ async def search_knowledge_files(
 
     filter['user_id'] = user.id
 
-    return await Knowledges.search_knowledge_files(filter=filter, skip=skip, limit=limit, db=db)
+    result = await Knowledges.search_knowledge_files(filter=filter, skip=skip, limit=limit, db=db)
+    result.items = filter_shared_files(result.items, user.id)
+    return result
 
 
 # Create New Knowledge
@@ -1356,13 +1364,13 @@ async def get_pending_knowledge_files(
         )
 
     if not stream:
-        return await Files.get_pending_files_for_knowledge(id)
+        return filter_shared_files(await Files.get_pending_files_for_knowledge(id), user.id)
 
     async def event_stream(knowledge_id: str):
         MAX_POLL_DURATION = 3600  # 1 hour max
         for _ in range(MAX_POLL_DURATION // 3):
             pending = await Files.get_pending_files_for_knowledge(knowledge_id)
-            data = [f.model_dump() for f in pending]
+            data = [f.model_dump() for f in filter_shared_files(pending, user.id)]
             yield f'data: {JSONCodec.dumps(data)}\n\n'
             if len(pending) == 0:
                 break
@@ -1490,7 +1498,9 @@ async def get_knowledge_files_by_id(
     if directory_id is not None:
         filter['directory_id'] = directory_id if directory_id else None
 
-    return await Knowledges.search_files_by_id(id, user.id, filter=filter, skip=skip, limit=limit, db=db)
+    result = await Knowledges.search_files_by_id(id, user.id, filter=filter, skip=skip, limit=limit, db=db)
+    result.items = filter_shared_files(result.items, user.id)
+    return result
 
 
 # Add File To Knowledge
@@ -1652,7 +1662,7 @@ async def add_file_to_knowledge_by_id(
     if knowledge:
         response = KnowledgeFilesResponse(
             **knowledge.model_dump(),
-            files=await Files.get_file_metadatas_by_ids([form_data.file_id], db=db),
+            files=filter_shared_files(await Files.get_file_metadatas_by_ids([form_data.file_id], db=db), user.id),
         )
         await publish_event(
             request,
@@ -1736,7 +1746,7 @@ async def update_file_from_knowledge_by_id(
     if knowledge:
         response = KnowledgeFilesResponse(
             **knowledge.model_dump(),
-            files=await Files.get_file_metadatas_by_ids([form_data.file_id], db=db),
+            files=filter_shared_files(await Files.get_file_metadatas_by_ids([form_data.file_id], db=db), user.id),
         )
         await publish_event(
             request,
@@ -2323,7 +2333,7 @@ async def add_files_to_knowledge_batch(
         error_details = [f'{err.file_id}: {err.error}' for err in result.errors]
         return KnowledgeFilesResponse(
             **knowledge.model_dump(),
-            files=await Files.get_file_metadatas_by_ids(successful_file_ids, db=db),
+            files=filter_shared_files(await Files.get_file_metadatas_by_ids(successful_file_ids, db=db), user.id),
             warnings={
                 'message': 'Some files failed to process',
                 'errors': error_details,
@@ -2332,7 +2342,7 @@ async def add_files_to_knowledge_batch(
 
     return KnowledgeFilesResponse(
         **knowledge.model_dump(),
-        files=await Files.get_file_metadatas_by_ids(successful_file_ids, db=db),
+        files=filter_shared_files(await Files.get_file_metadatas_by_ids(successful_file_ids, db=db), user.id),
     )
 
 

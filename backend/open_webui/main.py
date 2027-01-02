@@ -163,6 +163,7 @@ from open_webui.models.auths import Auths
 from open_webui.models.channels import Channels
 from open_webui.models.chats import ChatForm, Chats
 from open_webui.models.config import Config
+from open_webui.models.files import filter_embedded_file_metadata
 from open_webui.models.functions import Functions
 from open_webui.models.messages import Messages
 from open_webui.models.models import Models, normalize_model_tags
@@ -946,6 +947,9 @@ async def get_models(
 
         if 'tags' in meta:
             meta['tags'] = normalize_model_tags(meta['tags'])
+
+        if meta.get('knowledge'):
+            meta['knowledge'] = [filter_embedded_file_metadata(entry) for entry in meta['knowledge']]
 
         tags = normalize_model_tags(meta.get('tags')) + normalize_model_tags(model.get('tags'))
         model['tags'] = list({tag['name']: tag for tag in tags}.values())

@@ -43,6 +43,8 @@ from open_webui.models.files import (
     FileListResponse,
     FileModelResponse,
     Files,
+    filter_shared_file_metadata,
+    filter_shared_files,
 )
 from open_webui.models.groups import Groups
 from open_webui.models.knowledge import Knowledges
@@ -649,7 +651,9 @@ async def list_files(
     skip = (page - 1) * PAGE_SIZE
     user_id = None if (user.role == 'admin' and BYPASS_ADMIN_ACCESS_CONTROL) else user.id
 
-    return await Files.get_file_list(user_id=user_id, skip=skip, limit=PAGE_SIZE, content=content, db=db)
+    file_list = await Files.get_file_list(user_id=user_id, skip=skip, limit=PAGE_SIZE, content=content, db=db)
+    file_list.items = filter_shared_files(file_list.items, user.id)
+    return file_list
 
 
 # Search Files
@@ -678,7 +682,7 @@ async def search_files(
             status_code=status.HTTP_404_NOT_FOUND,
             detail='No files found matching the pattern.',
         )
-    return files
+    return filter_shared_files(files, user.id)
 
 
 @router.get('/user/search', response_model=list[FileModelResponse])
@@ -760,6 +764,8 @@ async def get_file_by_id(id: str, user=Depends(get_verified_user), db: AsyncSess
         )
         content = (file.data or {}).get('content') or ''
         full_text = await asyncio.to_thread(is_full_text, content, config)
+        if file.user_id != user.id:
+            file.meta = filter_shared_file_metadata(file.meta)
         return {**file.model_dump(), 'full_text': full_text}
     else:
         raise HTTPException(
@@ -1159,6 +1165,8 @@ async def rename_file_by_id(
                 subject_id=id,
                 data={'filename': form_data.filename},
             )
+            if result.user_id != user.id:
+                result.meta = filter_shared_file_metadata(result.meta)
             return result
         else:
             raise HTTPException(

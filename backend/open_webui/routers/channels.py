@@ -24,6 +24,7 @@ from open_webui.models.channels import (
     CreateChannelForm,
 )
 from open_webui.models.config import Config
+from open_webui.models.files import filter_embedded_file_metadata
 from open_webui.models.groups import Groups
 from open_webui.models.teams import Teams
 from open_webui.models.messages import (
@@ -52,7 +53,7 @@ from open_webui.socket.main import (
 )
 from open_webui.runs import create_run, get_response_streams_by_chat_id
 from open_webui.utils.access_control import filter_allowed_access_grants, has_permission, validate_access_grants
-from open_webui.utils.access_control.files import get_accessible_folder_files
+from open_webui.utils.access_control.files import get_accessible_folder_files, merge_stored_files
 from open_webui.utils.apps import (
     check_app_channel_access,
     create_app_message,
@@ -1330,7 +1331,7 @@ async def has_access_to_message_files(
 
     # The author may have lost access since posting; only additions need permission.
     existing_entries = ((message.data or {}).get('files') or []) if message else []
-    added_entries = [entry for entry in entries if entry not in existing_entries]
+    _, added_entries = merge_stored_files(entries, existing_entries)
     return len(await get_accessible_message_files(added_entries, user, db=db)) == len(added_entries)
 
 
@@ -1705,7 +1706,7 @@ async def get_channel_message_data(
     if message.channel_id != id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=ERROR_MESSAGES.DEFAULT())
 
-    return message.data
+    return filter_embedded_file_metadata(message.data)
 
 
 # Pin Channel Message
@@ -1893,6 +1894,9 @@ async def update_message_by_id(
 
     if not await has_access_to_message_files(message, (form_data.data or {}).get('files'), user, db=db):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())
+
+    if (form_data.data or {}).get('files'):
+        form_data.data['files'], _ = merge_stored_files(form_data.data['files'], (message.data or {}).get('files'))
 
     try:
         await Messages.update_message_by_id(message_id, form_data, db=db)

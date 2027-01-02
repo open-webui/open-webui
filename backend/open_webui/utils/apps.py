@@ -24,6 +24,7 @@ from open_webui.models.access_grants import AccessGrants
 from open_webui.models.apps import AppChannelMessage, AppChannelReply, AppModel, Apps, AppTokenForm
 from open_webui.models.channels import Channel, ChannelMember, ChannelModel, Channels
 from open_webui.models.config import Config
+from open_webui.models.files import filter_embedded_file_metadata
 from open_webui.models.messages import Message, MessageForm, Messages
 from open_webui.models.users import UserModel, Users
 from open_webui.runs import create_run
@@ -325,7 +326,7 @@ def get_app_message_data(message):
         'content': message.content,
         'parent_id': message.parent_id,
         'reply_to_id': message.reply_to_id,
-        'files': (message.data or {}).get('files', []),
+        'files': filter_embedded_file_metadata(message.data or {}).get('files', []),
         'actions': (message.data or {}).get('app', {}).get('actions', []),
         'embeds': (message.data or {}).get('app', {}).get('embeds', []),
         'created_at': str(message.created_at),

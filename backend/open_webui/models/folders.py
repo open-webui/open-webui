@@ -5,7 +5,8 @@ import uuid
 from typing import Optional
 
 from open_webui.internal.db import Base, JSONField, get_async_db_context
-from pydantic import BaseModel, ConfigDict
+from open_webui.models.files import filter_embedded_file_metadata
+from pydantic import BaseModel, ConfigDict, field_serializer
 from sqlalchemy import JSON, BigInteger, Boolean, Column, Text, delete, func, select, or_, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -46,6 +47,11 @@ class FolderModel(BaseModel):
     updated_at: int
 
     model_config = ConfigDict(from_attributes=True)
+
+    # Only for responses: a plain model_dump() is saved to the database.
+    @field_serializer('data', when_used='json')
+    def serialize_files(self, data: Optional[dict]) -> Optional[dict]:
+        return filter_embedded_file_metadata(data)
 
 
 class FolderMetadataResponse(BaseModel):

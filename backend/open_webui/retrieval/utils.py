@@ -38,7 +38,7 @@ from open_webui.models.access_grants import AccessGrants
 from open_webui.models.artifacts import Artifacts
 from open_webui.models.canvases import Canvases
 from open_webui.models.chats import Chats
-from open_webui.models.files import Files
+from open_webui.models.files import SHARED_CHUNK_METADATA_KEYS, Files, filter_embedded_file_metadata
 from open_webui.models.folders import Folders
 from open_webui.models.knowledge import Knowledges
 from open_webui.models.notes import Notes
@@ -1439,6 +1439,24 @@ async def filter_accessible_collections(
     return validated
 
 
+async def filter_chunk_metadata(metadatas: list[list[dict]], user: UserModel) -> None:
+    """Narrow the metadata of chunks from files this user does not own, in place."""
+    file_ids = {
+        metadata['file_id']
+        for document_metadatas in metadatas
+        for metadata in document_metadatas
+        if isinstance(metadata, dict) and metadata.get('file_id')
+    }
+    if not file_ids:
+        return
+    file_owner_ids = await Files.get_owner_ids_by_file_ids(list(file_ids))
+    for document_metadatas in metadatas:
+        for idx, metadata in enumerate(document_metadatas):
+            file_id = metadata.get('file_id') if isinstance(metadata, dict) else None
+            if file_id and file_owner_ids.get(file_id) != user.id:
+                document_metadatas[idx] = {k: v for k, v in metadata.items() if k in SHARED_CHUNK_METADATA_KEYS}
+
+
 def filter_source_metadata(metadata: dict) -> dict:
     """Keep allowed metadata; expose uploaded-file pages as 1-based for the model."""
     result = {key: metadata[key] for key in RETRIEVAL_SOURCE_METADATA_KEYS if metadata.get(key) is not None}
@@ -1514,12 +1532,17 @@ async def get_sources_from_items(
             # Used during temporary chat file uploads or web page & youtube attachements
 
             content = (item.get('file') or {}).get('data', {}).get('content') or ''
+            metadata = {
+                key: value
+                for key, value in ((item.get('file') or {}).get('meta') or {}).items()
+                if key in SHARED_CHUNK_METADATA_KEYS
+            }
             if item.get('context') == 'full' or await asyncio.to_thread(is_full_text, content, context_config):
                 if item.get('file'):
                     # if item has file data, use it
                     query_result = {
                         'documents': [[item.get('file', {}).get('data', {}).get('content')]],
-                        'metadatas': [[item.get('file', {}).get('meta', {})]],
+                        'metadatas': [[metadata]],
                     }
 
             if query_result is None:
@@ -1531,7 +1554,7 @@ async def get_sources_from_items(
                     # If item has file data, use it
                     query_result = {
                         'documents': [[item.get('file', {}).get('data', {}).get('content')]],
-                        'metadatas': [[item.get('file', {}).get('meta', {})]],
+                        'metadatas': [[metadata]],
                     }
                 else:
                     # Fallback to item content
@@ -1842,7 +1865,7 @@ async def get_sources_from_items(
             if 'documents' in query_result:
                 if 'metadatas' in query_result:
                     source = {
-                        'source': query_result['file'],
+                        'source': filter_embedded_file_metadata(query_result['file']),
                         'document': query_result['documents'][0],
                         'metadata': query_result['metadatas'][0],
                     }
@@ -1872,6 +1895,7 @@ async def get_sources_from_items(
                     if metadata.get('source') == metadata.get('name'):
                         metadata['source'] = file_name
                     metadata['name'] = file_name
+    await filter_chunk_metadata([source['metadata'] for source in sources], user)
     return sources
 
 

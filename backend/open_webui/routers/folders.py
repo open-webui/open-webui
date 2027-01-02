@@ -49,6 +49,7 @@ from open_webui.utils.access_control.files import (
     can_read_all_folder_files,
     get_accessible_folder_files,
     get_owner_accessible_folder_files,
+    merge_stored_files,
 )
 from open_webui.utils.artifacts import can_use_artifacts, delete_artifact
 from open_webui.utils.auth import get_admin_user, get_verified_user
@@ -492,7 +493,7 @@ async def update_folder_name_by_id(
 
             # Editors send back the owner's existing entries, so only new ones are checked against the editor.
             existing_files = (folder.data or {}).get('files') or []
-            added_files = [entry for entry in form_data.data['files'] or [] if entry not in existing_files]
+            form_data.data['files'], added_files = merge_stored_files(form_data.data['files'] or [], existing_files)
             if not await can_read_all_folder_files(added_files, user, db=db):
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
@@ -692,7 +693,7 @@ async def update_folder_access_by_id(
         data={'grant_count': len(grants)},
     )
     return {
-        **folder.model_dump(),
+        **folder.model_dump(mode='json'),
         'access_grants': [g.model_dump() for g in grants],
     }
 
