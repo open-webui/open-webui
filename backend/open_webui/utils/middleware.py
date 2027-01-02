@@ -2239,7 +2239,7 @@ def is_own_message(message: dict, user: UserModel) -> bool:
 
 
 async def apply_message_user_access(messages: list[dict], user: UserModel) -> None:
-    """Strip user_id, resolve other users' images with their access and drop their files."""
+    """Strip user_id, resolve other users' images with their access and drop their files and hidden context."""
     other_messages = []
     for message in messages:
         message_user_id = message.pop('user_id', None)
@@ -2264,7 +2264,13 @@ async def apply_message_user_access(messages: list[dict], user: UserModel) -> No
                 ]
             message['content'] = await get_resolved_image_parts(message['content'], message_user) or ''
             audio_size += get_audio_size(message['content'])
-        for item in message.get('output') or []:
+        # Results of the dropped hidden calls are left unpaired, so the replay skips them.
+        message['output'] = [
+            item
+            for item in message.get('output') or []
+            if not (isinstance(item, dict) and (item.get('hidden') or item.get('type') == 'open_webui:context'))
+        ]
+        for item in message['output']:
             if isinstance(item, dict) and isinstance(item.get('output'), list):
                 parts = [p for p in item['output'] if not (isinstance(p, dict) and p.get('type') == 'input_audio')]
                 item['output'] = await get_resolved_image_parts(parts, message_user)
