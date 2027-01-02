@@ -517,7 +517,7 @@
 											<span class="font-normal text-base-600 dark:text-base-400 shrink-0"
 												>{key}</span
 											>
-											<span class="text-base-800 dark:text-base-200 break-all"
+											<span class="text-base-800 dark:text-base-200 whitespace-pre-wrap break-all"
 												>{typeof value === 'object' ? JSON.stringify(value) : value}</span
 											>
 										</div>
