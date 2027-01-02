@@ -324,6 +324,7 @@ class MemoriesTable:
                         raise ValueError(f'Memory not found: {memory_id}')
 
                     await db.delete(memory)
+                    await db.flush()
                     results.append({'action': action, 'status': 'deleted', 'id': memory_id, 'user_id': memory.user_id})
 
                 else:

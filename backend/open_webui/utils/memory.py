@@ -171,8 +171,10 @@ def list_memory_path_groups(
         group['count'] += 1
         group['updated_at'] = max(group['updated_at'], memory.updated_at or 0)
 
+    groups = sorted(grouped.values(), key=lambda item: item['updated_at'], reverse=True)
+    page = groups[: max(1, min(limit or 100, 500))]
     paths = [path for path, _ in grouped if path]
-    for group in grouped.values():
+    for group in page:
         path = group['path']
         if not path:
             continue
@@ -187,8 +189,7 @@ def list_memory_path_groups(
                 children.append(child)
         group['children'] = children[:20]
 
-    groups = sorted(grouped.values(), key=lambda item: item['updated_at'], reverse=True)
-    return {'paths': groups[: max(1, min(limit or 100, 500))], 'count': len(groups)}
+    return {'paths': page, 'count': len(groups)}
 
 
 def read_memory_path_rows(
