@@ -16,7 +16,7 @@
 	import CanvasFilePreview from './CanvasFilePreview.svelte';
 	import CanvasPage from './CanvasPage.svelte';
 	import { isDrawnText, isMarkdownFile } from './filePreview';
-	import { colorValue, type CanvasContext } from './elements';
+	import { colorValue, fileUrl, type CanvasContext } from './elements';
 
 	type $$Props = NodeProps;
 	export let id: $$Props['id'];
@@ -46,8 +46,8 @@
 	$: node = data.node as CanvasNode;
 	$: color = colorValue(node.color);
 	$: seenBy = $others[id] ?? [];
-	$: file = node.type === 'html' ? node.file : undefined;
-	$: stored = node.type === 'file' ? node.file : undefined;
+	$: file = node.type === 'html' && fileUrl(node.file) ? node.file : undefined;
+	$: stored = node.type === 'file' && fileUrl(node.file) ? node.file : undefined;
 	$: artifactId = node.type === 'ref' ? node.ref?.id : undefined;
 	$: title = artifact?.title ?? $refs[id]?.title ?? node.label ?? '';
 	$: href = artifact && `/artifacts/${artifact.id}`;
@@ -196,7 +196,7 @@
 				: ''}
 	>
 		<div bind:this={content} class="size-full {using && !pressed ? '' : 'pointer-events-none'}">
-			{#if unavailable}
+			{#if unavailable || (node.type === 'html' && !file) || (node.type === 'file' && !stored)}
 				<div class="flex size-full items-center justify-center text-[0.8125rem] text-base-400">
 					{$i18n.t('Not available')}
 				</div>

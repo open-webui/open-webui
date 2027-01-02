@@ -668,15 +668,18 @@ export const distanceToInk = (point: { x: number; y: number }, points: CanvasStr
 
 // JSON Canvas (jsoncanvas.org) export and import
 
+const FILE_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 export const fileUrl = (id?: string) =>
-	new URL(`${WEBUI_BASE_URL}/api/v1/files/${encodeURIComponent(id ?? '')}/content`, location.origin)
-		.href;
+	id && FILE_ID.test(id)
+		? new URL(`${WEBUI_BASE_URL}/api/v1/files/${id}/content`, location.origin).href
+		: '';
 
 // The id in a stored file's address, or null for any other address.
 export const fileIdOf = (address: string) => {
 	const id = address.match(/\/([a-f0-9-]{36})\/content$/i)?.[1];
 	const url = fileUrl(id);
-	return id && (address === url || address === new URL(url).pathname) ? id : null;
+	return id && url && (address === url || address === new URL(url).pathname) ? id : null;
 };
 
 export const toJsonCanvas = (

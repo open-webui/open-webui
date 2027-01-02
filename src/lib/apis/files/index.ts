@@ -306,6 +306,7 @@ export const updateFileDataContentById = async (token: string, id: string, conte
 };
 
 export const getFileContentById = async (id: string) => {
+	if (!/^[a-f0-9-]{36}$/i.test(id)) throw 'Not found';
 	let error = null;
 
 	const res = await fetch(`${WEBUI_API_BASE_URL}/files/${id}/content`, {

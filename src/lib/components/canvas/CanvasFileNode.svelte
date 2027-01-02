@@ -22,6 +22,7 @@
 	$: node = data.node as CanvasNode;
 	$: color = colorValue(node.color);
 	$: file = node.file;
+	$: src = fileUrl(file);
 	$: if (file) failed = false;
 	$: seenBy = $others[id] ?? [];
 </script>
@@ -45,7 +46,7 @@
 		: ''}"
 	style={seenBy.length ? `outline: 2px solid ${seenBy[0].color}; outline-offset: 3px;` : ''}
 >
-	{#if failed}
+	{#if failed || !src}
 		<div
 			class="flex size-full items-center justify-center rounded-lg border border-base-300 text-[0.8125rem] text-base-400 dark:border-base-700"
 		>
@@ -53,7 +54,7 @@
 		</div>
 	{:else}
 		<img
-			src={fileUrl(file)}
+			{src}
 			alt={node.label ?? ''}
 			draggable="false"
 			class="size-full rounded-lg {color ? 'border' : ''}"
@@ -69,11 +70,13 @@
 			<CanvasFileLink source={node.source} />{node.label ?? ''}
 		</div>
 	{/if}
-	<div
-		class="absolute top-2 right-2 flex gap-1 opacity-0 transition group-hover/file:opacity-100 focus-within:opacity-100"
-	>
-		<CanvasFileActions {node} />
-	</div>
+	{#if src}
+		<div
+			class="absolute top-2 right-2 flex gap-1 opacity-0 transition group-hover/file:opacity-100 focus-within:opacity-100"
+		>
+			<CanvasFileActions {node} />
+		</div>
+	{/if}
 
 	{#if seenBy.length}
 		<div
