@@ -58,12 +58,14 @@ HISTORY_GRACE_SECONDS = 3 * 60
 
 def task_statuses(folder_meta: dict | None) -> list[dict]:
     """The folder's statuses in order, or the default workflow when it has none."""
+    entries = (folder_meta or {}).get('statuses')
     statuses = []
     seen = set()
-    for item in (folder_meta or {}).get('statuses') or []:
+    for item in entries if isinstance(entries, list) else []:
         if (
             isinstance(item, dict)
             and isinstance(item.get('id'), str)
+            and isinstance(item.get('name', ''), str)
             and 0 < len(item['id']) <= 64
             and item['id'] != 'none'
             and item['id'] not in seen
