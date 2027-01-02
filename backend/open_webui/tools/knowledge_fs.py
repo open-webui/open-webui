@@ -34,6 +34,9 @@ DEFAULT_TAIL_LINES = 10
 # Total matching time allowed per tool call, checked between RE2's linear-time searches.
 MATCH_BUDGET_SECONDS = 2.0
 MAX_SEARCH_PATTERN_LENGTH = 4_096
+MAX_SEARCH_LINE_COST = 3_000_000_000
+MAX_COMMAND_LENGTH = 16_384
+MAX_PIPELINE_SEGMENTS = 10
 
 
 class MatchBudgetExceeded(Exception):
@@ -112,6 +115,8 @@ def build_span_matcher(pattern: str, case_insensitive: bool = False, *, deadline
             return None, error
 
         def spans(line):
+            if len(line) * compiled.programsize > MAX_SEARCH_LINE_COST:
+                raise MatchBudgetExceeded('Line is too long for this search pattern, narrow the pattern')
             for match in compiled.finditer(line):
                 yield match.span()
 
@@ -153,6 +158,8 @@ def build_matcher(pattern: str, case_insensitive: bool = False, use_regex: bool 
         budget = _active_budget.get() or MatchBudget()
 
         def matches(line: str) -> bool:
+            if len(line) * compiled.programsize > MAX_SEARCH_LINE_COST:
+                raise MatchBudgetExceeded('Line is too long for this search pattern, narrow the pattern')
             started = time.monotonic()
             try:
                 if budget.remaining <= 0:
@@ -1156,6 +1163,9 @@ async def _execute_pipeline(
     model_knowledge: list[dict] | None,
 ) -> str:
     """Execute a pipeline of commands, passing text between them."""
+    if len(segments) > MAX_PIPELINE_SEGMENTS:
+        return f'Pipeline exceeds maximum of {MAX_PIPELINE_SEGMENTS} commands'
+
     piped_input = None
 
     for tokens in segments:
@@ -1226,6 +1236,9 @@ async def kb_exec(
 
     if not command or not command.strip():
         return 'Usage: kb_exec("<command>"). Run kb_exec("ls") to start.'
+
+    if len(command) > MAX_COMMAND_LENGTH:
+        return f'Command exceeds maximum length of {MAX_COMMAND_LENGTH} characters'
 
     try:
         segments = _parse_pipeline(command.strip())
