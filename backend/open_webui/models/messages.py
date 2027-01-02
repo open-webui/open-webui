@@ -7,6 +7,7 @@ from open_webui.internal.db import Base, JSONField, get_async_db_context
 from open_webui.models.channels import ChannelFile, ChannelMember, Channels
 from open_webui.models.tags import Tag, TagModel, Tags
 from open_webui.models.users import User, UserNameResponse, Users
+from open_webui.utils.misc import strip_hidden_output
 from pydantic import BaseModel, ConfigDict, FiniteFloat, ValidationInfo, computed_field, field_validator
 from sqlalchemy import (
     JSON,
@@ -97,6 +98,13 @@ class MessageModel(BaseModel):
 
     created_at: int  # timestamp in epoch (time_ns)
     updated_at: int  # timestamp in epoch (time_ns)
+
+    @field_validator('data')
+    @classmethod
+    def strip_hidden_data_output(cls, data: dict | bool | None) -> dict | bool | None:
+        if isinstance(data, dict) and isinstance(data.get('output'), list):
+            return {**data, 'output': strip_hidden_output(data['output'])}
+        return data
 
     @computed_field
     @property
@@ -625,10 +633,13 @@ class MessageTable:
         async with get_async_db_context(db) as db:
             message = await db.get(Message, id)
             message.content = form_data.content
-            message.data = {
+            data = {
                 **(message.data if message.data else {}),
                 **(form_data.data if form_data.data else {}),
             }
+            if isinstance(data.get('output'), list):
+                data['output'] = strip_hidden_output(data['output'])
+            message.data = data
             message.meta = {
                 **(message.meta if message.meta else {}),
                 **(form_data.meta if form_data.meta else {}),
