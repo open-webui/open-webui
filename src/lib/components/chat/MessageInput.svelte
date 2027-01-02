@@ -140,6 +140,7 @@
 	import TodoList from './Messages/ResponseMessage/TodoList.svelte';
 	import StatusDetails from './StatusDetails.svelte';
 	import { getChatContext } from '$lib/components/chat/context';
+	import { getDragData } from '$lib/utils/drop';
 	import { machineIdOf } from '$lib/utils/machines';
 	import { announce } from '$lib/utils/announce';
 
@@ -1528,7 +1529,7 @@
 	const onDrop = async (e: DragEvent) => {
 		if (!isAttachmentDrop(e)) return;
 		e.preventDefault();
-		const machineFiles = e.dataTransfer?.getData('application/x-machine-file');
+		const machineFiles = getDragData(e.dataTransfer, 'application/x-machine-file');
 		if (machineFiles) {
 			e.stopPropagation();
 			dragged = false;

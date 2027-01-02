@@ -12,6 +12,7 @@
 	import Icon from './Icon.svelte';
 	import Check from '$lib/components/icons/Check.svelte';
 	import { formatFileSize } from '$lib/utils';
+	import { getDragData } from '$lib/utils/drop';
 
 	export let dragType = 'application/x-machine-file-move';
 	export let dragContext = '';
@@ -236,7 +237,7 @@
 				}}
 				on:drop={async (e) => {
 					if (!writable) return;
-					const raw = e.dataTransfer?.getData(dragType);
+					const raw = getDragData(e.dataTransfer, dragType);
 					if (!raw) return;
 					e.preventDefault();
 					e.stopPropagation();

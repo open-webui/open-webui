@@ -10,6 +10,7 @@
 	import { mobile, settings } from '$lib/stores';
 	import { getContext, tick, onDestroy } from 'svelte';
 	import { copyToClipboard, formatFileSize } from '$lib/utils';
+	import { getDragData, setDragData } from '$lib/utils/drop';
 	import { listFiles, type FileEntry } from '$lib/apis/machines';
 	import type { GitFile } from '$lib/apis/machines/git';
 
@@ -503,7 +504,7 @@
 				e.stopPropagation();
 				return;
 			}
-			const raw = e.dataTransfer?.getData(dragType);
+			const raw = getDragData(e.dataTransfer, dragType);
 			if (!raw) return;
 			e.preventDefault();
 			e.stopPropagation();
@@ -591,7 +592,8 @@
 							// If dragging a selected item, drag all selected
 							if (selected && selectedPaths.size > 1) {
 								if (canMutate)
-									e.dataTransfer?.setData(
+									setDragData(
+										e,
 										dragType,
 										JSON.stringify({ paths: [...selectedPaths], context: dragContext })
 									);
@@ -604,7 +606,8 @@
 								e.dataTransfer?.setDragImage(ghost, 0, 0);
 								requestAnimationFrame(() => ghost.remove());
 							} else if (canMutate) {
-								e.dataTransfer?.setData(
+								setDragData(
+									e,
 									dragType,
 									JSON.stringify({
 										path: entry.type === 'directory' ? directoryPath : filePath,
