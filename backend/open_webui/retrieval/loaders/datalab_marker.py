@@ -7,7 +7,7 @@ from typing import List, Optional
 import requests
 from fastapi import HTTPException, status
 from open_webui.config import UPLOAD_DIR
-from open_webui.retrieval.loaders.base import Document
+from open_webui.retrieval.loaders.base import Document, error_reason
 from open_webui.utils.json_codec import JSONCodec
 
 log = logging.getLogger(__name__)
@@ -108,12 +108,14 @@ class DatalabMarkerLoader:
         except requests.HTTPError as e:
             raise HTTPException(
                 status.HTTP_400_BAD_REQUEST,
-                detail=f'Datalab Marker request failed: {e}',
+                detail=f'Datalab Marker request failed: {error_reason(e)}',
             )
-        except ValueError as e:
+        except requests.JSONDecodeError as e:
             raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=f'Invalid JSON response: {e}')
         except Exception as e:
-            raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+            raise HTTPException(
+                status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f'Datalab Marker request failed: {type(e).__name__}'
+            )
 
         if not result.get('success'):
             raise HTTPException(
@@ -133,10 +135,10 @@ class DatalabMarkerLoader:
                     poll_response = requests.get(check_url, headers=headers)
                     poll_response.raise_for_status()
                     poll_result = poll_response.json()
-                except (requests.HTTPError, ValueError) as e:
+                except (requests.HTTPError, requests.JSONDecodeError) as e:
                     raw_body = poll_response.text
                     log.error(f'Polling error: {e}, response body: {raw_body}')
-                    raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=f'Polling failed: {e}')
+                    raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=f'Polling failed: {error_reason(e)}')
 
                 status_val = poll_result.get('status')
                 success_val = poll_result.get('success')

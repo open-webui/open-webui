@@ -2,12 +2,22 @@ import asyncio
 from collections.abc import AsyncIterator, Iterator
 from typing import Any
 
+import requests
 from pydantic import BaseModel, Field
 
 
 class Document(BaseModel):
     page_content: str
     metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+def error_reason(error: Exception) -> str:
+    """Status and reason of an HTTP error, or the class of another request error."""
+    if getattr(error, 'response', None) is not None:
+        return f'{error.response.status_code} {error.response.reason}'
+    if isinstance(error, (requests.RequestException, UnicodeEncodeError)):
+        return type(error).__name__
+    return str(error)
 
 
 class BaseLoader:
