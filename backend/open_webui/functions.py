@@ -51,7 +51,10 @@ log = logging.getLogger(__name__)
 
 
 async def get_function_module_by_id(request: Request, pipe_id: str):
-    function_module, _, _ = await get_function_module_from_cache(request, pipe_id)
+    function = await Functions.get_function_by_id(pipe_id)
+    if not function or not function.is_active:
+        raise Exception('Model not found')
+    function_module, _, _ = await get_function_module_from_cache(request, pipe_id, function=function)
 
     if hasattr(function_module, 'valves') and hasattr(function_module, 'Valves'):
         Valves = function_module.Valves
