@@ -194,13 +194,9 @@ class S3StorageProvider(StorageProvider):
     def delete_all_files(self) -> None:
         """Handles deletion of all files from S3 storage."""
         try:
-            response = self.s3_client.list_objects_v2(Bucket=self.bucket_name)
-            if 'Contents' in response:
-                for content in response['Contents']:
-                    # Skip objects that were not uploaded from open-webui in the first place
-                    if not content['Key'].startswith(self.key_prefix):
-                        continue
-
+            paginator = self.s3_client.get_paginator('list_objects_v2')
+            for page in paginator.paginate(Bucket=self.bucket_name, Prefix=os.path.join(self.key_prefix, '')):
+                for content in page.get('Contents', []):
                     self.s3_client.delete_object(Bucket=self.bucket_name, Key=content['Key'])
         except ClientError as e:
             raise RuntimeError(f'Error deleting all files from S3: {e}')
