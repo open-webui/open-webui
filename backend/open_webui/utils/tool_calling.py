@@ -231,6 +231,8 @@ def split_tool_calls(calls):
                 value, position = decoder.raw_decode(raw, position)
                 if not isinstance(value, dict):
                     raise ValueError('Expected an object')
+                if len(objects) >= 1024:
+                    raise ValueError('Too many tool calls')
                 objects.append(value)
         except (ValueError, RecursionError):
             objects = []

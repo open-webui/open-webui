@@ -440,18 +440,22 @@ def append_to_text_field(item: dict, key: str, value: str) -> None:
 
 def merge_streamed_reasoning_details(target: list, details) -> None:
     items = details if isinstance(details, list) else [details]
+    by_index = {
+        detail['index']: detail
+        for detail in target
+        if isinstance(detail, dict) and isinstance(detail.get('index'), int)
+    }
     for item in items:
         if not isinstance(item, dict):
             continue
 
         index = item.get('index')
-        existing = (
-            next((detail for detail in target if detail.get('index') == index), None)
-            if isinstance(index, int)
-            else None
-        )
+        existing = by_index.get(index) if isinstance(index, int) else None
         if existing is None:
-            target.append(dict(item))
+            new_item = dict(item)
+            target.append(new_item)
+            if isinstance(index, int):
+                by_index[index] = new_item
             continue
 
         for key, value in item.items():
@@ -461,6 +465,8 @@ def merge_streamed_reasoning_details(target: list, details) -> None:
                 existing[key] = value
 
 
+MAX_OPEN_TAG_LENGTH = 512
+MAX_STREAM_TOOL_CALLS = 1024
 # Base64 of 16 kHz mono WAV, counted from the newest message back
 MAX_AUDIO_BYTES = AUDIO_INPUT_MAX_SECONDS * 16000 * 2 * 4 // 3
 AUDIO_NOT_LOADED_PART = {'type': 'text', 'text': '\n[audio could not be loaded]'}
@@ -5002,7 +5008,10 @@ async def streaming_chat_response_handler(response, ctx):
                         start_tag.startswith('<') and start_tag.endswith('>') for start_tag, _ in tags
                     ):
                         open_tag_start, last_tag_boundary = get_tag_boundaries(item, item_text, scanned_length)
-                        if open_tag_start > last_tag_boundary:
+                        if (
+                            open_tag_start > last_tag_boundary
+                            and scanned_length - open_tag_start <= MAX_OPEN_TAG_LENGTH
+                        ):
                             search_start = min(search_start, open_tag_start)
 
                     for start_tag, end_tag in tags:
@@ -5455,6 +5464,7 @@ async def streaming_chat_response_handler(response, ctx):
                     nonlocal stream_sequence
 
                     response_tool_calls = []
+                    response_tool_calls_by_index = {}
                     finish_reason = None
                     prior_usage = usage
                     current_usage = {}
@@ -5871,13 +5881,13 @@ async def streaming_chat_response_handler(response, ctx):
 
                                             if tool_call_index is not None:
                                                 # Check if the tool call already exists
-                                                current_response_tool_call = None
-                                                for response_tool_call in response_tool_calls:
-                                                    if response_tool_call.get('index') == tool_call_index:
-                                                        current_response_tool_call = response_tool_call
-                                                        break
+                                                current_response_tool_call = response_tool_calls_by_index.get(
+                                                    tool_call_index
+                                                )
 
                                                 if current_response_tool_call is None:
+                                                    if len(response_tool_calls) >= MAX_STREAM_TOOL_CALLS:
+                                                        continue
                                                     # Add the new tool call
                                                     delta_tool_call.setdefault('function', {})
                                                     if delta_tool_call['function'].get('name') is None:
@@ -5898,6 +5908,7 @@ async def streaming_chat_response_handler(response, ctx):
                                                             else JSONCodec.dumps(delta_arguments)
                                                         )
                                                     response_tool_calls.append(delta_tool_call)
+                                                    response_tool_calls_by_index[tool_call_index] = delta_tool_call
                                                 else:
                                                     # Update the existing tool call
                                                     delta_name = delta_tool_call.get('function', {}).get('name')
@@ -5986,13 +5997,8 @@ async def streaming_chat_response_handler(response, ctx):
 
                                             for delta_tool_call in delta_tool_calls:
                                                 tool_call_index = delta_tool_call.get('index')
-                                                current_response_tool_call = next(
-                                                    (
-                                                        tc
-                                                        for tc in response_tool_calls
-                                                        if tc.get('index') == tool_call_index
-                                                    ),
-                                                    None,
+                                                current_response_tool_call = response_tool_calls_by_index.get(
+                                                    tool_call_index
                                                 )
                                                 if not current_response_tool_call:
                                                     continue
