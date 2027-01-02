@@ -1785,6 +1785,7 @@
 		history.currentId = getDeepestChildId(history, _messageId);
 
 		await tick();
+		stopContentScroll();
 
 		if (($settings?.scrollOnBranchChange ?? true) && scroll) {
 			const messageElement = document.getElementById(`message-${message.id}`);
@@ -4131,11 +4132,89 @@
 	}
 
 	const scrollToTop = async () => {
+		stopContentScroll();
 		await messagesRef?.scrollToTop();
 	};
 
 	const shouldAutoScrollResponse = () =>
 		autoScroll && ($settings?.scrollOnResponseGeneration ?? true);
+
+	let stopContentScroll = () => {};
+	onDestroy(() => stopContentScroll());
+
+	const syncContentScroll = async (id: string | null) => {
+		stopContentScroll();
+		if (id === null || (streaming && !($settings?.scrollOnResponseGeneration ?? true))) return;
+
+		const controller = new AbortController();
+		const { signal } = controller;
+		const stop = () => {
+			controller.abort();
+			stopContentScroll = () => {};
+		};
+		stopContentScroll = stop;
+
+		await tick();
+		if (signal.aborted) return;
+
+		const container = messagesContainerElement;
+		const section = container?.querySelector('section[aria-labelledby="chat-conversation"]');
+		if (!section) return stop();
+
+		let lastWidth = 0;
+		let lastHeight = -1;
+		const onBlur = () => {
+			setTimeout(() => {
+				if (
+					!signal.aborted &&
+					document.activeElement?.tagName === 'IFRAME' &&
+					container.contains(document.activeElement)
+				) {
+					stop();
+				}
+			}, 0);
+		};
+		const observer = new ResizeObserver(([entry]) => {
+			const width = container.offsetWidth;
+			if (!width) return;
+			const height = entry.contentRect.height;
+			if (lastHeight >= 0 && width === lastWidth && height > lastHeight) {
+				container.scrollTop = container.scrollHeight;
+				lastScrollTop = container.scrollTop;
+				lastScrollHeight = container.scrollHeight;
+			}
+			lastWidth = width;
+			lastHeight = height;
+		});
+		signal.addEventListener('abort', () => observer.disconnect(), { once: true });
+		container.addEventListener(
+			'wheel',
+			(e) => {
+				if (e.deltaY < 0) stop();
+			},
+			{ passive: true, signal }
+		);
+		container.addEventListener('touchmove', stop, { passive: true, signal });
+		container.addEventListener('pointerdown', stop, { signal });
+		container.addEventListener('keydown', stop, { signal });
+		container.addEventListener('focusin', stop, { signal });
+		window.addEventListener('blur', onBlur, { signal });
+		observer.observe(section);
+	};
+
+	$: contentScrollKey =
+		!!messagesContainerElement &&
+		!loading &&
+		!embeddedCollapsed &&
+		(!fullWidthTabs || mainChatActive) &&
+		autoScroll &&
+		!contextOnly &&
+		!!history.currentId &&
+		(embedded || !$page.url.searchParams.has('message'))
+			? $chatId
+			: null;
+	$: syncContentScroll(contentScrollKey);
+	$: if (streaming && !($settings?.scrollOnResponseGeneration ?? true)) stopContentScroll();
 
 	let scrollRAF = null;
 	let contentsRAF = null;
