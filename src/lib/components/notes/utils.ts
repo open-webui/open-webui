@@ -89,15 +89,27 @@ export const downloadPdf = async (note) => {
 
 		const contentNode = document.createElement('div');
 
-		contentNode.innerHTML = html;
+		const template = document.createElement('template');
+		template.innerHTML = html;
 
-		for (const img of contentNode.querySelectorAll('img[src^="data://"]')) {
-			const fileId = img.getAttribute('src').replace('data://', '');
-			const file = (note.data?.files ?? []).find((f) => f.id === fileId);
-			if (file) {
-				img.setAttribute('src', safeImageUrl(file.url || ''));
+		const media = 'svg, video, audio, input[type="image" i]';
+		for (const element of template.content.querySelectorAll(media)) {
+			element.remove();
+		}
+		for (const element of template.content.querySelectorAll('[srcset], [background], [style]')) {
+			element.removeAttribute('srcset');
+			element.removeAttribute('background');
+			// Escapes can hide an address.
+			if (/url\(|image-set\(|\\/i.test(element.getAttribute('style') ?? '')) {
+				element.removeAttribute('style');
 			}
 		}
+		for (const img of template.content.querySelectorAll('img[src]')) {
+			const src = img.getAttribute('src');
+			const file = (note.data?.files ?? []).find((f) => f.id === src.replace('data://', ''));
+			img.setAttribute('src', safeImageUrl(file ? file.url : src));
+		}
+		contentNode.append(template.content);
 
 		node.appendChild(contentNode);
 

@@ -7,6 +7,7 @@ import { pinnedChats } from './chatList';
 
 const pinsStore = writable<Pin[]>([]);
 export const pins = readonly(pinsStore);
+export const resetPinState = () => pinsStore.set([]);
 
 export const refreshPins = async (token: string) => {
 	pinsStore.set(await getPins(token).catch(() => []));

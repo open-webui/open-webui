@@ -381,7 +381,7 @@ async def process_pending_internal_messages(
             kind = first_meta['type'] if first_meta.get('internal') is True else 'queued'
             parent_id = first.get('parentId')
             if kind == 'timer' and first_meta.get('timer_id'):
-                timer = await Chats.get_chat_by_id(first_meta['timer_id'])
+                timer = await Chats.get_chat_by_id_and_user_id(first_meta['timer_id'], user_id)
                 timer_run = ((timer.meta or {}).get('run') if timer else None) or {}
                 if timer_run:
                     run = {**run, **timer_run, 'chat_context': timer_run.get('chat_context')}

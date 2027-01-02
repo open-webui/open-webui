@@ -270,4 +270,7 @@ export const resetChatListState = () => {
 	loadingNextPage = false;
 	chatsStore.set(null);
 	pinnedChatsStore.set([]);
+	activityStore.set(null);
+	activityMoreWaitingStore.set(false);
+	activeFoldersStore.set([]);
 };

@@ -40,18 +40,21 @@
 		socketLost,
 		chatId,
 		tags,
+		folders,
 		temporaryChat,
 		openEmbeddedChatIds,
 		isLastActiveTab,
 		isApp,
 		appInfo,
 		channels,
+		teams,
 		channelId,
 		channelRequestQueues,
 		pyodideWorker,
 		desktopEvent
 	} from '$lib/stores';
-	import { refreshChatList, setChatTitle } from '$lib/stores/chatList';
+	import { refreshChatList, resetChatListState, setChatTitle } from '$lib/stores/chatList';
+	import { resetPinState } from '$lib/stores/pins';
 	import { cachedChats, pendingChatRequest, requestChat } from '$lib/stores/chatCache';
 	import { clearFolderStates } from '$lib/stores/folderStates';
 	import { getFileContentById } from '$lib/apis/files';
@@ -1181,6 +1184,12 @@
 		let queueUserId = $user?.id;
 		const unsubscribeQueueUser = user.subscribe(async (value) => {
 			if (queueUserId !== value?.id) {
+				resetChatListState();
+				resetPinState();
+				channels.set([]);
+				folders.set([]);
+				tags.set([]);
+				teams.set([]);
 				clearFolderStates();
 				cachedChats.clear();
 				pendingChatRequest.set(null);

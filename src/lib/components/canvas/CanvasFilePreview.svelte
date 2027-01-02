@@ -3,7 +3,7 @@
 	import { getContext, onDestroy, tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
 
-	import { config } from '$lib/stores';
+	import { config, settings } from '$lib/stores';
 	import { getFileContentById } from '$lib/apis/files';
 	import { injectCsp } from '$lib/utils/csp';
 	import type { ExcelWorkbookEditor } from '$lib/utils/excelToTable';
@@ -222,7 +222,7 @@
 	<!-- Someone else's file on a shared canvas: never with this site's origin, whatever the chat setting says. -->
 	<iframe
 		srcdoc={injectCsp(text, $config?.ui?.iframe_csp ?? '')}
-		sandbox="allow-scripts"
+		sandbox={($settings?.iframeSandboxAllowScripts ?? true) ? 'allow-scripts' : ''}
 		referrerpolicy="no-referrer"
 		title={name}
 		class="size-full border-0 bg-base-0"
