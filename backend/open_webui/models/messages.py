@@ -7,7 +7,7 @@ from open_webui.internal.db import Base, JSONField, get_async_db_context
 from open_webui.models.channels import ChannelFile, ChannelMember, Channels
 from open_webui.models.tags import Tag, TagModel, Tags
 from open_webui.models.users import User, UserNameResponse, Users
-from pydantic import BaseModel, ConfigDict, ValidationInfo, computed_field, field_validator
+from pydantic import BaseModel, ConfigDict, FiniteFloat, ValidationInfo, computed_field, field_validator
 from sqlalchemy import (
     JSON,
     BigInteger,
@@ -114,6 +114,31 @@ class MessageForm(BaseModel):
     parent_id: Optional[str] = None
     data: Optional[dict] = None
     meta: Optional[dict] = None
+
+
+class MessageFile(BaseModel):
+    model_config = ConfigDict(extra='allow')
+
+    id: Optional[str] = None
+    type: Optional[str] = None
+    url: Optional[str] = None
+    name: Optional[str] = None
+    content_type: Optional[str] = None
+    size: int | FiniteFloat | None = None
+
+
+class UserMessageData(BaseModel):
+    files: Optional[list[MessageFile]] = None
+
+
+class UserMessageForm(BaseModel):
+    """What a user may set on a message; other data and all metadata are set by the server."""
+
+    temp_id: Optional[str] = None
+    content: str
+    reply_to_id: Optional[str] = None
+    parent_id: Optional[str] = None
+    data: Optional[UserMessageData] = None
 
 
 class Reactions(BaseModel):

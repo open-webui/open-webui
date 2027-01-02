@@ -1015,6 +1015,8 @@ class NoteTable:
         self, id: str, form_data: NoteUpdateForm, db: Optional[AsyncSession] = None
     ) -> Optional[NoteModel]:
         changes = form_data.model_dump(exclude_unset=True)
+        if changes.get('title') is None:
+            changes.pop('title', None)
         incoming = changes.get('data') or {}
         if 'pages' in incoming or 'pages_revision' in incoming:
             raise ValueError('Use page operations instead of replacing all pages')

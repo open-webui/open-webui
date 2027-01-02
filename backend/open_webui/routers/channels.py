@@ -33,6 +33,7 @@ from open_webui.models.messages import (
     MessageResponse,
     Messages,
     MessageWithReactionsResponse,
+    UserMessageForm,
 )
 from open_webui.models.users import (
     UserIdNameResponse,
@@ -1431,8 +1432,9 @@ async def model_response_handler(request, channel, message, user, db=None):
                     )
                     for file in thread_message_files:
                         if file.get('type', '') == 'image':
-                            images.append(file.get('url', ''))
-                        elif file.get('content_type', '').startswith('image/'):
+                            if file.get('url'):
+                                images.append(file['url'])
+                        elif (file.get('content_type') or '').startswith('image/'):
                             image = await get_image_base64_from_file_id(file.get('id', ''), user=user)
                             if image:
                                 images.append(image)
@@ -1590,14 +1592,13 @@ async def new_message_handler(request: Request, id: str, form_data: MessageForm,
 async def post_new_message(
     request: Request,
     id: str,
-    form_data: MessageForm,
+    form_data: UserMessageForm,
     background_tasks: BackgroundTasks,
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
     await check_channels_access(request, user)
-    # Message metadata is set by the server only.
-    form_data.meta = None
+    form_data = MessageForm(**form_data.model_dump(exclude_unset=True))
 
     try:
         message, channel = await new_message_handler(request, id, form_data, user, db)
@@ -1857,7 +1858,7 @@ async def update_message_by_id(
     request: Request,
     id: str,
     message_id: str,
-    form_data: MessageForm,
+    form_data: UserMessageForm,
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
@@ -1888,7 +1889,7 @@ async def update_message_by_id(
         if user.role != 'admin' and message.user_id != user.id:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())
 
-    form_data.meta = None
+    form_data = MessageForm(**form_data.model_dump(exclude_unset=True))
 
     if not await has_access_to_message_files(message, (form_data.data or {}).get('files'), user, db=db):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())
