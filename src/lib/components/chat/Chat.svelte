@@ -95,6 +95,7 @@
 		getMessageContentParts,
 		createMessagesList,
 		getDeepestChildId,
+		getVisibleChildIds,
 		sanitizeHistory,
 		getPromptVariables,
 		processDetails,
@@ -2581,7 +2582,9 @@
 	const hasPendingAssistantLeaf = (messageId: string | null = null) =>
 		(messageId ? [history.messages[messageId]] : Object.values(history.messages)).some(
 			(message: any) =>
-				message?.role === 'assistant' && !message.done && (message.childrenIds?.length ?? 0) === 0
+				message?.role === 'assistant' &&
+				!message.done &&
+				getVisibleChildIds(history, message.id).length === 0
 		);
 
 	const handleSocketConnect = async () => {

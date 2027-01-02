@@ -8,7 +8,12 @@
 
 	import { toast } from 'svelte-sonner';
 	import { deleteChatMessageById, updateChatById, type ChatChild } from '$lib/apis/chats';
-	import { copyToClipboard, extractCurlyBraceWords, getDeepestChildId } from '$lib/utils';
+	import {
+		copyToClipboard,
+		extractCurlyBraceWords,
+		getDeepestChildId,
+		getVisibleChildIds
+	} from '$lib/utils';
 	import { getOutputText } from './Messages/structuredOutput';
 
 	import Message from './Messages/Message.svelte';
@@ -227,23 +232,15 @@
 	};
 
 	const gotoMessage = async (message, idx) => {
-		// Determine the correct sibling list (either parent's children or root messages)
-		let siblings;
-		if (message.parentId !== null) {
-			siblings = history.messages[message.parentId].childrenIds;
-		} else {
-			siblings = Object.values(history.messages)
-				.filter((msg) => msg.parentId === null)
-				.map((msg) => msg.id);
-		}
+		const siblings = getVisibleChildIds(history, message.parentId);
 
 		// Clamp index to a valid range
 		idx = Math.max(0, Math.min(Math.round(idx), siblings.length - 1));
 
-		let messageId = siblings[idx];
+		const messageId = siblings[idx];
 
 		// If we're navigating to a different message
-		if (message.id !== messageId) {
+		if (messageId && message.id !== messageId) {
 			history.currentId = getDeepestChildId(history, messageId);
 		}
 
@@ -264,31 +261,16 @@
 
 	const showPreviousMessage = async (message) => {
 		const refocus = document.activeElement?.classList.contains('previous-message-button');
-		let messageId = message.id;
+		const siblings = getVisibleChildIds(history, message.parentId);
+		const messageId = siblings[Math.max(siblings.indexOf(message.id) - 1, 0)];
 
-		if (message.parentId !== null) {
-			messageId =
-				history.messages[message.parentId].childrenIds[
-					Math.max(history.messages[message.parentId].childrenIds.indexOf(message.id) - 1, 0)
-				];
-
-			if (message.id !== messageId) {
-				history.currentId = getDeepestChildId(history, messageId);
-			}
-		} else {
-			let childrenIds = Object.values(history.messages)
-				.filter((message) => message.parentId === null)
-				.map((message) => message.id);
-			messageId = childrenIds[Math.max(childrenIds.indexOf(message.id) - 1, 0)];
-
-			if (message.id !== messageId) {
-				history.currentId = getDeepestChildId(history, messageId);
-			}
+		if (messageId && message.id !== messageId) {
+			history.currentId = getDeepestChildId(history, messageId);
 		}
 
 		await tick();
 
-		if (refocus) {
+		if (refocus && messageId) {
 			document
 				.querySelector<HTMLElement>(`#message-${messageId} .previous-message-button`)
 				?.focus();
@@ -308,35 +290,16 @@
 
 	const showNextMessage = async (message) => {
 		const refocus = document.activeElement?.classList.contains('next-message-button');
-		let messageId = message.id;
+		const siblings = getVisibleChildIds(history, message.parentId);
+		const messageId = siblings[Math.min(siblings.indexOf(message.id) + 1, siblings.length - 1)];
 
-		if (message.parentId !== null) {
-			messageId =
-				history.messages[message.parentId].childrenIds[
-					Math.min(
-						history.messages[message.parentId].childrenIds.indexOf(message.id) + 1,
-						history.messages[message.parentId].childrenIds.length - 1
-					)
-				];
-
-			if (message.id !== messageId) {
-				history.currentId = getDeepestChildId(history, messageId);
-			}
-		} else {
-			let childrenIds = Object.values(history.messages)
-				.filter((message) => message.parentId === null)
-				.map((message) => message.id);
-			messageId =
-				childrenIds[Math.min(childrenIds.indexOf(message.id) + 1, childrenIds.length - 1)];
-
-			if (message.id !== messageId) {
-				history.currentId = getDeepestChildId(history, messageId);
-			}
+		if (messageId && message.id !== messageId) {
+			history.currentId = getDeepestChildId(history, messageId);
 		}
 
 		await tick();
 
-		if (refocus) {
+		if (refocus && messageId) {
 			document.querySelector<HTMLElement>(`#message-${messageId} .next-message-button`)?.focus();
 		}
 
