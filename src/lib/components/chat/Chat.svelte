@@ -757,6 +757,13 @@
 				(Object.hasOwn(streams, message.id) || runs?.includes(message.meta?.run_id))
 		);
 
+	// Reading $page.url re-runs this when SvelteKit navigates while loading stays true.
+	$: loadingChat =
+		loading &&
+		(embedded ||
+			($page.url && location.pathname.startsWith('/c/')) ||
+			!!history.currentId ||
+			!!$chatId);
 	$: streaming = !loading && (generating || hasLiveReply(history.messages, runIds, messageStreams));
 
 	$: if (loading || !history.currentId) {
@@ -1803,6 +1810,7 @@
 	};
 
 	const updateLastReadAt = (id) => {
+		if (!id || chat?.id !== id) return;
 		$socket?.emit('events:chat', {
 			chat_id: id,
 			data: { type: 'last_read_at' }
@@ -3459,6 +3467,10 @@
 		temporary,
 		url = initialPage || preserveTabs ? undefined : $page.url
 	} = {}) => {
+		if (!embedded && $models === null) {
+			await goto(temporary === undefined ? '/' : `/?temporary-chat=${temporary}`);
+			return;
+		}
 		if (!loading && !$temporaryChat) void saveDraft(getChatInputDraft(), getDraftChatId(), false);
 		const destinationFolder = $selectedFolder
 			? (structuredClone($selectedFolder) as FolderDetails)
@@ -7064,16 +7076,48 @@
 				role={fullWidthTabs ? 'tabpanel' : undefined}
 				aria-labelledby={fullWidthTabs ? 'chat-panel-main-chat' : undefined}
 			>
-				<!-- An empty new chat keeps its input on screen while it sets itself up. -->
 				{#if mainTeamId}
 					<Team id={mainTeamId} tabbed={fullWidthTabs} />
-				{:else if loading && (embedded || location.pathname.startsWith('/c/') || history.currentId)}
+				{:else if !embedded}
+					<Navbar
+						tabbed={fullWidthTabs}
+						{tabTitleEditor}
+						{chatMenu}
+						{chatStatus}
+						{saveChat}
+						bind:tabActions
+						bind:tabBarActions
+						{liveParticipants}
+						loading={loadingChat}
+						chat={{
+							id: $chatId,
+							archived: chat?.archived ?? false,
+							folder_id: chat?.folder_id,
+							task_id: chat?.task_id,
+							chat: {
+								title: $chatTitle,
+								models: selectedModels,
+								system: $settings.system ?? undefined,
+								params: params,
+								history: history,
+								timestamp: Date.now()
+							}
+						}}
+						{history}
+						title={$chatTitle}
+						initNewChat={startNewChat}
+						{onTemporaryChange}
+						{deleteChatHandler}
+					/>
+				{/if}
+				<!-- An empty new chat keeps its input on screen while it sets itself up. -->
+				{#if !mainTeamId && loadingChat}
 					{#if !fullWidthTabs && !embeddedCollapsed}
-						<div class="flex items-center justify-center h-full w-full">
+						<div class="flex items-center justify-center flex-auto w-full">
 							<Spinner className="size-5" />
 						</div>
 					{/if}
-				{:else}
+				{:else if !mainTeamId}
 					<FilesOverlay show={dragged} />
 					{#if embedded && !tabbed && !embeddedCollapsed}
 						<div
@@ -7114,36 +7158,6 @@
 									</button>
 								</Tooltip>{/if}
 						</div>
-					{:else if !embedded}
-						<Navbar
-							tabbed={fullWidthTabs}
-							{tabTitleEditor}
-							{chatMenu}
-							{chatStatus}
-							{saveChat}
-							bind:tabActions
-							bind:tabBarActions
-							{liveParticipants}
-							chat={{
-								id: $chatId,
-								archived: chat?.archived ?? false,
-								folder_id: chat?.folder_id,
-								task_id: chat?.task_id,
-								chat: {
-									title: $chatTitle,
-									models: selectedModels,
-									system: $settings.system ?? undefined,
-									params: params,
-									history: history,
-									timestamp: Date.now()
-								}
-							}}
-							{history}
-							title={$chatTitle}
-							initNewChat={startNewChat}
-							{onTemporaryChange}
-							{deleteChatHandler}
-						/>
 					{/if}
 					<div
 						id="chat-pane"
