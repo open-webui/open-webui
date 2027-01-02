@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { getContext, afterUpdate, tick } from 'svelte';
+	import { normalizeMachinePath } from '$lib/apis/machines';
 	import type { GitFile } from '$lib/apis/machines/git';
 	export let gitFile: GitFile | null = null;
 	export let gitDiffOpen = false;
@@ -70,10 +71,11 @@
 
 	// Absolute folder path for typed text: relative to the current folder, '..' and '.' collapsed
 	const resolve = (text: string) => {
-		let path = text.trim().replace(/\\/g, '/');
-		if (!/^([a-z]:|\/)/i.test(path)) path = breadcrumbs.at(-1)?.path + path;
+		let path = text.trim();
+		if (!/^([a-z]:(?:[\\/]|$)|\/)/i.test(path)) path = (breadcrumbs.at(-1)?.path ?? '') + path;
+		path = normalizeMachinePath(path);
 
-		const drive = path.match(/^[a-z]:/i)?.[0] ?? '';
+		const drive = path.match(/^[a-z]:(?=\/|$)/i)?.[0] ?? '';
 		const parts: string[] = [];
 		for (const part of path.slice(drive.length).split('/')) {
 			if (part === '..') parts.pop();
@@ -98,7 +100,10 @@
 			const count = completions.names.length;
 			completions.index = (completions.index + step + count) % count;
 		} else {
-			const split = Math.max(text.lastIndexOf('/'), text.lastIndexOf('\\')) + 1;
+			const split =
+				(/^[a-z]:\//i.test(resolve(text))
+					? Math.max(text.lastIndexOf('/'), text.lastIndexOf('\\'))
+					: text.lastIndexOf('/')) + 1;
 			const dir = text.slice(0, split);
 			const typed = text.slice(split).toLowerCase();
 

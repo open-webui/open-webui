@@ -37,6 +37,7 @@
 		downloadFilePreview,
 		archiveFromMachine,
 		uploadToMachine,
+		normalizeMachinePath as normalizePath,
 		createDirectory,
 		deleteEntry,
 		moveEntry,
@@ -498,11 +499,8 @@
 	$: filenameMatches = matchResults?.filter((match) => match.name_match) ?? [];
 	$: contentOnlyMatches = matchResults?.filter((match) => !match.name_match) ?? [];
 
-	/** Normalize Windows backslashes and collapse duplicate separators. */
-	const normalizePath = (path: string) => path.replace(/\\/g, '/').replace(/\/{2,}/g, '/');
-
 	const cleanEntryName = (name: string) =>
-		normalizePath(name).split('/').filter(Boolean).at(-1) ?? name.replace(/\/+$/, '');
+		name.split('/').filter(Boolean).at(-1) ?? name.replace(/\/+$/, '');
 
 	const normalizeEntries = (items: FileEntry[]) =>
 		items

@@ -272,20 +272,20 @@ export const machineHeaders = (
 	};
 };
 
+export const normalizeMachinePath = (path: string) =>
+	(/^[A-Za-z]:[\\/]/.test(path) ? path.replace(/\\/g, '/') : path).replace(/\/{2,}/g, '/');
+
 export const joinMachinePath = (base: string, child: string) => {
-	if (!child) return base;
-	if (child.startsWith('/') || /^[A-Za-z]:[\\/]/.test(child)) return child;
-	return `${base.replace(/[\\/]+$/, '')}/${child.replace(/^[\\/]+/, '')}`;
+	if (!child) return normalizeMachinePath(base);
+	if (child.startsWith('/') || (!base.startsWith('/') && /^[A-Za-z]:[\\/]/.test(child))) {
+		return normalizeMachinePath(child);
+	}
+	return normalizeMachinePath(`${base}/${child}`);
 };
 
-const basename = (path: string) =>
-	path.replace(/\\/g, '/').split('/').filter(Boolean).at(-1) ?? path;
+const basename = (path: string) => path.split('/').filter(Boolean).at(-1) ?? path;
 
-const hasHiddenPathPart = (path: string) =>
-	path
-		.replace(/\\/g, '/')
-		.split('/')
-		.some((part) => part.startsWith('.'));
+const hasHiddenPathPart = (path: string) => path.split('/').some((part) => part.startsWith('.'));
 
 export type MachineServer = {
 	template_id?: string;
@@ -436,16 +436,26 @@ export const searchFiles = async (
 
 	const json = await globRes.json().catch(() => null);
 	const root = json?.path ?? path;
+	const isWindowsRoot = /^[A-Za-z]:(?:[\\/]|$)/.test(root);
 	return {
 		results: (json?.matches ?? [])
-			.filter((item: FileEntry & { path: string }) => showHidden || !hasHiddenPathPart(item.path))
-			.map((item: FileEntry & { path: string }) => ({
-				path: joinMachinePath(root, item.path),
-				name: basename(item.path),
-				type: item.type,
-				size: item.size,
-				modified: item.modified
-			}))
+			.filter((item: FileEntry & { path: string }) => {
+				if (showHidden) return true;
+				let itemPath = item.path;
+				if (isWindowsRoot) itemPath = itemPath.replace(/\\/g, '/');
+				else if (!root.startsWith('/')) itemPath = normalizeMachinePath(itemPath);
+				return !hasHiddenPathPart(itemPath);
+			})
+			.map((item: FileEntry & { path: string }) => {
+				const fullPath = joinMachinePath(root, item.path);
+				return {
+					path: fullPath,
+					name: basename(fullPath),
+					type: item.type,
+					size: item.size,
+					modified: item.modified
+				};
+			})
 	};
 };
 

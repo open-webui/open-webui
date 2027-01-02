@@ -1,10 +1,7 @@
+import { normalizeMachinePath } from '$lib/apis/machines';
 import type { GitFile, GitStatus } from '$lib/apis/machines/git';
 
-export const gitTreePath = (path: string) =>
-	path
-		.replace(/\\/g, '/')
-		.replace(/\/{2,}/g, '/')
-		.replace(/\/$/, '');
+export const gitTreePath = (path: string) => normalizeMachinePath(path).replace(/\/$/, '');
 
 const priority: Record<string, number> = {
 	conflict: 7,
