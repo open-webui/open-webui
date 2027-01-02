@@ -1758,8 +1758,8 @@ async def manage_canvas(
                 await __event_emitter__({'type': 'chat:tab:open', 'data': {'href': f'/canvases/{canvas_id}'}})
 
         async def write(canvas_id: str) -> tuple:
-            placed = await place_files(operations, canvas_id, __request__, user, __metadata__ or {})
-            return await write_canvas(canvas_id, placed, user.id)
+            async with place_files(operations, canvas_id, __request__, user, __metadata__ or {}) as placed:
+                return await write_canvas(canvas_id, placed, user.id)
 
         if method == 'create':
             if not title or not title.strip():
