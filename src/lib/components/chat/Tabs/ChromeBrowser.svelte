@@ -26,6 +26,7 @@
 	let vncRetry: ReturnType<typeof setTimeout>;
 	let vncTimeout: ReturnType<typeof setTimeout>;
 	let vncAttempts = 0;
+	let viewOnly = false;
 	let width = 1024;
 	let height = 768;
 	let displayWidth = width;
@@ -72,6 +73,7 @@
 				viewer.scaleViewport = true;
 				viewer.focusOnClick = false;
 				viewer.resizeSession = false;
+				viewer.viewOnly = viewOnly;
 				viewer.qualityLevel = { low: 4, balanced: 6, crisp: 9 }[quality];
 				viewer.addEventListener('connect', () => {
 					clearTimeout(vncTimeout);
@@ -157,7 +159,7 @@
 			// Keep browser editing shortcuts on CDP; VNC handles pointer input directly.
 			event.stopPropagation();
 			const keysym = { Shift: 0xffe1, Control: 0xffe3, Alt: 0xffe9, Meta: 0xffeb }[event.key];
-			if (keysym) {
+			if (keysym && !viewOnly) {
 				const down = type === 'keyDown';
 				viewer?.sendKey(keysym, event.code, down);
 				if (down) pressedModifiers.set(event.code, keysym);
@@ -241,6 +243,11 @@
 						if (message.type === 'frame' || message.transport !== 'vnc') onStatus('');
 					}
 					if (message.type === 'frame') frame = `data:image/jpeg;base64,${message.data}`;
+					if (message.type === 'state' || message.type === 'viewOnly') {
+						viewOnly = message.viewOnly === true;
+						if (viewOnly) releaseModifiers();
+						if (viewer) viewer.viewOnly = viewOnly;
+					}
 					if (message.type === 'state') {
 						transport = message.transport ?? 'jpeg';
 						onState(message);
