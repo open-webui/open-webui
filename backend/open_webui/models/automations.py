@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import secrets
 import time
@@ -14,6 +15,8 @@ from sqlalchemy import JSON, BigInteger, Boolean, Column, Index, String, Text, c
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = logging.getLogger(__name__)
+
+SCHEDULE_RETRY_NS = 60 * 60 * 1_000_000_000  # after a schedule takes too long to evaluate
 
 
 # Automation DB Schema
@@ -563,6 +566,7 @@ class AutomationTable:
                 timezone_by_user_id = {uid: tz for uid, tz in tz_result.all()}
 
             claimed = []
+            errors = {}
             for row in rows:
                 # Past its expiry it turns off instead, like a pause, even for a slot that came due before.
                 if row.expires_at and now_ns > row.expires_at:
@@ -571,8 +575,15 @@ class AutomationTable:
                     continue
                 try:
                     next_run_at = await schedule_next_run(row.data, tz=timezone_by_user_id.get(row.user_id))
-                except RecurrenceEvaluationTimeout:
-                    log.warning('Skipping automation %s: recurrence evaluation timed out', row.id)
+                except (ValueError, OverflowError) as e:
+                    # No longer due either way, so it can't hold up everyone else's automations.
+                    if isinstance(e, RecurrenceEvaluationTimeout):
+                        row.next_run_at = now_ns + SCHEDULE_RETRY_NS
+                    else:
+                        row.is_active = False
+                        row.next_run_at = None
+                    log.warning('Could not schedule automation %s: %s', row.id, e)
+                    errors[row.id] = str(e)
                     continue
                 row.last_run_at = now_ns
                 row.next_run_at = (
@@ -581,6 +592,9 @@ class AutomationTable:
                 claimed.append(row)
 
             await db.commit()
+
+            for automation_id, error in errors.items():
+                asyncio.create_task(AutomationRuns.insert(automation_id, 'error', error=error))
 
             return [AutomationModel.model_validate(r) for r in claimed]
 

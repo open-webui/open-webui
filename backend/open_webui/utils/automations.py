@@ -1140,7 +1140,8 @@ async def _check_calendar_alerts(app) -> None:
             recipients = await consume_event(alert_event, db=db)
             await db.commit()
             await emit_changes(recipients)
-            await publish_event(request, alert_event)
+            # Webhooks can be slow, and the scheduler waits on this check.
+            asyncio.create_task(publish_event(request, alert_event))
             # Whoever made the event may have lost access to the calendar since.
             if not await eligible_recipients(
                 {event.user_id: alert_event.event}, 'calendar', event.calendar_id, None, db

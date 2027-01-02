@@ -172,7 +172,8 @@ async def next_run_ns(s: str, tz: str = None) -> Optional[int]:
     dt = occurrences[0]
     if zi:
         dt = dt.replace(tzinfo=zi)
-    return int(dt.timestamp() * 1_000_000_000)
+    ns = int(dt.timestamp() * 1_000_000_000)
+    return ns if ns < 2**63 else None  # past 2262 it no longer fits the column
 
 
 def schedule_start_ns(s: str, tz: str = None) -> int:
