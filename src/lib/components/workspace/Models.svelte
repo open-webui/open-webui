@@ -486,12 +486,13 @@
 		toast.success($i18n.t('All models are now hidden'));
 	};
 
-	onMount(async () => {
+	onMount(() => {
 		filters = { ...filters, viewOption: localStorage.workspaceViewOption ?? '' };
 		page = 1;
 
-		await tick();
-		loaded = true;
+		void tick().then(() => {
+			loaded = true;
+		});
 
 		let keyboardFocusedElement: Element | null = null;
 		const onFocusIn = (event: FocusEvent) => {

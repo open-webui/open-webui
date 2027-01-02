@@ -311,7 +311,7 @@
 		await _skills.set(await getSkills(getAccessToken()));
 	};
 
-	onMount(async () => {
+	onMount(() => {
 		filters = { ...filters, viewOption: localStorage?.workspaceViewOption || '' };
 		loaded = true;
 

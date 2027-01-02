@@ -316,10 +316,11 @@
 		_tools.set(await getTools(getAccessToken()));
 	};
 
-	onMount(async () => {
+	onMount(() => {
 		filters = { ...filters, viewOption: localStorage?.workspaceViewOption || '' };
-		await init();
-		loaded = true;
+		void init().then(() => {
+			loaded = true;
+		});
 
 		let keyboardFocusedElement: Element | null = null;
 		const onFocusIn = (event: FocusEvent) => {

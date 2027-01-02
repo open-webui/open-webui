@@ -360,23 +360,27 @@
 		}
 	];
 
-	onMount(async () => {
+	onMount(() => {
+		let destroyed = false;
 		viewOption = localStorage?.workspaceViewOption || '';
-		functions = await getFunctionList(getAccessToken()).catch((error) => {
-			toast.error(`${error}`);
-			return [];
-		});
+		void (async () => {
+			functions = await getFunctionList(getAccessToken()).catch((error) => {
+				toast.error(`${error}`);
+				return [];
+			});
 
-		await tick();
-		loaded = true;
+			await tick();
+			if (destroyed) return;
+			loaded = true;
 
-		if (openFunctionId === 'create') {
-			editor = { func: null, edit: false, clone: false };
-			window.addEventListener('message', receiveCommunityFunction);
-			window.opener?.postMessage('loaded', '*');
-		} else if (openFunctionId) {
-			openFunction({ id: openFunctionId });
-		}
+			if (openFunctionId === 'create') {
+				editor = { func: null, edit: false, clone: false };
+				window.addEventListener('message', receiveCommunityFunction);
+				window.opener?.postMessage('loaded', '*');
+			} else if (openFunctionId) {
+				openFunction({ id: openFunctionId });
+			}
+		})();
 
 		const onKeyDown = (event) => {
 			if (event.key === 'Shift') {
@@ -399,6 +403,7 @@
 		window.addEventListener('blur', onBlur);
 
 		return () => {
+			destroyed = true;
 			window.removeEventListener('keydown', onKeyDown);
 			window.removeEventListener('keyup', onKeyUp);
 			window.removeEventListener('blur', onBlur);
