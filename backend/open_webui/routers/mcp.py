@@ -122,7 +122,8 @@ async def build_tools(request, user, turn):
         event_emitter = await get_event_emitter(metadata, update_db=False)
         event_call = await get_event_call(metadata)
     else:
-        metadata, model = {}, {}
+        # Without a chat there is no Web Search toggle, so only the admin setting and user permission decide.
+        metadata, model = {'features': {'web_search': True}}, {}
         tool_ids = [
             f'server:mcp:{connection["info"]["id"]}'
             for connection in await Config.get('tool_server.connections', [])
