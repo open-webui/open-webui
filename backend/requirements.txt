@@ -70,6 +70,7 @@ olefile==0.47
 msoffcrypto-tool==6.0.0
 
 Markdown==3.11.4
+markdown-it-py==4.2.0
 beautifulsoup4==4.14.3
 lxml==6.1.1
 pandas==3.0.3
