@@ -121,6 +121,7 @@
 	$: isAskUser = attributes?.name === 'ask_user';
 	$: needsInput = isAskUser && attributes?.status === 'pending';
 	$: needsApproval = !isAskUser && attributes?.status === 'pending' && resolvable;
+	$: if (needsApproval) open = true;
 	$: args =
 		open || needsApproval || needsInput || (Array.isArray(embeds) && embeds.length > 0)
 			? decode(attributes?.arguments ?? '')
@@ -266,7 +267,7 @@
 			: null;
 
 	let parsedArgs: Record<string, unknown> | null = null;
-	$: if (open) parsedArgs = !view && args ? parseArguments(args) : null;
+	$: if (open) parsedArgs = (!view || needsApproval) && args ? parseArguments(args) : null;
 	let parsedResult: unknown = null;
 	$: if (open) parsedResult = !view && isDone && result ? parseJSONString(result) : null;
 
@@ -499,7 +500,8 @@
 							<pre
 								class="text-xs text-red-500 dark:text-red-400 whitespace-pre-wrap break-words font-mono">{result}</pre>
 						{/if}
-					{:else if args}
+					{/if}
+					{#if args && (!view || needsApproval)}
 						<!-- Input -->
 						<div>
 							<div
@@ -509,7 +511,7 @@
 							</div>
 
 							{#if parsedArgs}
-								<div class="px-1 space-y-0.5">
+								<div class="px-1 space-y-0.5 max-h-80 overflow-y-auto">
 									{#each Object.entries(parsedArgs) as [key, value]}
 										<div class="flex gap-2 text-xs py-0.5">
 											<span class="font-normal text-base-600 dark:text-base-400 shrink-0"

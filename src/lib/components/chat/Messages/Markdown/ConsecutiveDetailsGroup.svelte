@@ -46,8 +46,6 @@
 	export let allowEmbeds = false;
 	export let compactPreview = false;
 	export let resolvable = false;
-	export let resolvingCallId = '';
-	export let onResolve: (callId: string, approved: boolean) => void = () => {};
 
 	let open = $settings?.expandDetails ?? false;
 
@@ -297,7 +295,7 @@
 			class="flex-1 min-w-0 py-0.5 text-start {compactPreview
 				? 'text-xs'
 				: 'text-[0.90625rem]'} text-base-400 dark:text-base-500 hover:text-base-500 dark:hover:text-base-400 transition cursor-pointer"
-			aria-expanded={open}
+			aria-expanded={open || (resolvable && pendingToolTokens.length > 0)}
 			on:click={() => {
 				open = !open;
 			}}
@@ -351,27 +349,7 @@
 					{/if}
 				</div>
 
-				{#if resolvable && pendingToolTokens.length === 1 && pendingToolTokens[0]?.attributes?.name !== 'ask_user'}
-					{@const pendingCallId = pendingToolTokens[0]?.attributes?.id ?? ''}
-					<span class="flex gap-1 shrink-0">
-						<button
-							type="button"
-							class="tool-call-allow-button text-[0.6875rem] px-2.5 py-0.5 rounded-md text-base-600 dark:text-base-300 bg-base-100 dark:bg-base-0/8 hover:bg-base-200 dark:hover:bg-base-0/12 transition-colors duration-100 disabled:opacity-50"
-							disabled={!pendingCallId || resolvingCallId === pendingCallId}
-							on:click|stopPropagation={() => onResolve(pendingCallId, true)}
-						>
-							{$i18n.t('Allow')}
-						</button>
-						<button
-							type="button"
-							class="tool-call-deny-button text-[0.6875rem] px-2 py-0.5 rounded-md text-base-400 dark:text-base-500 hover:text-base-600 dark:hover:text-base-300 transition-colors duration-100 disabled:opacity-50"
-							disabled={!pendingCallId || resolvingCallId === pendingCallId}
-							on:click|stopPropagation={() => onResolve(pendingCallId, false)}
-						>
-							{$i18n.t('Deny')}
-						</button>
-					</span>
-				{:else}
+				{#if !resolvable || pendingToolTokens.length === 0}
 					<!-- Chevron -->
 					<div class="flex shrink-0 self-center text-base-400 dark:text-base-500">
 						{#if open}
@@ -385,40 +363,7 @@
 		</div>
 	</div>
 
-	{#if !open && resolvable && pendingToolTokens.length > 1}
-		<div class="mt-1 space-y-0.5">
-			{#each pendingToolTokens as token}
-				{@const pendingCallId = token?.attributes?.id ?? ''}
-				<div class="flex items-center gap-2 py-1 px-1">
-					<span class="text-xs text-base-500 dark:text-base-400 flex-1 min-w-0 line-clamp-1">
-						{token?.attributes?.name ?? $i18n.t('tool')}
-					</span>
-					{#if token?.attributes?.name !== 'ask_user'}
-						<span class="flex gap-1 shrink-0">
-							<button
-								type="button"
-								class="tool-call-allow-button text-[0.6875rem] px-2.5 py-0.5 rounded-md text-base-600 dark:text-base-300 bg-base-100 dark:bg-base-0/8 hover:bg-base-200 dark:hover:bg-base-0/12 transition-colors duration-100 disabled:opacity-50"
-								disabled={!pendingCallId || resolvingCallId === pendingCallId}
-								on:click={() => onResolve(pendingCallId, true)}
-							>
-								{$i18n.t('Allow')}
-							</button>
-							<button
-								type="button"
-								class="tool-call-deny-button text-[0.6875rem] px-2 py-0.5 rounded-md text-base-400 dark:text-base-500 hover:text-base-600 dark:hover:text-base-300 transition-colors duration-100 disabled:opacity-50"
-								disabled={!pendingCallId || resolvingCallId === pendingCallId}
-								on:click={() => onResolve(pendingCallId, false)}
-							>
-								{$i18n.t('Deny')}
-							</button>
-						</span>
-					{/if}
-				</div>
-			{/each}
-		</div>
-	{/if}
-
-	{#if open}
+	{#if open || (resolvable && pendingToolTokens.length > 0)}
 		<div transition:slide={{ duration: 300, easing: quintOut, axis: 'y' }}>
 			<div class="mb-1">
 				<slot name="content" />
