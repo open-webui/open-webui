@@ -641,25 +641,22 @@ async def get_tools(request: Request, tool_ids: list[str], user: UserModel, extr
                     if tool_servers is None:
                         tool_servers = await get_tool_servers(request)
                     tool_server_data = None
+                    tool_server_connection = None
                     for server in tool_servers:
-                        if server['id'] == server_id:
+                        if server.get('id') == server_id:
                             tool_server_data = server
-                            break
+                            if connections is None:
+                                connections = await Config.get('tool_server.connections', []) or []
+                            tool_server_connection = find_openapi_tool_server_connection(server, connections)
+                            if tool_server_connection is not None:
+                                break
 
                     if tool_server_data is None:
                         log.warning(f'Tool server data not found for {server_id}')
                         continue
-
-                    tool_server_idx = tool_server_data.get('idx', 0)
-                    if connections is None:
-                        connections = await Config.get('tool_server.connections', []) or []
-                    if tool_server_idx >= len(connections):
-                        log.warning(
-                            f'Tool server index {tool_server_idx} out of range '
-                            f'(have {len(connections)} connections), skipping server {server_id}'
-                        )
+                    if tool_server_connection is None:
+                        log.warning('Tool server connection not found for %s, skipping', server_id)
                         continue
-                    tool_server_connection = connections[tool_server_idx]
 
                     # Check access control for tool server
                     if not await has_connection_access(user, tool_server_connection, user_group_ids):
@@ -1620,9 +1617,36 @@ def convert_openapi_to_tool_payload(openapi_spec):
 TOOL_SERVERS_RETRY_COOLDOWN_SECONDS = 30
 
 
+def find_openapi_tool_server_connection(
+    server: dict[str, Any], connections: list[dict[str, Any]]
+) -> dict[str, Any] | None:
+    """Find the enabled OpenAPI connection matching a cached tool server by id, URL and path."""
+    server_id = server.get('id')
+    if server_id is None:
+        return None
+    server_id = str(server_id)
+    server_url = (server.get('url') or '').rstrip('/')
+    openapi_path = server.get('path')
+    server_idx = server.get('idx')
+    fallback_connection = None
+    for idx, connection in enumerate(connections):
+        if (
+            (connection.get('config') or {}).get('enable')
+            and (connection.get('type') or 'openapi') == 'openapi'
+            and str((connection.get('info') or {}).get('id') or idx) == server_id
+            and (connection.get('url') or '').rstrip('/') == server_url
+            and (openapi_path is None or (connection.get('path') or 'openapi.json') == openapi_path)
+        ):
+            if idx == server_idx:
+                return connection
+            if fallback_connection is None:
+                fallback_connection = connection
+    return fallback_connection
+
+
 def _has_enabled_openapi_tool_servers(connections: list[dict[str, Any]]) -> bool:
     return any(
-        connection.get('config', {}).get('enable') and connection.get('type', 'openapi') == 'openapi'
+        (connection.get('config') or {}).get('enable') and (connection.get('type') or 'openapi') == 'openapi'
         for connection in connections
     )
 
@@ -1638,7 +1662,7 @@ async def set_tool_servers(request: Request):
         request.app.state.TOOL_SERVERS = await get_tool_servers_data(connections)
     except Exception as e:
         log.error(f'Error fetching tool server data: {e}')
-        request.app.state.TOOL_SERVERS = getattr(request.app.state, 'TOOL_SERVERS', None) or []
+        request.app.state.TOOL_SERVERS = []
 
     # Short negative-cache cooldown so offline OpenAPI servers do not stall every request.
     is_negative_cache = not request.app.state.TOOL_SERVERS and has_enabled_openapi
@@ -2217,8 +2241,8 @@ async def get_tool_servers_data(servers: list[dict[str, Any]]) -> list[dict[str,
     tasks = []
     server_entries = []
     for idx, server in enumerate(servers):
-        if server.get('config', {}).get('enable') and server.get('type', 'openapi') == 'openapi':
-            info = server.get('info', {})
+        if (server.get('config') or {}).get('enable') and (server.get('type') or 'openapi') == 'openapi':
+            info = server.get('info') or {}
 
             auth_type = server.get('auth_type', 'bearer')
             token = None
@@ -2239,13 +2263,13 @@ async def get_tool_servers_data(servers: list[dict[str, Any]]) -> list[dict[str,
                 id = str(idx)
 
             server_url = server.get('url')
-            spec_type = server.get('spec_type', 'url')
+            spec_type = server.get('spec_type') or 'url'
 
             # Create async tasks to fetch data
             task = None
             if spec_type == 'url':
                 # Path (to OpenAPI spec URL) can be either a full URL or a path to append to the base URL
-                openapi_path = server.get('path', 'openapi.json')
+                openapi_path = server.get('path') or 'openapi.json'
                 spec_url = get_tool_server_url(server_url, openapi_path)
                 # Fetch from URL
                 task = get_tool_server_data(
@@ -2289,25 +2313,26 @@ async def get_tool_servers_data(servers: list[dict[str, Any]]) -> list[dict[str,
 
         response = {
             'openapi': response,
-            'info': response.get('info', {}),
+            'info': response.get('info') or {},
             'specs': convert_openapi_to_tool_payload(response),
         }
 
         openapi_data = response.get('openapi', {})
         if info and isinstance(openapi_data, dict):
-            openapi_data['info'] = openapi_data.get('info', {})
+            openapi_data['info'] = openapi_data.get('info') or {}
 
             if info.get('name'):
                 openapi_data['info']['title'] = info['name']
 
             if 'description' in info:
-                openapi_data['info']['description'] = info.get('description', '')
+                openapi_data['info']['description'] = info.get('description') or ''
 
         results.append(
             {
                 'id': str(id),
                 'idx': idx,
                 'url': (server.get('url') or '').rstrip('/'),
+                'path': server.get('path') or 'openapi.json',
                 'openapi': openapi_data,
                 'info': response.get('info'),
                 'specs': response.get('specs'),

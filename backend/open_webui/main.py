@@ -726,9 +726,9 @@ async def initialize_runtime_config(app: FastAPI):
     from open_webui.utils.access_control import migrate_access_control
 
     connections = await Config.get('tool_server.connections', []) or []
-    if any('access_control' in c.get('config', {}) for c in connections):
+    if any('access_control' in (connection.get('config') or {}) for connection in connections):
         for connection in connections:
-            migrate_access_control(connection.get('config', {}))
+            migrate_access_control(connection.get('config') or {})
         await Config.upsert({'tool_server.connections': connections})
 
     for tool_server_connection in connections if ENABLE_TOOL_SERVERS else []:
