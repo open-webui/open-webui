@@ -44,7 +44,7 @@ def split_properties(value: str, delimiter: str) -> list[str]:
             if char in ('{', '['):
                 depth += 1
             elif char in ('}', ']'):
-                depth -= 1
+                depth = max(0, depth - 1)
 
             if char == delimiter and depth == 0:
                 result.append(current.strip())
@@ -71,7 +71,7 @@ def is_nested_too_deep(value: Any) -> bool:
 
 
 def parse_json_value(value: str) -> Any:
-    if value.startswith('"') and value.endswith('"'):
+    if len(value) >= 2 and value.startswith('"') and value.endswith('"'):
         return value[1:-1]
 
     if re.match(r'^[\[{]', value):
