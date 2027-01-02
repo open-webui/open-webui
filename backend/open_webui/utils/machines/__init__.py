@@ -15,6 +15,7 @@ from fastapi import HTTPException
 
 from open_webui.env import AIOHTTP_CLIENT_SESSION_SSL, AIOHTTP_CLIENT_TIMEOUT_MACHINE, ENABLE_TOOL_SERVERS
 from open_webui.utils.headers import bearer_auth_header
+from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.secrets import resolve_secret
 from open_webui.utils.chat_id import (
     FOLDER_SESSION_ID_PREFIX,
@@ -713,7 +714,14 @@ async def get_machine_json(
                     ssl=AIOHTTP_CLIENT_SESSION_TOOL_SERVER_SSL,
                     allow_redirects=False,
                 ) as response:
-                    return await response.json() if 200 <= response.status < 300 else None
+                    if not (200 <= response.status < 300):
+                        return None
+                    raw_bytes = bytearray()
+                    async for chunk in response.content.iter_chunked(64 * 1024):
+                        if len(raw_bytes) + len(chunk) > 32 * 1024 * 1024:
+                            raise ValueError('Machine response too large')
+                        raw_bytes.extend(chunk)
+                    return JSONCodec.loads(raw_bytes)
         except TimeoutError as error:
             raise TimeoutError(
                 f"Machine '{connection.get('name') or machine_id}' timed out. "

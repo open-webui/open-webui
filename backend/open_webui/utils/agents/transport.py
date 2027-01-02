@@ -115,6 +115,8 @@ class MachineTransport:
                                             raise ValueError('Agent protocol output was lost')
                                         self.received = frame['sequence']
                                         self.received_size += len(frame['data'])
+                                        if self.received_size > 128 * 1024 * 1024:
+                                            raise ValueError('Agent sent too much output')
                                         # Open Terminal waits at this size, but a device can ignore that.
                                         if self.received_size - self.read_size > 16 * 1024 * 1024:
                                             raise ValueError('Agent sent too much output at once')

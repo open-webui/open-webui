@@ -40,6 +40,8 @@ class Output:
         self.steer = None
 
     async def flush(self, done=False, force=False, persist=False):
+        if not done and not persist and len(self.items) > 10_000:
+            raise ValueError('Agent output limit reached')
         if not force and not done and time.monotonic() - self.last_flush < 0.05:
             return
         if self.emitter is None:
