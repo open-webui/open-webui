@@ -10,17 +10,19 @@ export type OpenMachinePath = (
 // A bare /word may be a slash command.
 // Inline code delimits names containing spaces. In prose leave punctuation outside the link.
 const absolutePath = /^(?:\/(?!\/)|[a-z]:[\\/])/i;
-const appRoute = /^\/(?:api|c|folders|notes|admin|auth|share|channels|teams|static)(?:\/|$)/;
+const appRoute =
+	/^\/(?:(?:api|c|folders|notes|admin|auth|share|s|channels|teams|static|assets|settings)(?:\/|$)|workspace\/functions\/create\/?$)/;
 // Capture the path so splitting keeps both the path and the surrounding text.
 const prosePath =
 	/(?:^|(?<=[\s("'“‘]))((?:\/(?!\/)|[a-z]:[\\/])[^\s<>"'“”‘’`()[\]{},;!?]+(?<![.:]))/i;
+export const lineSuffix = /[:#]L?\d+(?:[:C]\d+)?(?:-L?\d+(?:[:C]\d+)?)?:?$/i;
 
 export function isMachinePath(value: string) {
 	if (!absolutePath.test(value) || appRoute.test(value)) return false;
 	if (/[\x00-\x1f<>|*?]|\s(?:-|\/)|\/\/|(?:^|[\\/])\.\.(?:[\\/]|$)/.test(value)) return false;
 	return (
 		/[\\/]/.test(value.slice(1)) ||
-		/\.\w+$/.test(value) ||
+		/\.\w+$/.test(value.replace(lineSuffix, '')) ||
 		/^\/(?:home|tmp|var|etc|opt|mnt|usr|Users|root|Volumes|workspace|data)$/.test(value)
 	);
 }
