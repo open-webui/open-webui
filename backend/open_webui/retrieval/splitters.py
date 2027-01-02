@@ -1,6 +1,5 @@
 """Text splitters matching the langchain-text-splitters behaviour Open WebUI used before dropping LangChain."""
 
-import copy
 from collections import deque
 from collections.abc import Callable, Collection, Iterable
 from typing import Literal
@@ -34,7 +33,7 @@ class TextSplitter:
             index = 0
             previous_chunk_len = 0
             for chunk in self.split_text(doc.page_content):
-                metadata = copy.deepcopy(doc.metadata)
+                metadata = doc.metadata.copy()
                 if self.add_start_index:
                     index = doc.page_content.find(chunk, max(0, index + previous_chunk_len - self.chunk_overlap))
                     metadata['start_index'] = index

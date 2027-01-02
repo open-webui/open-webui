@@ -3389,7 +3389,7 @@ async def process_files_batch(
                 )
                 continue
 
-            text_content = file.data.get('content', '')
+            text_content = (db_file.data or {}).get('content') or ''
             hash = calculate_sha256_string(text_content)
             if hash in seen_hashes or await run_in_threadpool(has_duplicate_content, collection_name, hash, file.id):
                 raise ValueError(ERROR_MESSAGES.DUPLICATE_CONTENT)
@@ -3399,11 +3399,11 @@ async def process_files_batch(
                 Document(
                     page_content=text_content.replace('<br/>', '\n'),
                     metadata={
-                        **filter_file_metadata(file.meta),
-                        'name': file.filename,
-                        'created_by': file.user_id,
+                        **filter_file_metadata(db_file.meta),
+                        'name': db_file.filename,
+                        'created_by': db_file.user_id,
                         'file_id': file.id,
-                        'source': file.filename,
+                        'source': db_file.filename,
                         'hash': hash,
                     },
                 )
@@ -3414,7 +3414,7 @@ async def process_files_batch(
             )
             if has_vector_results(file_result):
                 docs = [
-                    Document(page_content=text, metadata={**metadata, 'name': file.filename, 'hash': hash})
+                    Document(page_content=text, metadata={**metadata, 'name': db_file.filename, 'hash': hash})
                     for text, metadata in zip(file_result.documents[0], file_result.metadatas[0])
                 ]
 
