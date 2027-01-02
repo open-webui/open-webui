@@ -357,6 +357,14 @@ def _get_context_summary_from_message(message: dict) -> str | None:
 
 
 def _apply_latest_summary_checkpoint(messages: list[dict]) -> tuple[list[dict], str | None]:
+    first_calls = {}
+    for pos, msg in enumerate(messages):
+        if _get_context_summary_from_message(msg):
+            first_calls.clear()
+        for item in msg.get('output') or []:
+            if item.get('type') == 'function_call' and 'call_id' in item:
+                first_calls.setdefault(item['call_id'], pos)
+
     for idx in range(len(messages) - 1, -1, -1):
         message = messages[idx]
         if value := _get_context_summary_from_message(message):
@@ -389,7 +397,7 @@ def _apply_latest_summary_checkpoint(messages: list[dict]) -> tuple[list[dict], 
             ),
             None,
         )
-        if not marker:
+        if not marker or first_calls.get(marker['call_id'], idx + 1) > idx:
             continue
 
         # A tool-loop checkpoint can retain output from an earlier reply.

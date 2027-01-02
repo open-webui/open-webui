@@ -58,7 +58,7 @@ def normalize_tool_output(output):
         if item_type in {'function_call', 'function_call_output'} and call_id:
             key = (item_type, call_id)
             if key in indices:
-                normalized[indices[key]] = {**normalized[indices[key]], **item}
+                normalized[indices[key]].update(item)
                 continue
             indices[key] = len(normalized)
         normalized.append(item)

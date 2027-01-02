@@ -590,18 +590,18 @@ class ChatMessageTable:
         # A partial save can move a child away without saving its old parent.
         parent_ids = {msg_id: msg.get('parentId') for msg_id, msg in messages_map.items()}
         for msg_id, msg in messages_map.items():
-            msg['childrenIds'] = [
+            msg['childrenIds'] = dict.fromkeys(
                 child_id for child_id in self._child_ids(msg) if parent_ids.get(child_id, msg_id) == msg_id
-            ]
+            )
 
         # Reconstruct childrenIds from parentId links so that the map
         # is fully navigable (callers like the frontend rely on this).
         for msg_id, msg in messages_map.items():
             parent_id = msg.get('parentId')
             if parent_id and parent_id in messages_map:
-                children = messages_map[parent_id]['childrenIds']
-                if msg_id not in children:
-                    children.append(msg_id)
+                messages_map[parent_id]['childrenIds'][msg_id] = None
+        for msg in messages_map.values():
+            msg['childrenIds'] = list(msg['childrenIds'])
 
         # Siblings saved within the same second keep the order their parent lists them in.
         created_at = {row.id.removeprefix(f'{chat_id}-'): row.created_at or 0 for row in rows}
@@ -639,13 +639,15 @@ class ChatMessageTable:
             parent_ids = {row_id.removeprefix(f'{chat_id}-'): parent_id for row_id, parent_id in children.all()}
 
         for message_id, message in messages_map.items():
-            message['childrenIds'] = [
+            message['childrenIds'] = dict.fromkeys(
                 child_id for child_id in self._child_ids(message) if parent_ids.get(child_id, message_id) == message_id
-            ]
+            )
         for child_id, parent_id in parent_ids.items():
             parent = messages_map.get(parent_id)
-            if parent is not None and child_id not in parent['childrenIds']:
-                parent['childrenIds'].append(child_id)
+            if parent is not None:
+                parent['childrenIds'][child_id] = None
+        for message in messages_map.values():
+            message['childrenIds'] = list(message['childrenIds'])
         return messages_map
 
     async def get_message_metadata_map_by_chat_id(
