@@ -952,21 +952,26 @@ async def tool_result_with_citations(name, params, result, tool, model, source_i
 BASE64_IMAGE_DATA_URI_RE = re.compile(
     r'data:image/[a-zA-Z0-9_.+-]+(?:;[^,;\r\n]+)*;base64,[A-Za-z0-9+/]+={0,2}', re.IGNORECASE
 )
+MAX_TOOL_RESULT_FILES = 100
+MAX_TOOL_RESULT_DEPTH = 64
 
 
-def extract_base64_images(value: Any, files: list) -> Any:
+def extract_base64_images(value: Any, files: list, depth: int = 0) -> Any:
     """Move base64 image data URIs out of a tool result so they do not reach the model as text."""
     if isinstance(value, str):
         if BASE64_IMAGE_DATA_URI_RE.fullmatch(value):
-            files.append({'type': 'image', 'url': value})
+            if len(files) < MAX_TOOL_RESULT_FILES:
+                files.append({'type': 'image', 'url': value})
             return '[image]'
         return value
+    if depth >= MAX_TOOL_RESULT_DEPTH:
+        return value
     if isinstance(value, dict):
-        return {key: extract_base64_images(item, files) for key, item in value.items()}
+        return {key: extract_base64_images(item, files, depth + 1) for key, item in value.items()}
     if isinstance(value, list):
-        return [extract_base64_images(item, files) for item in value]
+        return [extract_base64_images(item, files, depth + 1) for item in value]
     if isinstance(value, tuple):
-        return tuple(extract_base64_images(item, files) for item in value)
+        return tuple(extract_base64_images(item, files, depth + 1) for item in value)
     return value
 
 
@@ -1133,6 +1138,8 @@ async def process_tool_result(
                                 pass
                         tool_response.append(text)
                     elif item.get('type') in ['image', 'audio']:
+                        if len(tool_result_files) >= MAX_TOOL_RESULT_FILES:
+                            continue
                         file_url = await get_file_url_from_base64(
                             request,
                             f'data:{item.get("mimeType")};base64,{item.get("data", item.get("blob", ""))}',
@@ -1163,6 +1170,8 @@ async def process_tool_result(
                             resource_mime_type = resource.get('mimeType') or 'application/octet-stream'
                             resource_blob = resource.get('blob', '')
                             if resource_mime_type.startswith('image/'):
+                                if len(tool_result_files) >= MAX_TOOL_RESULT_FILES:
+                                    continue
                                 tool_result_files.append(
                                     {
                                         'type': 'image',
@@ -1179,15 +1188,20 @@ async def process_tool_result(
             tool_result = tool_response[0] if len(tool_response) == 1 else tool_response
         else:  # OpenAPI
             # Images are left to extract_base64_images below, which attaches them so the model can see them.
-            for item in list(tool_result):
+            tool_response = []
+            for item in tool_result:
                 if isinstance(item, str) and item.startswith('data:') and not BASE64_IMAGE_DATA_URI_RE.fullmatch(item):
+                    if len(tool_result_files) >= MAX_TOOL_RESULT_FILES:
+                        continue
                     tool_result_files.append(
                         {
                             'type': 'data',
                             'content': item,
                         }
                     )
-                    tool_result.remove(item)
+                else:
+                    tool_response.append(item)
+            tool_result = tool_response
 
     tool_result = extract_base64_images(tool_result, tool_result_files)
 
