@@ -31,6 +31,8 @@ _SAFE_STATIC_PATHS = frozenset(
     }
 )
 
+PROFILE_IMAGE_URL_MAX_LENGTH = 8192
+
 
 def validate_image_url(url: str, *, file_only: bool = False) -> str:
     """
@@ -52,6 +54,7 @@ def validate_image_url(url: str, *, file_only: bool = False) -> str:
     - Arbitrary relative paths (prevents authenticated GET triggers)
     - Scheme-relative URLs (``//host/path``)
     - data URIs larger than PROFILE_IMAGE_MAX_DATA_URI_SIZE bytes
+    - other URLs longer than PROFILE_IMAGE_URL_MAX_LENGTH characters
     """
     if not isinstance(url, str):
         raise ValueError('Invalid image URL.')
@@ -60,6 +63,20 @@ def validate_image_url(url: str, *, file_only: bool = False) -> str:
         if re.fullmatch(r'/api/v1/files/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/content', url):
             return url
         raise ValueError('Invalid background image URL: must reference an internal file.')
+
+    # Base64-encoded raster images uploaded via the frontend.
+    # The regex enforces the ;base64, boundary and is case-insensitive
+    # per the data-URI / MIME-type specs.
+    if _SAFE_DATA_URI_RE.match(url):
+        if PROFILE_IMAGE_MAX_DATA_URI_SIZE and len(url) > PROFILE_IMAGE_MAX_DATA_URI_SIZE:
+            raise ValueError(
+                f'Invalid profile image URL: data URI exceeds the {PROFILE_IMAGE_MAX_DATA_URI_SIZE}-byte limit.'
+            )
+        return url
+
+    # urlparse keeps its last inputs in memory.
+    if len(url) > PROFILE_IMAGE_URL_MAX_LENGTH:
+        raise ValueError(f'Invalid profile image URL: exceeds the {PROFILE_IMAGE_URL_MAX_LENGTH}-character limit.')
 
     # Relative paths (exact match + anchored regex only)
 
@@ -78,16 +95,6 @@ def validate_image_url(url: str, *, file_only: bool = False) -> str:
     if parsed.scheme in ('http', 'https'):
         if not parsed.hostname:
             raise ValueError('Invalid profile image URL: HTTP(S) URLs must include a host.')
-        return url
-
-    # Base64-encoded raster images uploaded via the frontend.
-    # The regex enforces the ;base64, boundary and is case-insensitive
-    # per the data-URI / MIME-type specs.
-    if _SAFE_DATA_URI_RE.match(url):
-        if PROFILE_IMAGE_MAX_DATA_URI_SIZE and len(url) > PROFILE_IMAGE_MAX_DATA_URI_SIZE:
-            raise ValueError(
-                f'Invalid profile image URL: data URI exceeds the {PROFILE_IMAGE_MAX_DATA_URI_SIZE}-byte limit.'
-            )
         return url
 
     raise ValueError(

@@ -282,7 +282,7 @@ async def update_profile(
 
 
 class UpdateTimezoneForm(BaseModel):
-    timezone: str
+    timezone: str = Field(max_length=64)
 
 
 @router.post('/update/timezone')
@@ -696,7 +696,7 @@ async def authenticate_ldap(request, form_data, db, *, expected_user_id=None):
 
 
 class ReauthenticateForm(BaseModel):
-    username: str = ''
+    username: str = Field(default='', max_length=320)
     password: SecretStr = SecretStr('')
     authenticator_token: SecretStr = SecretStr('')
 

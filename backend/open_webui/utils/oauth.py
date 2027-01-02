@@ -83,6 +83,7 @@ from open_webui.env import (
     ENABLE_TOOL_SERVERS,
     OAUTH_CLIENT_INFO_ENCRYPTION_KEY,
     OAUTH_MAX_SESSIONS_PER_USER,
+    PROFILE_IMAGE_MAX_DATA_URI_SIZE,
     REDIS_KEY_PREFIX,
     WEBUI_AUTH_COOKIE_SAME_SITE,
     WEBUI_AUTH_COOKIE_SECURE,
@@ -274,6 +275,7 @@ NON_EXPIRING_TOKEN_EXPIRES_AT = 253402300799  # 9999-12-31 23:59:59 UTC
 
 # Some OAuth servers send single headers larger than aiohttp's default limit (#34078)
 OAUTH_MAX_FIELD_SIZE = 64 * 1024
+OAUTH_MAX_PICTURE_SIZE = 10 * 1024 * 1024
 
 
 def _normalize_token_expiry(token: dict) -> dict:
@@ -2070,7 +2072,13 @@ class OAuthManager(OAuthSessionRefresher):
                     if resp.ok:
                         assert_identity_encoding(resp.headers.getall('Content-Encoding', ()))
                         upstream_mime = (resp.headers.get('Content-Type', '') or '').split(';', 1)[0].strip().lower()
-                        picture = await resp.read()
+                        max_bytes = PROFILE_IMAGE_MAX_DATA_URI_SIZE or OAUTH_MAX_PICTURE_SIZE
+                        picture = bytearray()
+                        async for chunk in resp.content.iter_chunked(64 * 1024):
+                            picture.extend(chunk)
+                            if len(picture) > max_bytes:
+                                log.warning(f'OAuth profile picture from {picture_url} exceeds {max_bytes} bytes')
+                                return None
                         base64_encoded_picture = base64.b64encode(picture).decode('utf-8')
                         try:
                             return validate_image_url(f'data:{upstream_mime};base64,{base64_encoded_picture}')
