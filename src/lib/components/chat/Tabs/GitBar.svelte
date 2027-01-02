@@ -1159,7 +1159,13 @@
 											aria-busy={!!pendingStaging}
 											aria-label={`${$i18n.t(allStaged ? 'Unstage all' : 'Stage all')}: ${status.files.length} ${$i18n.t(status.files.length === 1 ? 'changed file' : 'changed files')}`}
 											on:click={() =>
-												act(allStaged ? 'unstage' : 'stage', { paths: paths(status?.files ?? []) })}
+												act(allStaged ? 'unstage' : 'stage', {
+													paths: allStaged
+														? paths(status?.files ?? [])
+														: (status?.files ?? [])
+																.filter((file) => file.unstaged)
+																.map((file) => file.path)
+												})}
 										>
 											<span
 												class:opacity-60={!!pendingStaging}
