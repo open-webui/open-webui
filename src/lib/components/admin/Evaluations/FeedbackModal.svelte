@@ -73,7 +73,7 @@
 							</div>
 						</div>
 
-						{#if feedbackData}
+						{#if feedbackData?.snapshot?.chat}
 							{@const messageId = feedbackData?.meta?.message_id}
 							{@const messages = feedbackData?.snapshot?.chat?.chat?.history.messages}
 
