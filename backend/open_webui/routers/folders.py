@@ -1,3 +1,4 @@
+import json
 import logging
 import mimetypes
 import os
@@ -73,19 +74,7 @@ from open_webui.utils.access_control.tasks import unassign_tasks_without_access
 async def get_folder_unread_counts(user_id: str, db: AsyncSession | None = None) -> dict[str, int]:
     folders = await Folders.get_folders_by_user_id(user_id, db=db)
     parent_by_id = {folder.id: folder.parent_id for folder in folders}
-    unread_counts = dict.fromkeys(parent_by_id.keys(), 0)
-    direct_unread_counts = await Chats.count_unread_by_folder_ids(user_id, list(parent_by_id.keys()), db=db)
-
-    for unread_folder_id, unread_count in direct_unread_counts.items():
-        current_id = unread_folder_id
-        seen = set()
-        while current_id and current_id not in seen:
-            seen.add(current_id)
-            if current_id in unread_counts:
-                unread_counts[current_id] += unread_count
-            current_id = parent_by_id.get(current_id)
-
-    return unread_counts
+    return await Chats.get_folder_unread_counts(user_id, parent_by_id, db=db)
 
 
 async def check_folders_permission(request: Request, user, db=None):
@@ -117,13 +106,21 @@ async def get_shared_folders(user, db: AsyncSession) -> tuple[list[FolderModel],
     permissions = await Folders.get_shared_folder_ids_for_user(user.id, {group.id for group in groups}, db=db)
     folders = {folder.id: folder for folder in await Folders.get_folders_by_ids(list(permissions), db=db)}
 
-    for folder in list(folders.values()):
-        children = await Folders.get_children_folders_by_id_and_user_id(folder.id, folder.user_id, db=db)
-        for child in children or []:
-            folders.setdefault(child.id, child)
-            # A weaker direct grant must not hide inherited write access.
-            if permissions.get(child.id) != 'write':
-                permissions[child.id] = permissions[folder.id]
+    visited: set[str] = set()
+    for root in sorted(folders.values(), key=lambda folder: permissions.get(folder.id) != 'write'):
+        stack = [root]
+        while stack:
+            folder = stack.pop()
+            if folder.id in visited:
+                continue
+            visited.add(folder.id)
+            for child in await Folders.get_folders_by_parent_id_and_user_id(folder.id, folder.user_id, db=db):
+                folders.setdefault(child.id, child)
+                # A weaker direct grant must not hide inherited write access.
+                if permissions.get(child.id) != 'write':
+                    permissions[child.id] = permissions[folder.id]
+                if child.id not in visited:
+                    stack.append(child)
 
     return list(folders.values()), permissions
 
@@ -140,12 +137,17 @@ async def get_folders(
     folders = await Folders.get_folders_by_user_id(user.id, db=db)
     parent_by_id = {folder.id: folder.parent_id for folder in folders}
 
+    safe_ids: set[str] = set()
+
     def is_in_parent_cycle(folder_id):
         seen_ids = {folder_id}
         current_id = parent_by_id.get(folder_id)
-        while current_id and current_id not in seen_ids:
+        while current_id and current_id not in seen_ids and current_id not in safe_ids:
             seen_ids.add(current_id)
             current_id = parent_by_id.get(current_id)
+        if not current_id or current_id not in parent_by_id or current_id in safe_ids:
+            safe_ids.update(seen_ids)
+            return False
         return current_id == folder_id
 
     user_group_ids = None
@@ -174,16 +176,7 @@ async def get_folders(
 
         folder_list.append(folder)
 
-    unread_counts = dict.fromkeys(parent_by_id.keys(), 0)
-    direct_unread_counts = await Chats.count_unread_by_folder_ids(user.id, list(parent_by_id.keys()), db=db)
-    for unread_folder_id, unread_count in direct_unread_counts.items():
-        current_id = unread_folder_id
-        seen = set()
-        while current_id and current_id not in seen:
-            seen.add(current_id)
-            if current_id in unread_counts:
-                unread_counts[current_id] += unread_count
-            current_id = parent_by_id.get(current_id)
+    unread_counts = await Chats.get_folder_unread_counts(user.id, parent_by_id, db=db)
 
     shared_folders, permissions = await get_shared_folders(user, db)
     owners = await Users.get_users_by_user_ids([folder.user_id for folder in shared_folders], db=db)
@@ -491,8 +484,12 @@ async def update_folder_name_by_id(
                 )
 
             # Editors send back the owner's existing entries, so only new ones are checked against the editor.
-            existing_files = (folder.data or {}).get('files') or []
-            added_files = [entry for entry in form_data.data['files'] or [] if entry not in existing_files]
+            existing_files = {json.dumps(entry, sort_keys=True) for entry in (folder.data or {}).get('files') or []}
+            added_files = [
+                entry
+                for entry in form_data.data['files'] or []
+                if json.dumps(entry, sort_keys=True) not in existing_files
+            ]
             if not await can_read_all_folder_files(added_files, user, db=db):
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,

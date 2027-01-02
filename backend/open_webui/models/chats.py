@@ -2162,6 +2162,28 @@ class ChatTable:
                 counts[folder_id] = counts.get(folder_id, 0) + 1
             return counts
 
+    async def get_folder_unread_counts(
+        self, user_id: str, parent_by_id: dict[str, str | None], db: AsyncSession | None = None
+    ) -> dict[str, int]:
+        """Count unread chats per folder including descendants."""
+        unread_counts = dict.fromkeys(parent_by_id, 0)
+        direct = await self.count_unread_by_folder_ids(user_id, list(parent_by_id), db=db)
+        unread_counts.update({folder_id: count for folder_id, count in direct.items() if folder_id in unread_counts})
+        remaining_children = dict.fromkeys(parent_by_id, 0)
+        for parent_id in parent_by_id.values():
+            if parent_id in remaining_children:
+                remaining_children[parent_id] += 1
+        leaves = [folder_id for folder_id, count in remaining_children.items() if count == 0]
+        while leaves:
+            folder_id = leaves.pop()
+            parent_id = parent_by_id.get(folder_id)
+            if parent_id in unread_counts:
+                unread_counts[parent_id] += unread_counts[folder_id]
+                remaining_children[parent_id] -= 1
+                if remaining_children[parent_id] == 0:
+                    leaves.append(parent_id)
+        return unread_counts
+
     async def get_in_progress_chats(
         self, user_id: str, folder_ids: list[str], db: AsyncSession | None = None
     ) -> dict[str, tuple[str, bool, int]]:
