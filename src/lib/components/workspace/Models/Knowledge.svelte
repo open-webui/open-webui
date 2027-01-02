@@ -149,11 +149,7 @@
 				return;
 			}
 
-			if (!file['type'].startsWith('image/')) {
-				uploadFileHandler(file);
-			} else {
-				toast.error($i18n.t(`Unsupported file type.`));
-			}
+			uploadFileHandler(file);
 		});
 	};
 
