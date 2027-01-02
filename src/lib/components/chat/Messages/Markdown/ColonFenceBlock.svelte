@@ -2,7 +2,7 @@
 	import { getContext } from 'svelte';
 	const i18n = getContext('i18n');
 
-	import { copyToClipboard } from '$lib/utils';
+	import { autoDir, copyToClipboard } from '$lib/utils';
 	import { settings } from '$lib/stores';
 	import MarkdownTokens from './MarkdownTokens.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
@@ -77,7 +77,7 @@
 	</div>
 
 	<!-- Content -->
-	<div class="prose-sm" dir="auto">
+	<div class="prose-sm" use:autoDir>
 		<MarkdownTokens
 			id={`${id}-${tokenIdx}-cf`}
 			tokens={token.tokens}

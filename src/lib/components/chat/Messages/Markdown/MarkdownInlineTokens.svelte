@@ -206,14 +206,18 @@
 	{:else if token.type === 'citation'}
 		{#if (sourceIds ?? []).length > 0}
 			<SourceToken {token} onClick={onSourceClick} />
-		{:else}
+		{:else if !done}
 			<TextToken {token} {done} />
+		{:else}
+			{token.raw ?? ''}
 		{/if}
 	{:else if token.type === 'text'}
 		{#if markdown?.document}
 			{unescapeHtml(token.text)}
-		{:else}
+		{:else if !done}
 			<TextToken {token} {done} />
+		{:else}
+			{token.raw ?? ''}
 		{/if}
 	{/if}
 {/each}

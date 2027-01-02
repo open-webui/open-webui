@@ -41,6 +41,7 @@ function colonFenceTokenizer(this: any, src: string) {
 }
 
 function colonFenceStart(src: string) {
+	if (src.indexOf(':::') === -1) return -1;
 	const idx = src.match(/^:::\w/m);
 	return idx ? idx.index! : -1;
 }

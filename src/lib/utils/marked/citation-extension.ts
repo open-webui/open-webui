@@ -4,9 +4,7 @@ export function citationExtension() {
 		level: 'inline' as const,
 
 		start(src: string) {
-			// Trigger on any [number] or [number#suffix]
-			// We check for a digit immediately after [ to avoid matching arbitrary links
-			return src.search(/\[\d/);
+			return src.indexOf('[');
 		},
 
 		tokenizer(src: string) {

@@ -13,7 +13,7 @@ export function footnoteExtension() {
 		name: 'footnote',
 		level: 'inline' as const,
 		start(src: string) {
-			return src.search(/\[\^\s*[a-zA-Z0-9_-]+\s*\]/);
+			return src.indexOf('[^');
 		},
 		tokenizer(src: string) {
 			const rule = /^\[\^\s*([a-zA-Z0-9_-]+)\s*\]/;
