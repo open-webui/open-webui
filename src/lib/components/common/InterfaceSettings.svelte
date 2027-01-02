@@ -336,7 +336,6 @@
 		}
 
 		saveSettings({
-			...(isDefaultSetting('imageCompressionSize') ? {} : { imageCompressionSize }),
 			...(isDefaultSetting('fontFamily') && fontFamily === defaultFontFamily()
 				? {}
 				: { fontFamily })
@@ -514,7 +513,9 @@
 	bind:show={showManageImageCompressionModal}
 	bind:size={imageCompressionSize}
 	onSave={() => {
-		saveSettings({ imageCompressionSize });
+		const width = imageCompressionSize?.width || null;
+		const height = imageCompressionSize?.height || null;
+		saveSettings({ imageCompressionSize: width || height ? { width, height } : null });
 	}}
 />
 
@@ -2244,6 +2245,9 @@
 								'settings.personal.interface.openModalToManageImageCompression.label'
 							)}
 							on:click={() => {
+								imageCompressionSize = currentSettings?.imageCompressionSize
+									? { ...currentSettings.imageCompressionSize }
+									: { width: '', height: '' };
 								showManageImageCompressionModal = true;
 							}}
 						>
