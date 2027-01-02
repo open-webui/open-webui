@@ -732,7 +732,7 @@
 	let chatTodos = [];
 
 	let history: { currentId: string | null; messages: Record<string, any> } = {
-		messages: {},
+		messages: Object.create(null),
 		currentId: null
 	};
 	// Context inherited at creation is hidden up to this message.
@@ -1277,10 +1277,10 @@
 		chatTodos = [];
 		serverContextUsage = null;
 		history = {
-			messages: {},
+			messages: Object.create(null),
 			currentId: null
 		};
-		messageStreams = {};
+		messageStreams = Object.create(null);
 		params = {};
 		chatVariables = {};
 		chatFiles = [];
@@ -1299,6 +1299,7 @@
 		await chatTitle.set('');
 		if (embeddedDraft) {
 			({ selectedModels, params, history, chatFiles, prompt, files } = embeddedDraft);
+			history.messages = Object.assign(Object.create(null), history.messages);
 			branchPointMessageId = history.currentId;
 			temporaryChat.set(
 				isTemporaryEnforced() ||
@@ -1835,7 +1836,8 @@
 	// The socket has no id while it reconnects.
 	let sessionId: string | undefined = $socket?.id;
 	// Per streaming message: its chat, the last event number applied, and events waiting to be applied.
-	let messageStreams: Record<string, { chatId: string; sequence?: number; queue: any[] }> = {};
+	let messageStreams: Record<string, { chatId: string; sequence?: number; queue: any[] }> =
+		Object.create(null);
 
 	const getMessageStream = (chatId: string, messageId: string) => {
 		const stream = (messageStreams[messageId] ??= { chatId, queue: [] });
@@ -2047,7 +2049,14 @@
 				const fresh = await getChatById(getAccessToken(), id, signal);
 				if ($chatId !== id || joinedChatId !== id || signal.aborted) return;
 				// Nothing happened since the chat was shown from the cache: load the server's copy.
-				if (fresh && cachedHistory && !loading && !generating && equal(history, cachedHistory)) {
+				if (
+					fresh &&
+					cachedHistory &&
+					!loading &&
+					!generating &&
+					history.currentId === cachedHistory.currentId &&
+					equal(Object.entries(history.messages), Object.entries(cachedHistory.messages))
+				) {
 					await loadChat(signal, fresh);
 					return;
 				}
@@ -2059,7 +2068,7 @@
 				if ($chatId === id && joinedChatId === id && !signal.aborted) {
 					clearPresence();
 					chat = null;
-					history = { messages: {}, currentId: null };
+					history = { messages: Object.create(null), currentId: null };
 					if (!embedded) await goto('/');
 				}
 			} finally {
@@ -2748,7 +2757,7 @@
 					$socket.emit('events:chat', { chat_id: joinedChatId, data: { type: 'leave' } });
 				joinedChatId = '';
 				roomJoined = false;
-				messageStreams = {};
+				messageStreams = Object.create(null);
 				if (embedded && $chatId) {
 					if ($temporaryChat) cancelRunsByChatId(getAccessToken(), $chatId).catch(console.error);
 					openEmbeddedChatIds.update((ids) => {
@@ -3641,10 +3650,10 @@
 		await chatTitle.set('');
 
 		history = {
-			messages: {},
+			messages: Object.create(null),
 			currentId: null
 		};
-		messageStreams = {};
+		messageStreams = Object.create(null);
 
 		chatFiles = [];
 		params = {};
@@ -3807,7 +3816,7 @@
 		if (switching) {
 			tabs?.resetForChatSwitch();
 			machineContext = null;
-			history = { messages: {}, currentId: null };
+			history = { messages: Object.create(null), currentId: null };
 			for (const [messageId, stream] of Object.entries(messageStreams)) {
 				if (stream.chatId !== targetId) delete messageStreams[messageId];
 			}
@@ -3919,6 +3928,10 @@
 				}
 
 				chatContent.history ??= convertMessagesToHistory(chatContent.messages);
+				chatContent.history.messages = Object.assign(
+					Object.create(null),
+					chatContent.history.messages
+				);
 				const loadedSequences: Record<string, number> = loadedChat.stream_sequences ?? {};
 				const loadedMessages = { ...chatContent.history.messages };
 				// Keep live updates received while the chat was loading.
