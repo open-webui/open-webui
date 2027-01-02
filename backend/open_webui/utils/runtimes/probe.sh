@@ -2,7 +2,7 @@ echo "os=$(uname -s)"
 echo "arch=$(uname -m)"
 if command -v nvidia-smi >/dev/null 2>&1; then
   echo "gpu=$(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | head -n 1)"
-  echo "cuda=$(nvidia-smi 2>/dev/null | sed -n 's/.*CUDA Version: *\([0-9.]*\).*/\1/p' | head -n 1)"
+  echo "cuda=$(nvidia-smi 2>/dev/null | sed -n 's/.*CUDA \(UMD \)\{0,1\}Version: *\([0-9.]*\).*/\2/p' | head -n 1)"
 fi
 if [ -d /opt/rocm ] || command -v rocminfo >/dev/null 2>&1; then echo "rocm=1"; fi
 if command -v vulkaninfo >/dev/null 2>&1 && vulkaninfo --summary >/dev/null 2>&1; then echo "vulkan=1"; fi
