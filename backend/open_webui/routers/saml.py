@@ -76,7 +76,7 @@ async def get_saml_settings(request: Request, idp: bool = True) -> dict:
     idp_settings = await asyncio.to_thread(
         OneLogin_Saml2_IdPMetadataParser.parse_remote,
         config.get('oauth.saml.idp_metadata_url'),
-        timeout=int(timeout) if timeout else None,
+        timeout=int(timeout) if timeout else 30,
     )
     return OneLogin_Saml2_IdPMetadataParser.merge_settings(settings, idp_settings)
 

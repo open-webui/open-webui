@@ -425,6 +425,10 @@ async def ldap_auth(
     return await create_signin_response(request, user, db, response, source='ldap')
 
 
+# Some directories answer only after the user approves the sign-in on a phone.
+LDAP_RECEIVE_TIMEOUT = 90
+
+
 async def authenticate_ldap(request, form_data, db, *, expected_user_id=None):
     # Security checks FIRST - before loading any config
     if not await Config.get('ldap.enable'):
@@ -490,6 +494,7 @@ async def authenticate_ldap(request, form_data, db, *, expected_user_id=None):
             get_info=NONE,
             use_ssl=LDAP_USE_TLS,
             tls=tls,
+            connect_timeout=10,
         )
         # With %s in the Application DN, search as the person signing in
         # instead of a service account.
@@ -503,6 +508,7 @@ async def authenticate_ldap(request, form_data, db, *, expected_user_id=None):
             LDAP_APP_PASSWORD,
             auto_bind='NONE',
             authentication='SIMPLE' if LDAP_APP_DN else 'ANONYMOUS',
+            receive_timeout=LDAP_RECEIVE_TIMEOUT,
         )
         if not await asyncio.to_thread(connection_app.bind):
             raise HTTPException(
@@ -615,6 +621,7 @@ async def authenticate_ldap(request, form_data, db, *, expected_user_id=None):
                 form_data.password,
                 auto_bind='NONE',
                 authentication='SIMPLE',
+                receive_timeout=LDAP_RECEIVE_TIMEOUT,
             )
             if is_limited or not await asyncio.to_thread(connection_user.bind):
                 raise Exception('Authentication failed.')
