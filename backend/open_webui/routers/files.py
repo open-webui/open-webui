@@ -129,6 +129,8 @@ CHARSET_ALIASES = {
     'utf-16-be': 'utf-16be',
 }
 MAX_CHARSET_DETECT_BYTES = 10 * 1024 * 1024
+MAX_UPLOAD_METADATA_CHARS = 16 * 1024
+MAX_UPLOAD_METADATA_KEYS = 64
 
 
 @lru_cache(maxsize=1)
@@ -448,12 +450,22 @@ async def upload_file_handler(
     log.debug('file.content_type: %s %s', file.content_type, process)
 
     if isinstance(metadata, str):
+        if len(metadata) > MAX_UPLOAD_METADATA_CHARS:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=ERROR_MESSAGES.DEFAULT('Metadata is too large'),
+            )
         try:
             metadata = JSONCodec.loads(metadata)
         except JSONCodec.JSONDecodeError:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=ERROR_MESSAGES.DEFAULT('Invalid metadata format'),
+            )
+        if isinstance(metadata, dict) and len(metadata) > MAX_UPLOAD_METADATA_KEYS:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=ERROR_MESSAGES.DEFAULT('Metadata is too large'),
             )
     file_metadata = metadata if metadata else {}
 
